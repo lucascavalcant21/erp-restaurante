@@ -33,7 +33,7 @@ const POR_ICONE = Object.freeze({
   GraduationCap: "azul", FileText: "ardosia",
   // Áreas do menu
   BrainCircuit: "violeta", ChefHat: "laranja", GlassWater: "azul", Store: "rosa",
-  ClipboardList: "verde", PartyPopper: "rosa", Soup: "amarelo", Wallet: "verde",
+  ClipboardList: "verde", PartyPopper: "rosa", Handshake: "verde", Soup: "amarelo", Wallet: "verde",
   // Menu do celular e Minha conta (14/11/2026)
   ListChecks: "verde", Bell: "amarelo", Settings: "ardosia", ShieldCheck: "grafite",
   Tablet: "azul", Plug: "violeta", CreditCard: "verde", UserRound: "ardosia", Info: "ardosia",

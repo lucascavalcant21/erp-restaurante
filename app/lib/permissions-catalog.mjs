@@ -279,6 +279,14 @@ export const PERMISSION_MODULES = [
       { id: "signage", label: "Sinalização digital (TVs)", route: "/dashboard/marketing/sinalizacao", actions: CRUD },
     ],
   },
+  // Parcerias (dono, 28/11/2026): quem traz clientes e o que ganha. As mesmas
+  // chaves (parcerias.partners.*) são conferidas no banco pelas políticas da PARC-1.
+  {
+    id: "parcerias", label: "Parcerias",
+    pages: [
+      { id: "partners", label: "Parcerias", route: "/dashboard/parcerias", actions: [...CRUD, "view_values"] },
+    ],
+  },
   {
     id: "eventos", label: "Eventos",
     pages: [

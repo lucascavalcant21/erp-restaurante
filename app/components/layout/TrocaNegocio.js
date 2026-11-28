@@ -55,10 +55,10 @@ export default function TrocaNegocio({ sessao, pathname, claro = false }) {
     <div ref={caixa} className="relative shrink-0">
       <button type="button" aria-haspopup="menu" aria-expanded={aberto} aria-label={`Negócio aberto: ${atual.rotulo}. Trocar`} onClick={() => setAberto(!aberto)}
         className={claro
-          ? "flex min-h-[48px] items-center gap-2 rounded-xl px-1 text-left text-[20px] font-medium leading-tight text-mw-marinho shadow-none"
+          ? "flex min-h-[48px] items-center gap-2 rounded-xl px-1 text-left text-[17px] font-medium leading-tight text-mw-texto shadow-none"
           : "flex h-11 items-center gap-1 rounded-lg px-2.5 text-sm font-bold text-hf-menu-text transition-colors hover:bg-white/10"}>
         <span className={claro ? "line-clamp-2 max-w-[11rem]" : ""}>{atual.rotulo}</span>
-        <ChevronDown size={claro ? 20 : 16} className={`shrink-0 transition-transform ${aberto ? "rotate-180" : ""}`} aria-hidden="true" />
+        <ChevronDown size={claro ? 18 : 16} className={`shrink-0 transition-transform ${aberto ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {aberto && (
         <div role="menu" aria-label="Trocar de negócio" className="absolute left-0 top-full z-[60] mt-1 w-48 overflow-hidden rounded-xl border border-hf-border bg-hf-surface py-1 shadow-lg">

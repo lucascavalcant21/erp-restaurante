@@ -104,17 +104,17 @@ export default function TopNavigation({ sessao, onSair, onOpenSearch }) {
         <header className="xl:hidden sticky top-0 z-50 w-full shrink-0 border-b border-mw-borda bg-mw-card print:hidden" style={{ paddingTop: "var(--erp-safe-top)" }}>
           <div className="flex min-h-[72px] items-center justify-between gap-3 px-4">
             <div className="flex min-w-0 items-center gap-3">
-              <Link href={sessao?.gerenciado ? homeDoUsuario(sessao) : "/dashboard"} aria-label="Ir para o Início" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-mw-marinho">
-                <LogoHefisto className="h-7 w-7" />
+              <Link href={sessao?.gerenciado ? homeDoUsuario(sessao) : "/dashboard"} aria-label="Ir para o Início" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-[2.5px] border-mw-marinho bg-mw-card p-[2px]">
+                <span className="grid h-full w-full place-items-center rounded-full bg-mw-marinho"><LogoHefisto className="h-6 w-6" /></span>
               </Link>
               <TrocaNegocio sessao={sessao} pathname={pathname} claro />
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <Link href="/dashboard/tarefas" aria-label="Rotina do dia" className="grid h-12 w-12 place-items-center rounded-full text-mw-marinho hover:bg-mw-bg">
-                <CalendarCheck size={26} strokeWidth={1.6} aria-hidden="true" />
+              <Link href="/dashboard/tarefas" aria-label="Rotina do dia" className="grid h-12 w-12 place-items-center rounded-full text-mw-texto hover:bg-mw-bg">
+                <CalendarCheck size={24} strokeWidth={1.5} aria-hidden="true" />
               </Link>
-              <Link href="/dashboard/notificacoes" aria-label="Notificações" className="grid h-12 w-12 place-items-center rounded-full text-mw-marinho hover:bg-mw-bg">
-                <Bell size={26} strokeWidth={1.6} aria-hidden="true" />
+              <Link href="/dashboard/notificacoes" aria-label="Notificações" className="grid h-12 w-12 place-items-center rounded-full text-mw-texto hover:bg-mw-bg">
+                <Bell size={24} strokeWidth={1.5} aria-hidden="true" />
               </Link>
               {/* Um menu só (dono, 24/11/2026: "fica aparecendo 2 menus laterais"): as três
                   linhas abrem o mesmo Menu da aba de baixo, não a gaveta escura antiga. */}

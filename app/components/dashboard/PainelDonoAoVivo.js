@@ -136,32 +136,34 @@ export default function PainelDonoAoVivo() {
   const Espera = ({ className = "h-5 w-24" }) => <span className={`inline-block animate-pulse rounded-full bg-white/70 ${className}`} aria-hidden="true" />;
 
   return (
-    <div className="space-y-6 text-mw-texto">
+    <div className="space-y-5 text-mw-texto">
       {/* Faixa azul-clara (como "Personalizar recomendações") */}
-      <section className="-mx-4 bg-gradient-to-b from-mw-azul/30 via-mw-azul/10 to-transparent px-4 pb-2 pt-5 sm:-mx-6 sm:px-6">
-        <p className="text-[17px] text-mw-texto">Sua meta e o dia de hoje</p>
+      <section className="-mx-4 bg-[radial-gradient(90%_70%_at_15%_0%,rgb(var(--mw-agua)/0.22),transparent_70%),radial-gradient(90%_80%_at_90%_5%,rgb(var(--mw-azul)/0.32),transparent_70%)] px-4 pb-0 pt-5 sm:-mx-6 sm:px-6">
+        <p className="text-[16px] text-mw-texto">Sua meta e o dia de hoje</p>
         {aberto && (
           <div className="mt-3 grid grid-cols-2 gap-3">
-            <button type="button" onClick={() => setEditando(true)} className="min-h-[124px] rounded-[22px] bg-white/60 p-4 text-left shadow-none backdrop-blur">
-              <Target size={24} strokeWidth={1.7} className="text-mw-marinho" aria-hidden="true" />
-              <span className="mt-3 block text-[14px] text-mw-texto">Meta {periodoMeta ? periodoMeta.nome.toLowerCase() : ""}</span>
-              <span className="mt-0.5 flex items-center gap-1.5 text-[18px] font-semibold text-mw-marinho">
+            <button type="button" onClick={() => setEditando(true)} className="min-h-[100px] rounded-[18px] bg-white/65 p-4 text-left shadow-none backdrop-blur">
+              <Target size={20} strokeWidth={1.6} className="text-mw-marinho" aria-hidden="true" />
+              <span className="mt-2.5 block text-[14px] text-mw-texto">Meta {periodoMeta ? periodoMeta.nome.toLowerCase() : ""}</span>
+              <span className="mt-0.5 flex items-center gap-1.5 text-[17px] font-semibold text-mw-marinho">
                 {carregando ? <Espera /> : dados.ok && dados.meta ? brl(dados.meta.valor) : "Definir meta"}
                 <Pencil size={14} aria-hidden="true" />
               </span>
             </button>
-            <div className="min-h-[124px] rounded-[22px] bg-white/60 p-4 backdrop-blur">
-              <Wallet size={24} strokeWidth={1.7} className="text-mw-marinho" aria-hidden="true" />
-              <span className="mt-3 block text-[14px] text-mw-texto">Vendido hoje</span>
-              <span className="mt-0.5 block text-[18px] font-semibold tabular-nums text-mw-marinho">{carregando ? <Espera /> : c ? brl(c.hoje.total) : "—"}</span>
-              {c && <span className="text-[12px] text-mw-sec">{c.hoje.quantidade} {c.hoje.quantidade === 1 ? "venda" : "vendas"}</span>}
+            <div className="min-h-[100px] rounded-[18px] bg-white/65 p-4 backdrop-blur">
+              <span className="flex items-center justify-between gap-2">
+                <Wallet size={20} strokeWidth={1.6} className="text-mw-marinho" aria-hidden="true" />
+                {c && <span className="text-[12px] text-mw-sec">{c.hoje.quantidade} {c.hoje.quantidade === 1 ? "venda" : "vendas"}</span>}
+              </span>
+              <span className="mt-2.5 block text-[14px] text-mw-texto">Vendido hoje</span>
+              <span className="mt-0.5 block text-[17px] font-semibold tabular-nums text-mw-marinho">{carregando ? <Espera /> : c ? brl(c.hoje.total) : "—"}</span>
             </div>
           </div>
         )}
-        <div className="mt-3 flex items-center gap-3">
+        <div className="mt-1 flex items-center gap-3">
           <span className="h-px flex-1 bg-mw-borda" />
-          <button type="button" onClick={() => setAberto(!aberto)} className="inline-flex min-h-[44px] items-center gap-1.5 text-[16px] font-medium text-mw-marinho shadow-none">
-            {aberto ? "Recolher" : "Mostrar"} {aberto ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+          <button type="button" onClick={() => setAberto(!aberto)} className="inline-flex min-h-[44px] items-center gap-1.5 text-[15px] font-medium text-mw-marinho shadow-none">
+            {aberto ? "Recolher" : "Mostrar"} {aberto ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
           </button>
           <span className="h-px flex-1 bg-mw-borda" />
         </div>
@@ -180,7 +182,7 @@ export default function PainelDonoAoVivo() {
       )}
       {aviso && <p className="text-[14px] text-hf-danger">{aviso}</p>}
 
-      {!implLido && <div className="h-[88px] animate-pulse rounded-[28px] bg-mw-suave" aria-hidden="true" />}
+      {!implLido && <div className="h-[66px] animate-pulse rounded-[18px] bg-mw-suave" aria-hidden="true" />}
       {implStatus && implStatus.pct < 100 && (
         <DestaqueDegrade
           href="/dashboard/implantacao"

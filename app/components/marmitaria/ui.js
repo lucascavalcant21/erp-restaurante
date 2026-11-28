@@ -17,9 +17,9 @@ export const markupPctTxt = (m) => (m === null || m === undefined || !Number.isF
 export const num = (v, dec = 3) => (v === null || v === undefined ? "—"
   : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: dec }));
 
-// Markup = preço ÷ custo técnico. Sem custo completo, não há número.
-export const markupTxt = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? "—"
-  : `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}×`);
+// Markup = preço ÷ custo técnico, mostrado em % sobre o custo (dono,
+// 28/11/2026: "markup em porcentagem"; 3,09× = 209%). Sem custo, não há número.
+export const markupTxt = (v) => markupPctTxt(v);
 
 const NATUREZA = {
   real: { rotulo: "Real", cls: "bg-hf-accent/10 text-hf-accent" },

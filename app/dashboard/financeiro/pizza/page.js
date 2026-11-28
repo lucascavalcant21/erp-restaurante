@@ -955,7 +955,7 @@ export default function PizzaDoLucroPage() {
                   return (
                     <li key={x.ficha.id} className={ehAtual ? "bg-emerald-50/40" : ""}>
                       <button type="button" onClick={() => setEscolhida(escolhida === x.ficha.id ? null : x.ficha.id)} aria-expanded={!!ehAtual}
-                        className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
+                        className="flex w-full items-center gap-2 px-4 py-3 text-left">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-bold leading-snug text-fg">{x.ficha.nome_receita}</p>
                           <p className="mt-0.5 text-xs font-semibold tabular-nums text-subtle">
@@ -971,15 +971,16 @@ export default function PizzaDoLucroPage() {
                         <ChevronDown size={16} className={`shrink-0 text-subtle transition-transform ${ehAtual ? "rotate-180" : ""}`} />
                       </button>
                       {ehAtual && (
-                        <div className="px-3 pb-4">
-                          <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl bg-card p-3 text-xs">
+                        <div className="px-4 pb-4">
+                          {/* Uma linha por custo, "R$ 7,79 (39%)" (dono, 28/11/2026). */}
+                          <dl className="divide-y divide-line rounded-xl border border-line px-4 text-sm">
                             {[["CMV", x.cmv], ["Variáveis", x.variavelUnit], ["CMO", x.cmoUnit], ["Operacionais", x.fixoUnit], ["Pró-labore", x.proLaboreUnit]].map(([r, v]) => (
-                              <div key={r} className="flex items-baseline justify-between gap-2">
+                              <div key={r} className="flex items-baseline justify-between gap-3 py-2">
                                 <dt className="font-semibold text-subtle">{r}</dt>
-                                <dd className="text-right font-bold tabular-nums text-fg">{fmtReais(v)} <span className="text-3xs font-semibold text-subtle">{fmtPct(percentualDe(v, x.conta.preco))}</span></dd>
+                                <dd className="whitespace-nowrap text-right font-bold tabular-nums text-fg">{fmtReais(v)} <span className="font-semibold text-subtle">({((pv) => (pv == null ? "—" : `${pv.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`))(percentualDe(v, x.conta.preco))})</span></dd>
                               </div>
                             ))}
-                            <div className="flex items-baseline justify-between gap-2">
+                            <div className="flex items-baseline justify-between gap-3 py-2">
                               <dt className="font-semibold text-subtle">Sugerido</dt>
                               <dd className={`text-right font-black tabular-nums ${x.sugerido === null ? "text-dim" : x.sugerido > x.conta.preco ? "text-accent" : "text-fg"}`}>{x.sugerido === null ? "—" : fmt(x.sugerido)}</dd>
                             </div>

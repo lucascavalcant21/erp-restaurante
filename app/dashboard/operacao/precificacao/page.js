@@ -231,7 +231,7 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
         </div>
         <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5">
           <p className="text-[11px] font-semibold text-hf-muted">Markup</p>
-          <p className="truncate text-sm font-black tabular-nums text-hf-text">{mkp ? `${mkp.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x` : "—"}</p>
+          <p className="truncate text-sm font-black tabular-nums text-hf-text">{mkp ? `${((mkp - 1) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%` : "—"}</p>
         </div>
         <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5">
           <p className="text-[11px] font-semibold text-hf-muted" title="Margem de contribuição: preço menos custo do produto, taxas e custos variáveis. É o que sobra para pagar os custos fixos e dar lucro.">Contribuição</p>

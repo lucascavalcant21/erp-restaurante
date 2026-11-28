@@ -90,10 +90,25 @@ export function proLaboreDoMes(lista = [], referencia = new Date()) {
   return { total: partes.reduce((t, p) => t + p.valor, 0), partes };
 }
 
+/* Contas fixas do mês, como cadastro (dono, 28/11/2026: "não consigo criar ou
+ * apagar custos"): as padrão podem ser renomeadas (params.rotulos_custos) ou
+ * escondidas (params.custos_ocultos, só com valor zero), e o dono cria as dele
+ * (params.custos_proprios: [{ id, nome, valor }]). Lista única para a Pizza, o
+ * custo por dia, o rateio e o equilíbrio. */
+export function contasFixas(params = {}) {
+  const rotulos = params?.rotulos_custos && typeof params.rotulos_custos === "object" ? params.rotulos_custos : {};
+  const ocultos = new Set(Array.isArray(params?.custos_ocultos) ? params.custos_ocultos : []);
+  const padrao = DESPESAS_OPERACIONAIS
+    .filter(([chave]) => !ocultos.has(chave) || pos(params?.[chave]) > 0)
+    .map(([chave, rotulo]) => ({ chave, rotulo: String(rotulos[chave] || "").trim() || rotulo, rotuloPadrao: rotulo, valor: pos(params?.[chave]), propria: false }));
+  const proprias = (Array.isArray(params?.custos_proprios) ? params.custos_proprios : [])
+    .filter((c) => c && c.id)
+    .map((c) => ({ chave: `proprio:${c.id}`, id: String(c.id), rotulo: String(c.nome || "").trim() || "Custo sem nome", valor: pos(c.valor), propria: true }));
+  return [...padrao, ...proprias];
+}
+
 export function despesasOperacionaisDoMes(params = {}) {
-  const partes = DESPESAS_OPERACIONAIS
-    .map(([chave, rotulo]) => ({ chave, rotulo, valor: pos(params[chave]) }))
-    .filter((p) => p.valor > 0);
+  const partes = contasFixas(params).filter((p) => p.valor > 0).map(({ chave, rotulo, valor }) => ({ chave, rotulo, valor }));
   return { total: partes.reduce((t, p) => t + p.valor, 0), partes };
 }
 

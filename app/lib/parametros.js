@@ -123,6 +123,12 @@ export async function fetchParams(unidadeId) {
       if (Number.isFinite(v) && v >= 0) merged[k] = v;
     });
     merged.pro_labore = normalizarProLabore(salvos.pro_labore);
+    // Contas fixas como cadastro: nomes trocados, padrão escondidas e as do dono.
+    merged.rotulos_custos = salvos.rotulos_custos && typeof salvos.rotulos_custos === "object" ? salvos.rotulos_custos : {};
+    merged.custos_ocultos = Array.isArray(salvos.custos_ocultos) ? salvos.custos_ocultos.map(String) : [];
+    merged.custos_proprios = Array.isArray(salvos.custos_proprios)
+      ? salvos.custos_proprios.filter((c) => c && c.id).map((c) => ({ id: String(c.id), nome: String(c.nome || "").slice(0, 60), valor: Math.max(0, Number(c.valor) || 0) }))
+      : [];
     return { data: merged };
   } catch {
     return { data: { ...PARAMS_PADRAO, pro_labore: [] } };

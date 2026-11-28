@@ -127,8 +127,9 @@ export function extrasDoDia(recibos = [], colaboradores = [], data = "") {
  * só entram com o pedido médio (`ticketMedio`), viram % dele. Sem pedido
  * médio, `fixosSemTicket` avisa a tela.
  *
- * canal: null = salão/balcão; senão { nome, regras, descontoLojaPct } de
- * regrasDoCanalDelivery.
+ * canal: null = salão/balcão; senão { nome, regras, descontoLojaPct,
+ * taxaMediaPct } de regrasDoCanalDelivery. Com a taxa média do app, ela é a
+ * conta inteira do app (já tem comissão, pagamento, logística e promoção).
  */
 export function descontosDaVenda(params = {}, canal = null, { ticketMedio = 0 } = {}) {
   const partes = [];
@@ -137,6 +138,12 @@ export function descontosDaVenda(params = {}, canal = null, { ticketMedio = 0 } 
   add("Imposto", params.imposto_pct);
   if (!canal) {
     for (const [chave, rotulo] of DESPESAS_VARIAVEIS) if (chave !== "imposto_pct") add(rotulo, params[chave]);
+  } else if (pos(canal.taxaMediaPct) > 0) {
+    // Média que o dono vê no extrato: já inclui comissão, pagamento,
+    // logística e promoção. Não soma as taxas de novo.
+    add(`Taxa média do app (${canal.nome})`, canal.taxaMediaPct);
+    const pct = partes.reduce((s, p) => s + p.pct, 0);
+    return { partes, pct, sobraPct: 100 - pct, temMetaCmv: pos(params.meta_cmv) > 0, fixosPorPedido: 0, fixosSemTicket: false, usaMedia: true };
   } else {
     let fixos = 0;
     for (const r of canal.regras || []) {

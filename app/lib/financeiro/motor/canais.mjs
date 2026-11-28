@@ -35,7 +35,7 @@ export function regrasDoCanalDelivery(canalBruto, tributosPct = 0) {
   if (n(c.taxa_fixa_pedido)) regras.push({ nome: "Taxa por pedido", tipo: "fixo_pedido", valor: n(c.taxa_fixa_pedido) });
   const entrega = n(c.entrega_subsidiada_pedido) + n(c.taxa_entrega_cliente) * Math.min(1, n(c.desconto_entrega_pct) / 100);
   if (entrega) regras.push({ nome: "Entrega paga pela loja", tipo: "fixo_pedido", valor: entrega });
-  return { id: c.id, nome: c.nome, regras, descontoLojaPct, itensPorPedido: c.itens_por_pedido, natureza: c.usar_fatura ? "HIPÓTESE" : "ESTIMATIVA" };
+  return { id: c.id, nome: c.nome, regras, descontoLojaPct, itensPorPedido: c.itens_por_pedido, taxaMediaPct: n(c.taxa_media_pct), natureza: c.usar_fatura ? "HIPÓTESE" : "ESTIMATIVA" };
 }
 
 /** Salão/balcão do restaurante: maquininha e imposto sobre o preço. */

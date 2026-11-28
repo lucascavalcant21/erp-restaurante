@@ -2582,7 +2582,7 @@ function FichasRunner() {
   };
 
   return (
-    <div className=" min-h-screen bg-transparent pb-24 text-slate-800">
+    <div className=" min-h-screen bg-hf-elevated pb-24 text-slate-800 lg:bg-transparent">
       
       <header className="border-b border-hf-border bg-hf-bg">
         <div className="mx-auto max-w-[1480px] px-4 py-4 sm:px-6 lg:px-8">
@@ -2875,33 +2875,34 @@ function FichasRunner() {
                 return (
                   <li key={f.id} className="relative">
                     <button type="button" onClick={() => abrirFicha(f)} aria-label={`Abrir ficha ${f.nome_receita}`}
-                      className={`hf-manter-dourado flex h-full w-full flex-col overflow-hidden rounded-2xl bg-hf-menu text-left text-white shadow-sm transition active:scale-[0.98] ${marcada ? "ring-4 ring-hf-accent" : ""}`}>
+                      className={`flex h-full w-full flex-col overflow-hidden rounded-2xl border border-hf-border bg-hf-surface text-left text-hf-text shadow-sm transition active:scale-[0.98] ${marcada ? "ring-4 ring-hf-accent" : ""}`}>
                       {/* Sem foto: só nome, custo e rendimento (dono, 28/11/2026). */}
                       {img && (
-                        <span className="grid aspect-[4/3] w-full place-items-center overflow-hidden bg-white/10">
+                        <span className="grid aspect-[4/3] w-full place-items-center overflow-hidden bg-hf-elevated">
                           <img src={img} alt="" className="h-full w-full object-cover" />
                         </span>
                       )}
-                      <span className="flex flex-1 flex-col gap-1 p-3">
-                        <span className={`line-clamp-2 text-sm font-bold leading-snug ${!img && podeEditarFichas ? "pr-[92px]" : ""}`}>{String(f.nome_receita || "").trim()}</span>
-                        {tipoNoBar(f) && <span className="w-fit rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">{ROTULO_NO_BAR[tipoNoBar(f)]}</span>}
+                      <span className={`flex flex-1 flex-col gap-1 p-3 ${!img && podeEditarFichas ? "pb-14" : ""}`}>
+                        <span className="line-clamp-3 text-[15px] font-bold leading-snug text-hf-text">{String(f.nome_receita || "").trim()}</span>
+                        {tipoNoBar(f) && <span className="w-fit rounded-full bg-hf-elevated px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-hf-text-2">{ROTULO_NO_BAR[tipoNoBar(f)]}</span>}
                         {podeVerCustos ? (
                           <>
-                            <span className="mt-auto text-[11px] text-white/60">{ehPrep ? `Custo por ${String(f.rendimento_unidade || "un").toLowerCase()}` : "Custo"}</span>
+                            <span className="mt-auto text-[11px] text-hf-muted">{ehPrep ? `Custo por ${String(f.rendimento_unidade || "un").toLowerCase()}` : "Custo"}</span>
                             <span className="text-lg font-black tabular-nums leading-none">{fmtBRL(ehPrep ? resumo.custoPorcaoReceita : resumo.cmvValor)}</span>
                             {/* Venda e CMV ficam na Precificação (dono, 28/11/2026) */}
                           </>
-                        ) : <span className="mt-auto text-[11px] text-white/60">{ehPrep ? "Base" : tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : "Prato"}</span>}
-                        {Number(f.rendimento_porcoes) > 0 && <span className="text-[11px] text-white/70">Rende {textoRendimentoPadronizado(f)}</span>}
-                        {statusDaFicha(f) === "inativa" && <span className="text-[11px] text-white/60">Inativa</span>}
+                        ) : <span className="mt-auto text-[11px] text-hf-muted">{ehPrep ? "Base" : tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : "Prato"}</span>}
+                        {Number(f.rendimento_porcoes) > 0 && <span className="text-[11px] text-hf-text-2">Rende {textoRendimentoPadronizado(f)}</span>}
+                        {statusDaFicha(f) === "inativa" && <span className="text-[11px] text-hf-muted">Inativa</span>}
                       </span>
                     </button>
                     {podeEditarFichas && (
-                      <span className={`absolute right-2 top-2 flex gap-1.5 ${img ? "flex-col" : "flex-row"}`}>
+                      // Sem foto, os botões ficam embaixo e o nome usa a largura toda (dono, 28/11/2026).
+                      <span className={`absolute flex gap-1.5 ${img ? "right-2 top-2 flex-col" : "bottom-2 right-2 flex-row"}`}>
                         <button type="button" onClick={() => abrirEditar(f)} aria-label={`Editar ${f.nome_receita}`}
-                          className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-hf-text shadow"><Edit3 size={16} /></button>
+                          className="grid h-10 w-10 place-items-center rounded-full bg-hf-elevated text-hf-text shadow-sm"><Edit3 size={16} /></button>
                         <button type="button" onClick={() => pedirExclusao([f])} aria-label={`Excluir ${f.nome_receita}`}
-                          className="grid h-10 w-10 place-items-center rounded-full bg-white/90 text-red-600 shadow"><Trash2 size={16} /></button>
+                          className="grid h-10 w-10 place-items-center rounded-full bg-hf-elevated text-red-600 shadow-sm"><Trash2 size={16} /></button>
                       </span>
                     )}
                   </li>

@@ -35,10 +35,11 @@ export function Natureza({ tipo }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${real ? "bg-hf-success/10 text-hf-success" : "bg-hf-elevated text-hf-text-2"}`}>{NATUREZA[tipo]}</span>;
 }
 
-/** Barra de áreas no novo modelo (dono, 17/11/2026: "mude essa barra"): cartão branco, ícone em cima do nome, a área aberta em verde-água claro, como a barra de baixo. */
+/** Barra de áreas no visual das abas do app modelo (dono, 28/11/2026: "não
+ * gostei desse menu"): cartão branco, ícone e nome numa linha só, a área aberta
+ * em verde-água com um traço embaixo; as outras em cinza, sem fundo. */
 export function BarraDeAreas({ areas, ativa, rotulo }) {
-  // No celular e no tablet a barra rola de lado: a área aberta (Configurações,
-  // Financeiro…) ficava fora da tela. Ao abrir, ela vem para o meio da barra.
+  // No celular e no tablet a barra rola de lado: a área aberta vem para o meio.
   const trilho = useRef(null);
   const pathname = usePathname();
   useEffect(() => {
@@ -49,16 +50,17 @@ export function BarraDeAreas({ areas, ativa, rotulo }) {
     // A lista de áreas pode trocar sem mudar de rota (marmitaria: sequência ↔ dia a dia).
   }, [pathname, areas.map((x) => x.href).join("|")]);
   return (
-    <nav aria-label={rotulo} className="mb-5 overflow-hidden rounded-[22px] border border-mw-borda bg-mw-card">
-      <div ref={trilho} className="flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none]">
+    <nav aria-label={rotulo} className="mb-4 overflow-hidden rounded-[18px] border border-mw-borda bg-mw-card">
+      <div ref={trilho} className="flex overflow-x-auto px-2 [scrollbar-width:none]">
         {areas.map((a) => {
           const Icone = a.icone;
           const on = ativa(a);
           return (
             <Link key={a.href} href={a.href} aria-current={on ? "page" : undefined}
-              className={`relative flex min-h-[64px] min-w-[88px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2 text-center text-[11px] font-semibold leading-tight transition sm:min-w-[100px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mw-agua ${on ? "bg-mw-agua-claro text-mw-agua" : "text-mw-sec hover:bg-mw-bg hover:text-mw-marinho"}`}>
-              {Icone && <Icone size={20} strokeWidth={1.8} className="shrink-0" />}
-              <span className="max-w-[96px]">{a.rotulo}</span>
+              className={`relative flex min-h-[52px] shrink-0 items-center gap-2 whitespace-nowrap px-3 text-[14px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mw-agua ${on ? "font-semibold text-mw-marinho" : "font-medium text-mw-sec hover:text-mw-marinho"}`}>
+              {Icone && <Icone size={19} strokeWidth={1.7} className={`shrink-0 ${on ? "text-mw-marinho" : ""}`} aria-hidden="true" />}
+              <span>{a.rotulo}</span>
+              {on && <span aria-hidden="true" className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-mw-agua" />}
             </Link>
           );
         })}

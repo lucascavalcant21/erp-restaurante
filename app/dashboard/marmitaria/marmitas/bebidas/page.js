@@ -113,7 +113,7 @@ export default function BebidasPage() {
         )}
       </Secao>
       {lista.length > 0 && (
-        <Aviso>Para colocar o preço de venda de cada bebida em cada app, vá em <Link href="/dashboard/marmitaria/marmitas/cardapio" className="font-semibold text-hf-accent">Precificação</Link>. Para juntar com marmita, em <Link href="/dashboard/marmitaria/marmitas/combos" className="font-semibold text-hf-accent">Combos e descontos</Link>.</Aviso>
+        <Aviso>Para colocar o preço de venda de cada bebida em cada app, vá em <Link href="/dashboard/marmitaria/marmitas/cardapio" className="font-semibold text-hf-accent">Precificação</Link>. Para juntar com marmita, em <Link href="/dashboard/marmitaria/marmitas/combos" className="font-semibold text-hf-accent">Combos</Link>.</Aviso>
       )}
     </div>
   );

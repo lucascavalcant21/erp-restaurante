@@ -32,9 +32,15 @@ export function ordenarCategorias(categorias = []) {
 }
 
 /** Plataformas ligadas; sem cadastro, as quatro de sempre, ainda sem taxa. */
+// Canal desligado mas com a taxa média preenchida também entra na comparação
+// (dono, 28/11/2026: "ter o iFood e Keeta também"): dá para ver quanto o prato
+// lucraria lá antes de ligar. Vem marcado como simulado.
 export function canaisDoCardapio(config) {
-  const ativos = (config?.canais || []).filter((c) => c.ativo);
-  return ativos.length ? ativos : MODELOS_CANAL.filter((m) => PLATAFORMAS_PADRAO.includes(m.id)).map(normalizarCanal);
+  const lista = config?.canais || [];
+  const ativos = lista.filter((c) => c.ativo);
+  const simulados = lista.filter((c) => !c.ativo && Number(c.taxa_media_pct) > 0).map((c) => ({ ...c, simulado: true }));
+  const todos = [...ativos, ...simulados];
+  return todos.length ? todos : MODELOS_CANAL.filter((m) => PLATAFORMAS_PADRAO.includes(m.id)).map(normalizarCanal);
 }
 
 export const ehMei = (config) => config?.rateio?.regime === "mei";

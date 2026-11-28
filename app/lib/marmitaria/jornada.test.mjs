@@ -17,7 +17,7 @@ const base = {
 test("a sequência é a do dono: nove passos e combos opcional", () => {
   assert.deepEqual(PASSOS.map((p) => `${p.numero}. ${p.titulo}`), [
     "1. Delivery e equipe", "2. Custos fixos e variáveis", "3. Apps e taxas", "4. Ingredientes", "5. Bebidas", "6. Embalagens",
-    "7. Ficha técnica", "8. Precificação", "9. Combos e descontos", "10. Guia de montagem", "11. DRE",
+    "7. Ficha técnica", "8. Precificação", "9. Combos", "10. Guia de montagem", "11. DRE",
   ]);
 });
 

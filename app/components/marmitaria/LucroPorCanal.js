@@ -12,20 +12,16 @@ import { lucroPorCanal, porQueCai } from "../../lib/marmitaria/lucro-por-canal.m
 const LIMITE = 8;
 const sinal = (v) => (v > 0 ? `+${brl(v)}` : v < 0 ? `−${brl(Math.abs(v))}` : brl(0));
 const corDoValor = (v) => (v > 0 ? "text-hf-success" : v < 0 ? "text-hf-danger" : "text-hf-text-2");
-const pontilhado = { backgroundImage: "radial-gradient(rgb(var(--hf-text) / .09) 1px, transparent 1px)", backgroundSize: "14px 14px" };
-const moldura = "rounded-2xl border-2 border-hf-text bg-hf-surface";
-const sombraDura = { boxShadow: "4px 4px 0 0 rgb(var(--hf-text))" };
-const ouro = { color: "rgb(var(--hf-accent))" };
 
-function CartaoDoCanal({ valor, nome }) {
+// Comparativo entre as plataformas (dono, 28/11/2026): visual limpo, um prato por
+// linha e o lucro de cada plataforma embaixo; a melhor fica marcada.
+function CartaoDoCanal({ valor, nome, simulado, melhor }) {
   const lucro = valor?.lucro ?? null;
   return (
-    <div className={`${moldura} min-w-0 p-3 text-center`} style={sombraDura}>
-      <p className="truncate text-sm font-black uppercase tracking-wide text-hf-text">{nome}</p>
-      {lucro == null
-        ? <p className="mt-2 rounded-xl bg-hf-elevated px-2 py-2.5 text-sm font-bold text-hf-text-2">Sem dados</p>
-        : <p className={`mt-2 rounded-xl px-2 py-2 text-xl font-black tabular-nums text-white sm:text-2xl ${lucro < 0 ? "bg-hf-danger" : lucro > 0 ? "bg-hf-success" : "bg-hf-text-2"}`}>{sinal(lucro)}</p>}
-      {valor?.preco > 0 && <p className="mt-1.5 text-xs text-hf-text-2">Vendido a {brl(valor.preco)}</p>}
+    <div className={`min-w-0 rounded-2xl border p-3 text-center ${melhor ? "border-hf-success/40 bg-hf-success/5" : "border-hf-border bg-hf-surface"}`}>
+      <p className="truncate text-xs font-bold uppercase tracking-wide text-hf-text-2">{nome}{simulado ? " · simulado" : ""}</p>
+      <p className={`mt-1 text-xl font-black tabular-nums ${lucro == null ? "text-hf-muted" : corDoValor(lucro)}`}>{lucro == null ? "Sem dados" : sinal(lucro)}</p>
+      {valor?.preco > 0 && <p className="text-[11px] text-hf-text-2">vendido a {brl(valor.preco)}</p>}
     </div>
   );
 }
@@ -33,30 +29,32 @@ function CartaoDoCanal({ valor, nome }) {
 function Tabela({ canais, itens, rotulo }) {
   const [tudo, setTudo] = useState(false);
   const visiveis = tudo ? itens : itens.slice(0, LIMITE);
+  const cols = { gridTemplateColumns: `repeat(${canais.length}, minmax(0, 1fr))` };
   return (
-    <div className={`${moldura} overflow-hidden`} style={sombraDura}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-full border-collapse text-sm">
-          <caption className="sr-only">{rotulo} por pedido em cada canal</caption>
-          <thead>
-            <tr className="bg-hf-text">
-              <th scope="col" className="sticky left-0 bg-hf-text px-3 py-2.5 text-left text-xs font-black uppercase tracking-wide" style={ouro}>Por pedido</th>
-              {canais.map((c) => <th key={c.id} scope="col" className="whitespace-nowrap px-3 py-2.5 text-right text-xs font-black uppercase tracking-wide" style={ouro}>{c.nome}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {visiveis.map((i) => (
-              <tr key={i.id} className="border-t border-hf-border">
-                <th scope="row" className="sticky left-0 max-w-[42vw] truncate bg-hf-surface px-3 py-2.5 text-left font-bold text-hf-text sm:max-w-none" title={i.nome}>{i.nome}</th>
+    <div className="overflow-hidden rounded-2xl border border-hf-border bg-hf-surface">
+      <div className="grid gap-1 border-b border-hf-border bg-hf-elevated px-3 py-2 text-center" style={cols} aria-hidden="true">
+        {canais.map((c) => <span key={c.id} className="truncate text-[11px] font-bold uppercase text-hf-text-2">{c.nome}</span>)}
+      </div>
+      <ul className="divide-y divide-hf-border" aria-label={`${rotulo} por pedido em cada plataforma`}>
+        {visiveis.map((i) => {
+          const maior = Math.max(...canais.map((c) => i.valores[c.id]?.lucro ?? -Infinity));
+          return (
+            <li key={i.id} className="px-3 py-2">
+              <p className="truncate text-sm font-bold text-hf-text" title={i.nome}>{i.nome}</p>
+              <div className="mt-1 grid gap-1 text-center" style={cols}>
                 {canais.map((c) => {
                   const lucro = i.valores[c.id]?.lucro ?? null;
-                  return <td key={c.id} className={`whitespace-nowrap px-3 py-2.5 text-right font-black tabular-nums ${lucro == null ? "text-hf-muted" : corDoValor(lucro)}`}>{lucro == null ? "—" : sinal(lucro)}</td>;
+                  const top = lucro != null && lucro === maior && canais.length > 1;
+                  return (
+                    <span key={c.id} aria-label={`${c.nome}: ${lucro == null ? "sem dados" : sinal(lucro)}`}
+                      className={`rounded-lg py-1 text-[13px] font-black tabular-nums ${top ? "bg-hf-success/10" : ""} ${lucro == null ? "text-hf-muted" : corDoValor(lucro)}`}>{lucro == null ? "—" : sinal(lucro)}</span>
+                  );
                 })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
       {itens.length > LIMITE && <button type="button" onClick={() => setTudo(!tudo)} className="min-h-[44px] w-full border-t border-hf-border text-sm font-bold text-hf-text hover:bg-hf-elevated">{tudo ? "Ver menos" : `Ver todos os ${itens.length}`}</button>}
     </div>
   );
@@ -74,40 +72,42 @@ export default function LucroPorCanal({ canais, combos, tributosPct, embutidos, 
   const motivos = useMemo(() => porQueCai(item, { embutidos, custos }), [item, embutidos, custos]);
 
   return (
-    <section aria-labelledby="lucro-canal" className="rounded-3xl border border-hf-border bg-hf-surface p-4 sm:p-6" style={pontilhado}>
-      <div className="flex justify-end"><Selo natureza="estimado" /></div>
-      <h2 id="lucro-canal" className="mt-1 text-center text-3xl font-black uppercase leading-none tracking-tight text-hf-text sm:text-4xl">
-        Rentabilidade
-        <span className="mx-auto mt-2 block w-fit bg-hf-accent px-2 py-1 text-xl text-hf-accent-fg sm:text-2xl">Por canal de venda</span>
-      </h2>
+    <section aria-labelledby="lucro-canal" className="rounded-3xl border border-hf-border bg-hf-surface p-4 sm:p-6">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h2 id="lucro-canal" className="text-lg font-bold text-hf-text">Comparativo entre as plataformas</h2>
+          <p className="text-sm text-hf-text-2">{rotulo} por pedido em cada plataforma.</p>
+        </div>
+        <Selo natureza="estimado" />
+      </div>
 
       {!item ? (
-        <div className={`${moldura} mt-5 p-4`} style={sombraDura}>
+        <div className="mt-4 rounded-2xl border border-hf-border p-4">
           <p className="text-sm font-black text-hf-text">DADOS INSUFICIENTES</p>
           <p className="mt-1 text-sm text-hf-text-2">{faltas.length ? `${faltas.join(" · ")}.` : "Faltam itens com preço e custo completo."}</p>
           <a href={faltas.length ? "/dashboard/marmitaria/configuracoes" : "/dashboard/marmitaria/marmitas"} className="mt-2 inline-flex min-h-[44px] items-center text-sm font-bold text-hf-text underline">{faltas.length ? "Preencher em Configurações" : "Abrir a Ficha técnica"}</a>
         </div>
       ) : (
-        <div className="mx-auto mt-5 max-w-3xl space-y-5">
-          <label className="block text-center">
+        <div className="mt-4 space-y-4">
+          <label className="block">
             <span className="sr-only">Escolha o prato</span>
-            <select value={item.id} onChange={(e) => setItemId(e.target.value)} className="mx-auto block h-12 w-full max-w-sm truncate rounded-xl border-2 border-hf-text bg-hf-surface px-3 text-center text-base font-black text-hf-text outline-none focus:border-hf-accent">
+            <select value={item.id} onChange={(e) => setItemId(e.target.value)} className="block h-12 w-full truncate rounded-xl border border-hf-border bg-hf-surface px-3 text-base font-bold text-hf-text outline-none focus:border-hf-accent">
               {comLucro.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}
             </select>
           </label>
-          <div className={`grid gap-3 sm:gap-4 ${canais.length === 1 ? "grid-cols-1" : "grid-cols-2"} ${canais.length > 2 ? "lg:grid-cols-4" : ""}`}>
-            {canais.map((c) => <CartaoDoCanal key={c.id} nome={c.nome} valor={item.valores[c.id]} />)}
+          <div className={`grid gap-2 ${canais.length === 1 ? "grid-cols-1" : "grid-cols-2"} ${canais.length > 2 ? "lg:grid-cols-4" : ""}`}>
+            {canais.map((c) => <CartaoDoCanal key={c.id} nome={c.nome} simulado={c.simulado} valor={item.valores[c.id]} melhor={item.melhor?.canalId === c.id && canais.length > 1} />)}
           </div>
           {motivos.length > 0 && (
             <div>
-              <p className="text-center text-sm font-bold text-hf-text">O {item.pior.canal} rende {brl(item.diferenca)} a menos que o {item.melhor.canal}:</p>
-              <ul className="mt-2 flex flex-wrap justify-center gap-2">
-                {motivos.map((m) => <li key={m.rotulo} className="rounded-full bg-hf-text px-3 py-1.5 text-sm font-black" style={ouro}>− {m.rotulo} {brl(m.valor)}</li>)}
+              <p className="text-sm font-bold text-hf-text">O {item.pior.canal} rende {brl(item.diferenca)} a menos que o {item.melhor.canal}:</p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {motivos.map((m) => <li key={m.rotulo} className="rounded-full bg-hf-elevated px-3 py-1.5 text-sm font-bold text-hf-text">− {m.rotulo} {brl(m.valor)}</li>)}
               </ul>
             </div>
           )}
           <Tabela canais={canais} itens={itens} rotulo={rotulo} />
-          <p className="text-center text-xs text-hf-text-2">{rotulo}, por pedido, com as taxas e os preços de cada canal.{faltas.length ? ` ${faltas.join(" · ")}.` : ""}</p>
+          <p className="text-xs text-hf-text-2">Com as taxas e os preços de cada plataforma. Simulado = plataforma desligada, pela taxa média.{faltas.length ? ` ${faltas.join(" · ")}.` : ""}</p>
         </div>
       )}
     </section>

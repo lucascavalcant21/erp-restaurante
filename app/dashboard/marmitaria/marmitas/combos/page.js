@@ -1,5 +1,7 @@
 "use client";
 
+// Combos, um módulo só (dono, 28/11/2026: "deixe em um módulo separado"):
+// sugestões, meus combos com o lucro em cada plataforma, descontos.
 // Combos e descontos (dono, 17/11/2026): marmita + bebida, marmita + sobremesa,
 // marmita + bebida + sobremesa, e descontos, vendo o lucro antes. Fica sob
 // /marmitas para herdar a mesma permissão de rota.
@@ -15,7 +17,7 @@ function Conteudo() {
   const router = useRouter();
   const params = useSearchParams();
   if (!base) return carregando ? <Cartao><p className="text-sm text-hf-muted">Carregando combos…</p></Cartao> : null;
-  return <CombosPromocoes modo="combos" abaInicial={params.get("aba") || "combos"} onEditar={(m) => router.push(`/dashboard/marmitaria/marmitas?editar=${encodeURIComponent(m.id)}`)} />;
+  return <CombosPromocoes modo="combos" abaInicial={params.get("aba") || "sugestoes"} onEditar={(m) => router.push(`/dashboard/marmitaria/marmitas?editar=${encodeURIComponent(m.id)}`)} />;
 }
 
 export default function CombosPage() {

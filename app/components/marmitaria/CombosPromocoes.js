@@ -7,19 +7,19 @@
 // cardapio.mjs. É simulação: nada grava venda. Combos e promoções ficam em
 // config_sistema; o preço de cada plataforma, em marmitaria_precificacao_canais.
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Trash2, Save, Loader2, ChevronDown, ChevronUp, UtensilsCrossed, CupSoda, IceCreamCone, SlidersHorizontal, CheckCircle2 } from "lucide-react";
 import { useMarmitaria } from "./contexto";
 import { Abas, Aviso, Botao, Campo, CampoNumero, Secao, Selo, brl, markupPctTxt, markupTxt, inputCls, lerNumero, pctTxt } from "./ui";
 import {
   TIPOS_OFERTA, MODELOS_COMBO, ROTULO_GRUPO,
-  simularOferta, normalizarCombo, itensDoCombo,
+  simularOferta, normalizarCombo, itensDoCombo, precoDoComboNoCanal,
   normalizarOferta, rotuloDaOferta,
 } from "../../lib/marmitaria/promocoes.mjs";
 import { composicaoDoPreco, ehMei, ordenarCategorias, rotuloDoLucro } from "../../lib/marmitaria/cardapio.mjs";
 import NoBolso from "../metas/NoBolso";
 import { metaEmReais } from "../../lib/precificacao.mjs";
-import { melhorTroca } from "../../lib/marmitaria/painel-lucro.mjs";
+import { melhorTroca, sugerirCombos } from "../../lib/marmitaria/painel-lucro.mjs";
 import { normalizarCanal, precoSugerido } from "../../lib/marmitaria/nucleo.mjs";
 import { alertasDoPreco, cascataDoPreco, contaDoPreco, faixaDePrecos } from "../../lib/marmitaria/precificacao.mjs";
 import { precoPorMarkup } from "../../lib/marmitaria/dia.mjs";
@@ -35,7 +35,7 @@ const chip = (ativo) => `h-10 rounded-xl border px-3 text-sm font-bold transitio
 // e, no passo seguinte, "Combos e descontos" (marmita + bebida/sobremesa, descontos).
 const ABAS_DO_MODO = {
   precificacao: [{ id: "cardapio", rotulo: "Produtos" }, { id: "modelo", rotulo: "Modelo da loja" }],
-  combos: [{ id: "combos", rotulo: "Combos" }, { id: "promocoes", rotulo: "Descontos" }, { id: "cardapio", rotulo: "Como fica no cardápio" }],
+  combos: [{ id: "sugestoes", rotulo: "Sugestões" }, { id: "combos", rotulo: "Meus combos" }, { id: "promocoes", rotulo: "Descontos" }, { id: "cardapio", rotulo: "Cardápio" }],
 };
 const SECOES_DO_MODO = { precificacao: [["marmitas", "Produtos"]], combos: [["promocoes", "Descontos"], ["combos", "Combos"]] };
 
@@ -74,19 +74,11 @@ export default function CombosPromocoes({ onEditar, abaInicial, modo = "precific
     <div className="space-y-4">
       <section className="overflow-hidden rounded-3xl border border-hf-border bg-hf-surface">
         <div className="bg-gradient-to-br from-hf-accent/15 via-hf-accent/5 to-transparent p-4 sm:p-5">
-          <p className="text-xs font-black uppercase tracking-wider text-hf-accent">{modo === "combos" ? "Combos e descontos" : "Precificação"}</p>
-          <h2 className="mt-0.5 text-lg font-black text-hf-text sm:text-xl">{modo === "combos" ? "Junte marmita, bebida e sobremesa e dê descontos vendo o lucro" : "O preço de cada produto e o que sobra em cada venda"}</h2>
+          <p className="text-xs font-black uppercase tracking-wider text-hf-accent">{modo === "combos" ? "Combos" : "Precificação"}</p>
+          <h2 className="mt-0.5 text-base font-bold text-hf-text sm:text-xl">{modo === "combos" ? `${qtd.combos} ${qtd.combos === 1 ? "combo" : "combos"} · ${qtd.promocoes} ${qtd.promocoes === 1 ? "desconto" : "descontos"}` : "O preço de cada produto e o que sobra em cada venda"}</h2>
           {modo === "precificacao" && <div className="mt-3"><ImprimirPrecificacao canais={canais} porCanal={porCanal} custos={custos} embutidos={embutidos} metaPct={metaPct} /></div>}
-          {modo === "combos" && <div className="mt-3 grid grid-cols-2 gap-2">
-            {[["Combos", qtd.combos, "combos"], ["Descontos", qtd.promocoes, "promocoes"]].map(([rot, n, id]) => (
-              <button key={id} type="button" onClick={() => setAba(id)} className="rounded-2xl bg-hf-surface/90 p-3 text-left shadow-sm ring-1 ring-hf-border transition hover:ring-hf-accent">
-                <p className="text-2xl font-black tabular-nums text-hf-text">{n}</p>
-                <p className="text-xs font-bold text-hf-text-2">{rot}</p>
-              </button>
-            ))}
-          </div>}
-          {modo === "combos" && <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold uppercase text-hf-muted">Vendendo em</span>
+          {modo === "combos" && <div className="-mx-1 mt-3 flex items-center gap-2 overflow-x-auto px-1 [scrollbar-width:none]">
+            <span className="shrink-0 text-xs font-bold uppercase text-hf-muted">Base</span>
             {canais.map((c) => <button key={c.id} type="button" className={chip(c.id === canal.id)} onClick={() => setCanalId(c.id)}>{c.nome}</button>)}
           </div>}
         </div>
@@ -104,6 +96,9 @@ export default function CombosPromocoes({ onEditar, abaInicial, modo = "precific
       {aba === "promocoes" && <SimuladorPromocao catalogo={catalogo} comum={comum} bloqueio={linhas[0]?.falta || null}
         onAdicionar={(fichaId, o) => { gravarOfertas([...ofertas, normalizarOferta({ ...o, ficha_id: fichaId })]); setAba("cardapio"); }} />}
 
+      {aba === "sugestoes" && <SugestoesDeCombos catalogo={catalogo} comum={comum} canais={canais} porCanal={porCanal} metaPct={metaPct}
+        combos={combos} setCombos={setCombos} unidadeId={unidadeId} onVer={() => setAba("combos")} />}
+
       {aba === "combos" && (
         <Secao titulo="Montar combos" subtitulo="Escolha o tipo, os itens e o preço. Com preço, o combo entra no cardápio.">
           <p className="mb-2 text-xs font-bold uppercase text-hf-muted">Toque no tipo de combo</p>
@@ -120,7 +115,7 @@ export default function CombosPromocoes({ onEditar, abaInicial, modo = "precific
           </div>
           {!combos.length && <p className="mt-3 text-sm text-hf-text-2">Nenhum combo ainda. Toque em um dos tipos acima.</p>}
           <ul className="mt-3 space-y-3">
-            {combos.map((c) => <LinhaCombo key={c.id} combo={c} catalogo={catalogo} comum={comum}
+            {combos.map((c) => <LinhaCombo key={c.id} combo={c} catalogo={catalogo} comum={comum} canais={canais} porCanal={porCanal}
               onChange={(novo) => setCombos((l) => l.map((x) => (x.id === c.id ? normalizarCombo(novo) : x)))}
               onRemover={() => setCombos((l) => l.filter((x) => x.id !== c.id))} />)}
           </ul>
@@ -460,7 +455,90 @@ function SimuladorPromocao({ catalogo, comum, bloqueio, onAdicionar }) {
   );
 }
 
-function LinhaCombo({ combo, catalogo, comum, onChange, onRemover }) {
+// Lucro do combo em cada plataforma, com o preço fixo dela (ou o do combo).
+function lucroNasPlataformas(combo, itens, canais, porCanal) {
+  if (!itens) return [];
+  return canais.map((c) => {
+    const preco = precoDoComboNoCanal(combo, c.id);
+    const cm = porCanal?.get(c.id)?.comum;
+    if (!cm || !String(preco).trim()) return { canal: c, preco, lucro: null };
+    const s = simularOferta({ itens, oferta: { tipo: "preco_fixo", valor: preco }, ...cm });
+    return { canal: c, preco, lucro: s.semCusto ? null : s.com.lucro ?? null, lucroPct: s.com.lucroPct ?? null };
+  });
+}
+
+function LucroNasPlataformas({ linhas }) {
+  if (!linhas.length) return null;
+  return (
+    <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(linhas.length, 4)}, minmax(0, 1fr))` }}>
+      {linhas.map((l) => (
+        <div key={l.canal.id} className="min-w-0 rounded-xl bg-hf-elevated px-1.5 py-1.5 text-center">
+          <p className="truncate text-[10px] font-bold uppercase text-hf-text-2">{l.canal.nome}</p>
+          <p className={`text-sm font-black tabular-nums ${l.lucro == null ? "text-hf-muted" : l.lucro < 0 ? "text-hf-danger" : "text-hf-success"}`}>{l.lucro == null ? "—" : brl(l.lucro)}</p>
+          {l.preco && <p className="truncate text-[10px] text-hf-muted">por {brl(lerNumero(l.preco))}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* Sugestões no módulo de Combos (dono, 28/11/2026: "melhore o combo conforme
+ * falamos e deixe em um módulo separado"): o tipo, o desconto e as melhores
+ * combinações, cada uma com o lucro em cada plataforma. */
+function SugestoesDeCombos({ catalogo, comum, canais, porCanal, metaPct, combos, setCombos, unidadeId, onVer }) {
+  const [modeloId, setModeloId] = useState(MODELOS_COMBO[0].id);
+  const [desconto, setDesconto] = useState(10);
+  const [msg, setMsg] = useState(null);
+  const meta = lerNumero(metaPct);
+  const alvoPct = meta === "" ? null : meta;
+  const r = useMemo(() => sugerirCombos({ catalogo, modeloId, comum, descontoPct: desconto, alvoPct, limite: 5 }), [catalogo, modeloId, comum, desconto, alvoPct]);
+  const nomes = (c) => c.itens.map((i) => i.nome).join(" + ");
+  async function usar(c) {
+    const novo = normalizarCombo({ nome: nomes(c), modelo: c.modelo, itens: c.itens.map((i) => ({ grupo: i.grupo, id: i.id })), preco: String(c.preco).replace(".", ",") });
+    const lista = [...combos, novo];
+    setMsg(null);
+    const res = await salvarCombosMarmitaria(unidadeId, lista);
+    if (res?.error) { setMsg({ tipo: "alerta", texto: `Não foi possível salvar: ${res.error}` }); return; }
+    setCombos(lista);
+    setMsg({ tipo: "info", texto: `${novo.nome} entrou nos seus combos.` });
+  }
+  return (
+    <section className="space-y-3">
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        {MODELOS_COMBO.map((m) => <button key={m.id} type="button" className={`${chip(m.id === modeloId)} shrink-0`} onClick={() => setModeloId(m.id)}>{m.rotulo.replace(/^Comida/, "Prato")}</button>)}
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="shrink-0 text-xs font-bold text-hf-text-2">Desconto</span>
+        <div className="grid flex-1 grid-cols-5 gap-1 rounded-xl bg-hf-elevated p-1">
+          {[0, 5, 10, 15, 20].map((d) => <button key={d} type="button" aria-pressed={d === desconto} onClick={() => setDesconto(d)} className={`min-h-[36px] rounded-lg text-sm font-bold ${d === desconto ? "bg-hf-surface text-hf-text shadow-sm" : "text-hf-text-2"}`}>{d}%</button>)}
+        </div>
+      </div>
+      {msg && <Aviso tipo={msg.tipo}>{msg.texto} {msg.tipo === "info" && <button type="button" onClick={onVer} className="font-bold underline">Ver</button>}</Aviso>}
+      {!r.total ? <p className="text-sm text-hf-text-2">DADOS INSUFICIENTES: faltam itens com preço e custo para esse tipo de combo, ou as taxas da plataforma.</p> : (
+        <ul className="space-y-2">
+          {r.melhores.map((c) => {
+            const linhas = lucroNasPlataformas({ preco: String(c.preco) }, c.itens.map((i) => ({ ...i, qtd: 1 })), canais, porCanal);
+            return (
+              <li key={c.id} className="rounded-2xl border border-hf-border bg-hf-surface p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 text-sm font-bold text-hf-text">{nomes(c)}</p>
+                  <span className="shrink-0 text-right"><b className="block text-base tabular-nums text-hf-text">{brl(c.preco)}</b><span className="text-[11px] text-hf-muted line-through">{brl(c.soma)}</span></span>
+                </div>
+                <LucroNasPlataformas linhas={linhas} />
+                {alvoPct != null && !c.noAlvo && c.precoParaAlvo != null && <p className="mt-1 text-xs font-semibold text-hf-warning">Para a meta de {pctTxt(alvoPct)}: {brl(c.precoParaAlvo)}.</p>}
+                <button type="button" onClick={() => usar(c)} className="mt-2 min-h-[44px] w-full rounded-xl bg-hf-menu text-sm font-bold text-white">Usar este combo</button>
+              </li>
+            );
+          })}
+          {r.piores.length > 0 && <li className="rounded-2xl bg-hf-danger/5 p-3 text-xs text-hf-text-2"><b className="text-hf-danger">Evite:</b> {r.piores.map((c) => `${nomes(c)} (${c.lucro < 0 ? "prejuízo" : "sobra"} ${brl(Math.abs(c.lucro))})`).join(" · ")}.</li>}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function LinhaCombo({ combo, catalogo, comum, canais = [], porCanal = null, onChange, onRemover }) {
+  const [verCanais, setVerCanais] = useState(false);
   const itens = itensDoCombo(combo, catalogo);
   const soma = itens ? itens.reduce((t, i) => t + (Number(i.preco) || 0), 0) : null;
   const s = itens && String(combo.preco).trim() ? simularOferta({ itens, oferta: { tipo: "preco_fixo", valor: combo.preco }, ...comum }) : null;
@@ -492,6 +570,19 @@ function LinhaCombo({ combo, catalogo, comum, onChange, onRemover }) {
         )}
       </div>
       {s && <Comparacao s={s} rotuloCom="Combo" rotuloSem="Separado" rotuloLucro={rotuloDoLucro(comum.embutidos)} />}
+      {itens && canais.length > 1 && <>
+        <LucroNasPlataformas linhas={lucroNasPlataformas(combo, itens, canais, porCanal)} />
+        <button type="button" onClick={() => setVerCanais((v) => !v)} aria-expanded={verCanais} className="mt-2 min-h-[40px] text-sm font-bold text-hf-text underline">{verCanais ? "Fechar preços por plataforma" : "Preço fixo por plataforma"}</button>
+        {verCanais && (
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {canais.map((c) => (
+              <Campo key={c.id} rotulo={c.nome} dica={combo.precos_canal?.[c.id] ? undefined : "vazio = preço do combo"}>
+                <CampoNumero prefixo="R$" valor={combo.precos_canal?.[c.id] ?? ""} onChange={(v) => onChange({ ...combo, precos_canal: { ...(combo.precos_canal || {}), [c.id]: v } })} />
+              </Campo>
+            ))}
+          </div>
+        )}
+      </>}
       {troca && (
         <Aviso className="mt-3">Trocando {troca.sai.nome} por {troca.entra.nome}, no mesmo preço, sobram {brl(troca.ganho)} a mais por pedido.{" "}
           <button type="button" className="font-bold underline" onClick={() => onChange({ ...combo, itens: combo.itens.map((x) => (x.id === troca.sai.id ? { ...x, id: troca.entra.id } : x)) })}>Trocar</button>

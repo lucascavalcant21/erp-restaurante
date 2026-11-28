@@ -311,8 +311,8 @@ export default function EventoPage() {
 
   return (
     <main className="min-h-screen overflow-x-clip bg-hf-bg pb-24 print:bg-white print:pb-0">
-      <header className="border-b border-hf-border bg-hf-surface px-4 pb-4 pt-3 sm:px-8 sm:pt-4 print:hidden">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3">
+      <header className="border-b border-hf-border bg-hf-surface px-4 pb-3 pt-1 sm:px-8 sm:pb-4 sm:pt-4 print:hidden">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link href="/dashboard/reservas-eventos" className="inline-flex min-h-[44px] items-center gap-2 text-sm font-bold text-hf-text-2 hover:text-hf-text">
               <ArrowLeft size={16} /> Eventos
@@ -334,15 +334,19 @@ export default function EventoPage() {
             <div className="min-w-0">
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 <select value={etapaFunil} onChange={(e) => mudarFunil(e.target.value)} aria-label="Etapa do funil"
-                  className="h-9 cursor-pointer rounded-lg border border-hf-accent/30 bg-hf-accent/10 px-2.5 text-xs font-bold text-hf-accent outline-none focus:ring-2 focus:ring-hf-accent/20">
+                  className="h-9 max-w-[60vw] cursor-pointer rounded-lg border border-hf-accent/30 bg-hf-accent/10 px-2.5 text-xs font-bold text-hf-accent outline-none focus:ring-2 focus:ring-hf-accent/20">
                   {FUNIL_ETAPAS.map((e) => <option key={e} value={e}>{rotuloEtapa(e)}</option>)}
                 </select>
                 <span className="rounded-lg bg-hf-elevated px-2.5 py-1.5 text-xs font-bold text-hf-text-2">{tipoDoEvento(orc.tipo).rotulo}</span>
               </div>
-              <h1 className="truncate text-2xl font-black leading-tight tracking-tight text-hf-text sm:text-3xl">{c.nome_evento || c.cliente_nome || "Evento sem nome"}</h1>
-              {c.cliente_nome && c.nome_evento && <p className="font-semibold text-hf-text-2">{c.cliente_nome}</p>}
+              <h1 className="truncate text-xl font-black leading-tight tracking-tight text-hf-text sm:text-3xl">{c.nome_evento || c.cliente_nome || "Evento sem nome"}</h1>
+              {/* No celular: cliente, data, pessoas e total numa linha só (dono, 28/11/2026). */}
+              <p className="truncate text-sm text-hf-text-2 sm:hidden">
+                {[c.cliente_nome && c.nome_evento ? c.cliente_nome : null, c.data_evento ? new Date(`${c.data_evento}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "sem data", resumo.convidados ? `${resumo.convidados} pessoas` : null, resumo.receita > 0 ? fmtReais(resumo.receita) : null].filter(Boolean).join(" · ")}
+              </p>
+              {c.cliente_nome && c.nome_evento && <p className="hidden font-semibold text-hf-text-2 sm:block">{c.cliente_nome}</p>}
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            <div className="hidden grid-cols-3 gap-2 sm:grid sm:grid-cols-4">
               <Indicador rotulo="Data" valor={<><Calendar size={13} /> {c.data_evento ? new Date(`${c.data_evento}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "A definir"}</>} />
               <Indicador rotulo="Pessoas" valor={<><Users size={13} /> {resumo.convidados || "—"}</>} />
               <span className="hidden sm:block"><Indicador rotulo="Por pessoa" valor={resumo.precoPorPessoa > 0 ? fmtReais(resumo.precoPorPessoa) : "—"} /></span>

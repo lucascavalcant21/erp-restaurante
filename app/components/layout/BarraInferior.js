@@ -59,7 +59,10 @@ export default function BarraInferior({ sessao, onOpenSearch }) {
     <nav
       aria-label="Navegação principal"
       className="erp-barra-inferior shrink-0 border-t border-mw-borda bg-mw-card xl:hidden print:hidden"
-      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      // Respiro do indicador de início com teto (dono, 28/11/2026: "olha o espaço"):
+      // em alguns iPhones o navegador informa uma área segura bem maior que a do
+      // indicador e sobrava uma faixa branca embaixo das abas.
+      style={{ paddingBottom: "min(env(safe-area-inset-bottom, 0px), 18px)" }}
     >
       <ul className="mx-auto flex max-w-3xl items-stretch justify-around px-6 sm:px-8">
         {abas.map((aba) => {
@@ -75,7 +78,7 @@ export default function BarraInferior({ sessao, onOpenSearch }) {
               <span className="text-[12px] font-medium leading-none">{aba.id === "assistente" ? assistenteDaSessao(sessao).nome : aba.label}</span>
             </>
           );
-          const classe = `relative flex min-h-[64px] w-full flex-col items-center justify-center gap-1 px-1 pt-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mw-agua ${acesa ? "text-mw-agua" : "text-mw-texto hover:text-mw-marinho"}`;
+          const classe = `relative flex min-h-[58px] w-full flex-col items-center justify-start gap-1 px-1 pb-1 pt-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mw-agua ${acesa ? "text-mw-agua" : "text-mw-texto hover:text-mw-marinho"}`;
           return (
             <li key={aba.id} className="flex-1">
               {aba.href ? (

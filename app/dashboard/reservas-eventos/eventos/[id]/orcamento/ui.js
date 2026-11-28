@@ -3,23 +3,47 @@
 // Peças de tela do orçamento do evento. Números entram como texto (aceitam
 // "1,5") e a conta lê com parseNumero, em evento-orcamento.mjs.
 
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Info } from "lucide-react";
 import { fmtReais, fmtPct } from "../../../../../lib/valor-percentual.mjs";
 
 export const vp = (v, pct) => `${fmtReais(v)}${pct !== null && pct !== undefined ? ` · ${fmtPct(pct)}` : ""}`;
 
+// Cartão compacto (dono, 28/11/2026: "menos textos, mais objetividade"):
+// a explicação fica atrás do "i" e só aparece quando pedida.
 export function Cartao({ titulo, descricao, acoes, children, className = "" }) {
+  const [ajuda, setAjuda] = useState(false);
   return (
-    <section className={`rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 ${className}`}>
+    <section className={`rounded-2xl border border-hf-border bg-hf-surface p-3 sm:p-5 ${className}`}>
       {(titulo || acoes) && (
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            {titulo && <h2 className="text-base font-black tracking-tight text-slate-900">{titulo}</h2>}
-            {descricao && <p className="mt-0.5 text-sm font-medium text-slate-600">{descricao}</p>}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5">
+            {titulo && <h2 className="text-[15px] font-bold tracking-tight text-hf-text">{titulo}</h2>}
+            {descricao && (
+              <button type="button" onClick={() => setAjuda((v) => !v)} aria-expanded={ajuda} aria-label="Explicação"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-hf-muted hover:bg-hf-elevated"><Info size={15} /></button>
+            )}
           </div>
           {acoes}
+          {descricao && ajuda && <p className="basis-full text-xs text-hf-text-2">{descricao}</p>}
         </div>
       )}
       {children}
+    </section>
+  );
+}
+
+/** Seção recolhida com o valor à direita: abre só quando precisa mexer. */
+export function Acordeao({ titulo, valor = null, aberto: inicial = false, children }) {
+  const [aberto, setAberto] = useState(inicial);
+  return (
+    <section className="rounded-2xl border border-hf-border bg-hf-surface">
+      <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} className="flex min-h-[52px] w-full items-center gap-2 px-3 text-left">
+        <span className="flex-1 text-[15px] font-bold text-hf-text">{titulo}</span>
+        {valor != null && <span className="text-sm font-bold tabular-nums text-hf-text-2">{valor}</span>}
+        {aberto ? <ChevronUp size={16} className="text-hf-muted" /> : <ChevronDown size={16} className="text-hf-muted" />}
+      </button>
+      {aberto && <div className="border-t border-hf-border p-3">{children}</div>}
     </section>
   );
 }
@@ -31,7 +55,7 @@ export function Campo({ rotulo, ajuda, children, className = "" }) {
     <label className={`block min-w-0 ${className}`}>
       <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-slate-600">{rotulo}</span>
       {children}
-      {ajuda && <span className="mt-1 block text-xs font-medium text-slate-500">{ajuda}</span>}
+      {ajuda && <span className="mt-1 block text-[11px] font-medium text-slate-500">{ajuda}</span>}
     </label>
   );
 }

@@ -2893,6 +2893,9 @@ function FichasRunner() {
                           </>
                         ) : <span className="mt-auto text-[11px] text-hf-muted">{ehPrep ? "Base" : tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : "Prato"}</span>}
                         {Number(f.rendimento_porcoes) > 0 && <span className="text-[11px] text-hf-text-2">Rende {textoRendimentoPadronizado(f)}</span>}
+                        {/* Valor de 1 kg (dono, 28/11/2026) */}
+                        {podeVerCustos && (() => { const p = infoPesoFicha(f, fichas); return p && Number.isFinite(p.custoKg) && p.custoKg > 0
+                          ? <span className="text-[12px] font-bold tabular-nums text-hf-text">{fmtBRL(p.custoKg)} <span className="font-medium text-hf-text-2">por {p.liquido ? "litro" : "kg"}</span></span> : null; })()}
                         {statusDaFicha(f) === "inativa" && <span className="text-[11px] text-hf-muted">Inativa</span>}
                       </span>
                     </button>

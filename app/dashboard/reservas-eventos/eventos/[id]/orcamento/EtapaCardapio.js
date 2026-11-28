@@ -497,11 +497,11 @@ export function EtapaCardapio({ orc, setOrc, resumo, fichas, insumos = [], bases
               ["Custo", fmtReais(custoPP), "por pessoa"],
               ["CMV", preco > 0 && custoPP > 0 ? `${((custoPP / preco) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—", "do preço"],
               ["Markup", preco > 0 && custoPP > 0 ? `${(preco / custoPP).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}×` : "—", "sobre o custo"],
-              ["Sobra", preco > 0 ? fmtReais(preco - custoPP) : "—", "por pessoa"],
+              ["Lucro bruto", preco > 0 ? fmtReais(preco - custoPP) : "—", "por pessoa"],
             ].map(([rot, val, sub]) => (
               <div key={rot} className="min-w-0 rounded-xl bg-hf-surface p-2 text-center">
                 <p className="text-[10px] font-semibold uppercase text-hf-muted">{rot}</p>
-                <p className={`truncate text-sm font-black tabular-nums ${rot === "Sobra" && preco > 0 ? (preco - custoPP < 0 ? "text-hf-danger" : "text-hf-success") : "text-hf-text"}`}>{val}</p>
+                <p className={`truncate text-sm font-black tabular-nums ${rot === "Lucro bruto" && preco > 0 ? (preco - custoPP < 0 ? "text-hf-danger" : "text-hf-success") : "text-hf-text"}`}>{val}</p>
                 <p className="truncate text-[10px] text-hf-muted">{sub}</p>
               </div>
             ))}
@@ -515,7 +515,7 @@ export function EtapaCardapio({ orc, setOrc, resumo, fichas, insumos = [], bases
                 className="min-h-[44px] shrink-0 rounded-xl border border-hf-border bg-hf-surface px-3 text-xs font-bold text-hf-text">Sugerido<span className="block tabular-nums">{fmtReais(resumo.precoSugeridoPorPessoa)}</span></button>
             ) : null}
           </div>
-          <p className="text-[11px] text-hf-text-2">Sobra antes de equipe, aluguel e taxas. O lucro do evento está na faixa do topo.</p>
+          <p className="text-[11px] text-hf-text-2">Lucro bruto = preço − cardápio, antes de equipe, aluguel e taxas. O lucro líquido está no topo.</p>
           <button type="button" onClick={() => setVerPorPrato((v) => !v)} aria-expanded={verPorPrato} className="flex min-h-[40px] w-full items-center justify-between text-sm font-semibold text-hf-text">
             Custo por prato {verPorPrato ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>

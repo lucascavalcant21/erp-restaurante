@@ -59,3 +59,47 @@ test("situação do agendamento", () => {
   assert.equal(situacaoDoAgendamento({ pessoas_previstas: 30, pessoas_vieram: 0 }), "nao_veio");
   assert.equal(situacaoDoAgendamento({ status: "cancelado", pessoas_vieram: 3 }), "cancelado");
 });
+
+import { abreviarNome, idadeEm, cpfValido, cnpjValido, validarPerfil, sugerirLogin, situacaoDaVaga } from "./parcerias.mjs";
+
+test("perfil: abrevia o nome completo", () => {
+  assert.equal(abreviarNome("João da Silva Souza"), "João Souza");
+  assert.equal(abreviarNome("Maria Santos"), "Maria Santos");
+  assert.equal(abreviarNome("Ana dos Santos"), "Ana Santos");
+  assert.equal(abreviarNome("  "), "");
+});
+
+test("perfil: idade pela data de nascimento", () => {
+  assert.equal(idadeEm("1990-12-01", "2026-11-28"), 35);
+  assert.equal(idadeEm("1990-11-28", "2026-11-28"), 36);
+  assert.equal(idadeEm("", "2026-11-28"), null);
+});
+
+test("perfil: CPF e CNPJ pelos dígitos verificadores", () => {
+  assert.equal(cpfValido("529.982.247-25"), true);
+  assert.equal(cpfValido("529.982.247-24"), false);
+  assert.equal(cpfValido("111.111.111-11"), false);
+  assert.equal(cnpjValido("11.222.333/0001-81"), true);
+  assert.equal(cnpjValido("11.222.333/0001-80"), false);
+});
+
+test("perfil: validação", () => {
+  assert.deepEqual(validarPerfil({ tipo: "pessoa", documento: "52998224725", data_nascimento: "1990-01-01" }, "2026-11-28"), {});
+  assert.ok(validarPerfil({ tipo: "pessoa", documento: "123" }).documento);
+  assert.ok(validarPerfil({ tipo: "empresa", documento: "52998224725" }).documento, "empresa pede CNPJ");
+  assert.ok(validarPerfil({ tipo: "pessoa", data_nascimento: "2015-01-01" }, "2026-11-28").data_nascimento, "menor de idade");
+  assert.ok(validarPerfil({ tipo: "empresa", criar_login: true }).contato_nome, "empresa precisa de responsável");
+  assert.ok(validarPerfil({ horarios: ["madrugada"] }).horarios);
+});
+
+test("perfil: login sugerido sem repetir", () => {
+  assert.equal(sugerirLogin("João da Silva Souza"), "joaosouza");
+  assert.equal(sugerirLogin("João da Silva Souza", ["joaosouza"]), "joaosouza2");
+  assert.match(sugerirLogin("Lu"), /^[a-z0-9]{3,30}$/);
+});
+
+test("vagas: o que sobra e quando esgota", () => {
+  assert.deepEqual(situacaoDaVaga({ vagas: 20, reservadas: 12 }), { total: 20, reservadas: 12, restantes: 8, esgotada: false, texto: "8 vagas" });
+  assert.equal(situacaoDaVaga({ vagas: 20, reservadas: 20 }).texto, "Não temos mais reservas");
+  assert.equal(situacaoDaVaga({ vagas: 20, reservadas: 19 }).texto, "1 vaga");
+});

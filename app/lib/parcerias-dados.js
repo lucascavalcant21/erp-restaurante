@@ -1,20 +1,24 @@
 // Leitura e gravação das parcerias (tabelas da migração PARC-1). A unidade dos
 // agendamentos e visitas vem do parceiro, no banco; aqui ela só filtra.
 import { supabase, isSupabaseReady } from "./supabase";
+import { fetchComSessao } from "./api-sessao.js";
 
 const SEM_BANCO = "Sem conexão com o banco.";
 const faltaTabela = (msg) => /parcerias|does not exist|schema cache/i.test(String(msg || "")) && /relation|table|schema cache/i.test(String(msg || ""));
 
 export async function fetchParcerias(unidadeId) {
   if (!isSupabaseReady() || !unidadeId) return { parcerias: [], visitas: [], agendamentos: [], error: SEM_BANCO };
-  const [p, v, a] = await Promise.all([
+  const [p, v, a, g] = await Promise.all([
     supabase.from("parcerias").select("*").eq("unidade_id", unidadeId).order("nome"),
     supabase.from("parcerias_visitas").select("*").eq("unidade_id", unidadeId).eq("cancelada", false).order("data", { ascending: false }).limit(3000),
     supabase.from("parcerias_agendamentos").select("*").eq("unidade_id", unidadeId).order("data", { ascending: false }).limit(2000),
+    supabase.from("parcerias_vagas").select("*").eq("unidade_id", unidadeId).gte("data", new Date(Date.now() - 7 * 864e5).toLocaleDateString("sv-SE")).order("data").limit(400),
   ]);
   const erro = p.error || v.error || a.error;
   return {
-    parcerias: p.data || [], visitas: v.data || [], agendamentos: a.data || [],
+    parcerias: p.data || [], visitas: v.data || [], agendamentos: a.data || [], vagas: g.data || [],
+    // PARC-2 (perfil, login e vagas) ainda não aplicada: a tela esconde esses campos.
+    perfilPronto: !g.error,
     error: erro?.message || null,
     faltaTabela: !!erro && faltaTabela(erro.message),
   };
@@ -33,6 +37,12 @@ export async function salvarParceria(unidadeId, form) {
     email: limpo(form.email), documento: limpo(form.documento), chave_pix: limpo(form.chave_pix), endereco: limpo(form.endereco),
     observacoes: limpo(form.observacoes), ativo: form.ativo !== false,
   };
+  if (form._perfil) Object.assign(dados, {
+    apelido: limpo(form.apelido), data_nascimento: limpo(form.data_nascimento), estado_civil: limpo(form.estado_civil), trabalho: limpo(form.trabalho),
+    empresa_nome: limpo(form.empresa_nome), empresa_cnpj: limpo(form.empresa_cnpj), funcao: limpo(form.funcao), veiculo: limpo(form.veiculo),
+    veiculo_lugares: limpo(form.veiculo_lugares) === null ? null : Math.round(Number(form.veiculo_lugares)),
+    horarios: Array.isArray(form.horarios) ? form.horarios : [], responsavel_cpf: limpo(form.responsavel_cpf),
+  });
   const q = form.id
     ? supabase.from("parcerias").update(dados).eq("id", form.id).select().single()
     : supabase.from("parcerias").insert([dados]).select().single();
@@ -76,4 +86,24 @@ export async function conferirAgendamento(id, { pessoas_vieram = null, status = 
   const { data, error } = await supabase.from("parcerias_agendamentos")
     .update({ pessoas_vieram: pessoas_vieram === null || pessoas_vieram === "" ? null : Math.round(Number(pessoas_vieram)), status }).eq("id", id).select().single();
   return { data, error: error?.message || null };
+}
+
+/** Abre (ou muda) as vagas de um dia e refeição para os parceiros reservarem. */
+export async function salvarVagas(unidadeId, { data, refeicao, vagas, observacao = null }) {
+  if (!isSupabaseReady()) return { error: SEM_BANCO };
+  const { data: linha, error } = await supabase.from("parcerias_vagas")
+    .upsert([{ unidade_id: unidadeId, data, refeicao, vagas: Math.max(0, Math.round(Number(vagas) || 0)), observacao: limpo(observacao) }], { onConflict: "unidade_id,data,refeicao" })
+    .select().single();
+  return { data: linha, error: error?.message || null };
+}
+
+/** Pede ao servidor o login do parceiro (ou uma senha nova). A senha volta uma vez só. */
+export async function gerarAcessoDoParceiro(parceriaId, login) {
+  try {
+    const r = await fetchComSessao("/api/parcerias/acesso", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ parceria_id: parceriaId, login }) });
+    const j = await r.json().catch(() => ({}));
+    return r.ok ? { login: j.login, senha: j.senha, nova: j.nova } : { error: j.error || "Não consegui gerar o acesso." };
+  } catch {
+    return { error: "Sem conexão com o servidor." };
+  }
 }

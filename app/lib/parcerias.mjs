@@ -129,3 +129,97 @@ export const ROTULO_SITUACAO = { agendado: "Agendado", veio: "Trouxe todos", vei
 export function rankingDeParceiros(lista = []) {
   return [...(lista || [])].sort((a, b) => (b.resumo?.periodos?.mes?.vendas || 0) - (a.resumo?.periodos?.mes?.vendas || 0));
 }
+
+/* ── PERFIL DO PARCEIRO (PARC-2, pedido do dono 28/11/2026) ─────────────────
+ * "nome completo, a gente abrevia; idade, CPF, estado civil; trabalha por conta
+ * própria (empresa e CNPJ) ou em qual empresa e função; tipo de automóvel;
+ * qual horário fica melhor". Empresa tem uma pessoa responsável pela conta. */
+
+export const ESTADOS_CIVIS = [
+  { id: "solteiro", rotulo: "Solteiro(a)" }, { id: "casado", rotulo: "Casado(a)" }, { id: "uniao_estavel", rotulo: "União estável" },
+  { id: "divorciado", rotulo: "Divorciado(a)" }, { id: "viuvo", rotulo: "Viúvo(a)" },
+];
+export const TRABALHO = [
+  { id: "conta_propria", rotulo: "Por conta própria" }, { id: "empregado", rotulo: "Trabalha em uma empresa" }, { id: "outro", rotulo: "Outro" },
+];
+export const VEICULOS = [
+  { id: "nenhum", rotulo: "Não tem", lugares: null }, { id: "carro_4", rotulo: "Carro (4 pessoas)", lugares: 4 },
+  { id: "carro_6", rotulo: "Carro (6 pessoas)", lugares: 6 }, { id: "carro_8", rotulo: "Carro (8 pessoas)", lugares: 8 },
+  { id: "van", rotulo: "Van", lugares: 15 }, { id: "micro_onibus", rotulo: "Micro-ônibus", lugares: 25 },
+  { id: "onibus", rotulo: "Ônibus", lugares: 45 }, { id: "outro", rotulo: "Outro", lugares: null },
+];
+export const HORARIOS = [{ id: "cafe", rotulo: "Café da manhã" }, { id: "almoco", rotulo: "Almoço" }, { id: "jantar", rotulo: "Jantar" }];
+export const rotuloDe = (lista, id) => lista.find((x) => x.id === id)?.rotulo || "";
+
+const PARTICULAS = new Set(["da", "de", "do", "das", "dos", "e"]);
+/** "João da Silva Souza" → "João Souza" (primeiro e último nome). */
+export function abreviarNome(nome) {
+  const partes = String(nome || "").trim().split(/\s+/).filter(Boolean);
+  if (partes.length <= 2) return partes.join(" ");
+  const ultimos = partes.slice(1).filter((p) => !PARTICULAS.has(p.toLowerCase()));
+  return [partes[0], ultimos[ultimos.length - 1] || partes[partes.length - 1]].join(" ");
+}
+
+/** Idade completa na data `hoje` (AAAA-MM-DD); null sem data válida. */
+export function idadeEm(nascimento, hoje) {
+  const n = dia(nascimento), h = dia(hoje);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(n) || !/^\d{4}-\d{2}-\d{2}$/.test(h) || n >= h) return null;
+  let idade = Number(h.slice(0, 4)) - Number(n.slice(0, 4));
+  if (h.slice(5) < n.slice(5)) idade--;
+  return idade;
+}
+
+const digitos = (v) => String(v || "").replace(/\D/g, "");
+/** Dígitos verificadores do CPF. */
+export function cpfValido(v) {
+  const d = digitos(v);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = (n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+/** Dígitos verificadores do CNPJ. */
+export function cnpjValido(v) {
+  const d = digitos(v);
+  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const dv = (n) => { const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; const s = pesos.reduce((a, p, i) => a + Number(d[i]) * p, 0); const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+}
+export const formatarCpf = (v) => { const d = digitos(v); return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : String(v || ""); };
+export const formatarCnpj = (v) => { const d = digitos(v); return d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}` : String(v || ""); };
+
+/** Erros do perfil (objeto vazio = ok). Campos vazios são permitidos; preenchidos precisam ser válidos. */
+export function validarPerfil(p = {}, hoje = "") {
+  const e = {};
+  const doc = digitos(p.documento);
+  if (doc) {
+    if (p.tipo === "empresa" ? !cnpjValido(doc) : !cpfValido(doc)) e.documento = p.tipo === "empresa" ? "CNPJ inválido." : "CPF inválido.";
+  }
+  if (digitos(p.responsavel_cpf) && !cpfValido(p.responsavel_cpf)) e.responsavel_cpf = "CPF inválido.";
+  if (digitos(p.empresa_cnpj) && !cnpjValido(p.empresa_cnpj)) e.empresa_cnpj = "CNPJ inválido.";
+  if (p.data_nascimento) {
+    const idade = idadeEm(p.data_nascimento, hoje);
+    if (idade === null || idade > 120) e.data_nascimento = "Data de nascimento inválida.";
+    else if (idade < 18) e.data_nascimento = "O parceiro precisa ter 18 anos ou mais.";
+  }
+  if (p.tipo === "empresa" && p.criar_login && !String(p.contato_nome || "").trim()) e.contato_nome = "Informe quem é o responsável pela conta.";
+  if ((p.horarios || []).some((h) => !HORARIOS.some((x) => x.id === h))) e.horarios = "Horário desconhecido.";
+  return e;
+}
+
+/** Login sugerido: letras e números, minúsculo, 3 a 30 caracteres, sem repetir. */
+export function sugerirLogin(nome, existentes = []) {
+  const base = String(abreviarNome(nome) || "parceiro").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24) || "parceiro";
+  const b = base.length < 3 ? `${base}parc` : base;
+  const usados = new Set((existentes || []).map((c) => String(c || "").toLowerCase()));
+  if (!usados.has(b)) return b;
+  for (let n = 2; n < 1000; n++) if (!usados.has(`${b}${n}`)) return `${b}${n}`;
+  return `${b}${Date.now() % 100000}`;
+}
+
+/** Vagas do dia para o portal: o que sobra e a mensagem para o parceiro. */
+export function situacaoDaVaga(v = {}) {
+  const total = Math.max(0, Math.round(num(v.vagas)));
+  const reservadas = Math.max(0, Math.round(num(v.reservadas)));
+  const restantes = Math.max(0, total - reservadas);
+  return { total, reservadas, restantes, esgotada: restantes === 0, texto: restantes === 0 ? "Não temos mais reservas" : `${restantes} ${restantes === 1 ? "vaga" : "vagas"}` };
+}

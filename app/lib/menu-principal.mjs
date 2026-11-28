@@ -167,6 +167,7 @@ export const MENU_PRINCIPAL = Object.freeze([
     ],
   },
   { id: "eventos", label: "Eventos", href: "/dashboard/reservas-eventos", icone: "PartyPopper", cor: "amarelo", desc: "Funil, agenda e reservas" },
+  { id: "parcerias", label: "Parcerias", href: "/dashboard/parcerias", icone: "Handshake", cor: "verde", desc: "Quem traz clientes e o que ganha" },
   { id: "marmitaria", label: "Delivery", href: "/dashboard/marmitaria", icone: "Soup", cor: "dourado", desc: "Pedidos, produção e entregas" },
   {
     id: "rh", label: "Equipe", href: "/dashboard/rh", icone: "Users", cor: "ciano",
@@ -218,7 +219,7 @@ export const ADMIN_SECOES = Object.freeze([
   ] },
   { titulo: "Gestão", itens: [{ area: "financeiro" }, { area: "rh" },
     { label: "Custo por dia", href: "/dashboard/financeiro/custo-do-dia", icone: "PiggyBank" },
-    { label: "Ponto dos funcionários", href: "/dashboard/rh/ponto", icone: "Clock" }, { area: "inteligencia" }] },
+    { label: "Ponto dos funcionários", href: "/dashboard/rh/ponto", icone: "Clock" }, { area: "parcerias" }, { area: "inteligencia" }] },
   { titulo: "Acessos e sistema", itens: [
     { label: "Usuários e acessos", href: "/dashboard/configuracoes/usuarios", icone: "ShieldCheck" },
     { label: "Tablets da casa", href: "/dashboard/configuracoes/usuarios?conta=tablet", icone: "Tablet" },

@@ -454,3 +454,15 @@ Status: PENDENTE → APROVADO / REJEITADO → EXECUTADO. Não apague seções: �
 - **Status:** APLICADA em 28/11/2026 (dono: "Pode aplicar"). TESTADO NO SUPABASE REAL
 - **Criado em:** 2026-11-28
 - **Chave:** migracao:db/COMPRAS_COT_1_PESQUISA_DE_PRECO.sql
+
+### APR-032 · PENDENTE
+
+- **Missão:** Parcerias (pedido do dono, 28/11/2026): pessoas e empresas que trazem clientes
+- **Ação:** Aplicar db/PARC_1_PARCERIAS.sql no banco do restaurante (sezccspqxgklicfndwxx)
+- **Ambiente:** supabase (produção)
+- **Risco:** LOW (só aditiva: 3 tabelas novas com RLS por `parcerias.partners.*` da unidade; unidade das visitas e agendamentos vem do parceiro; sem DELETE)
+- **Rollback:** no cabeçalho do arquivo (apaga parcerias e histórico; não rodar sem o dono)
+- **Evidências:** PGlite 13/13 (`app/lib/parcerias-banco.test.mjs`). Impressão digital e1acd670300d9e5743fe6f6dec03e4c8
+- **Status:** PENDENTE (aguarda "pode aplicar" do dono)
+- **Criado em:** 2026-11-28
+- **Chave:** migracao:db/PARC_1_PARCERIAS.sql

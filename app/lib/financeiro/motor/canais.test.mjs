@@ -40,3 +40,29 @@ test("sem custo: DADOS INSUFICIENTES em todos", () => {
   assert.equal(lista[0].preco.status, "DADOS INSUFICIENTES");
   assert.equal(lista[0].margemAtualC, null);
 });
+
+import { precoParaMesmaSobra, resultadoDoItem } from "./index.mjs";
+
+test("preço no app para sobrar o mesmo que no salão", () => {
+  // Salão: R$ 20 com custo R$ 5 e 0% de taxas → sobra R$ 15.
+  const custoC = 500;
+  const app = { regras: [{ nome: "Comissão", tipo: "percentual", base: "preco_lista", valor: 26 }] };
+  const r = precoParaMesmaSobra({ alvoC: 1500, custoC, regras: app.regras });
+  assert.equal(r.status, "OK");
+  // (P − 0,26P) − 5 = 15 → P = 27,03 (arredonda para cima no centavo)
+  assert.equal(r.minimoC, 2703);
+  assert.ok(resultadoDoItem({ precoListaC: r.minimoC, custoC, regras: app.regras }).margemC >= 1500);
+  assert.ok(resultadoDoItem({ precoListaC: r.minimoC - 1, custoC, regras: app.regras }).margemC < 1500);
+  assert.equal(r.comercialC % 100, 90);
+  assert.equal(precoParaMesmaSobra({ alvoC: 1500, custoC: 0, regras: [] }).status, "DADOS INSUFICIENTES");
+  assert.equal(precoParaMesmaSobra({ alvoC: 1500, custoC, regras: [{ nome: "x", tipo: "percentual", base: "preco_lista", valor: 100 }] }).status, "INVIAVEL");
+});
+
+test("taxa média do app substitui as taxas separadas", () => {
+  const c = regrasDoCanalDelivery({ id: "99food", nome: "99", comissao_pct: 8.9, taxa_pagamento_pct: 3.2, taxa_fixa_pedido: 5.49, taxa_media_pct: 25 }, 0);
+  assert.deepEqual(c.regras.map((r) => [r.nome, r.valor]), [["Taxa média do app", 25]]);
+  assert.equal(c.taxaMediaPct, 25);
+  const sem = regrasDoCanalDelivery({ id: "99food", nome: "99", comissao_pct: 8.9 }, 0);
+  assert.equal(sem.taxaMediaPct, 0);
+  assert.equal(sem.regras[0].nome, "Comissão");
+});

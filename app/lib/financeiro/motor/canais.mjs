@@ -7,6 +7,7 @@
 
 import { normalizarCanal } from "../../marmitaria/nucleo.mjs";
 import { precoRecomendado } from "./preco.mjs";
+import { precoComercial } from "./dinheiro.mjs";
 import { resultadoDoItem } from "./resultado.mjs";
 
 const n = (v) => (v === null || v === undefined || v === "" ? 0 : Number(v) || 0);
@@ -22,6 +23,14 @@ const n = (v) => (v === null || v === undefined || v === "" ? 0 : Number(v) || 0
  */
 export function regrasDoCanalDelivery(canalBruto, tributosPct = 0) {
   const c = normalizarCanal(canalBruto);
+  // Taxa média do extrato (dono, 28/11/2026: "tem que ter sempre uma média"):
+  // quando existe, é tudo o que o app leva (comissão, pagamento, entrega e
+  // promoção), em % do preço. Não soma as taxas separadas de novo.
+  if (n(c.taxa_media_pct) > 0) {
+    const regrasMedia = [{ nome: "Taxa média do app", tipo: "percentual", base: "preco_lista", valor: n(c.taxa_media_pct) }];
+    if (n(tributosPct)) regrasMedia.push({ nome: "Impostos", tipo: "percentual", base: "receita_loja", valor: n(tributosPct) });
+    return { id: c.id, nome: c.nome, regras: regrasMedia, descontoLojaPct: 0, itensPorPedido: c.itens_por_pedido, taxaMediaPct: n(c.taxa_media_pct), natureza: "INFORMADO" };
+  }
   const regras = [];
   let descontoLojaPct = n(c.promocao_pct);
   if (c.usar_fatura && c.fatura) {
@@ -65,4 +74,23 @@ export function compararCanais({ custoC, canais = [], margemPct, finais = [90] }
       preco,
     };
   });
+}
+
+/* Preço que dá neste canal a MESMA sobra (em R$) de outro canal (dono,
+ * 28/11/2026: "vendo a R$ 20 e ganho 15 no salão; na plataforma tenho que
+ * vender a quanto para ganhar o mesmo?"). Busca o menor preço, em centavos,
+ * cuja margem (preço − desconto da loja − taxas − custo) alcança `alvoC`.
+ * A margem sobe com o preço; sem chegar a 100× o custo, é INVIAVEL.
+ */
+export function precoParaMesmaSobra({ alvoC, custoC, regras = [], descontoLojaPct = 0, itensPorPedido = 1, finais = [90] }) {
+  if (!(custoC > 0) || alvoC === null || alvoC === undefined) return { status: "DADOS INSUFICIENTES" };
+  const margem = (p) => resultadoDoItem({ precoListaC: p, custoC, regras, descontoLojaPct, itensPorPedido }).margemC;
+  let lo = 1;
+  let hi = Math.max(custoC + Math.max(0, alvoC), 100) * 100;
+  if (margem(hi) < alvoC) return { status: "INVIAVEL" };
+  while (lo < hi) {
+    const meio = Math.floor((lo + hi) / 2);
+    if (margem(meio) >= alvoC) hi = meio; else lo = meio + 1;
+  }
+  return { status: "OK", minimoC: lo, comercialC: precoComercial(lo, finais), natureza: "ESTIMATIVA" };
 }

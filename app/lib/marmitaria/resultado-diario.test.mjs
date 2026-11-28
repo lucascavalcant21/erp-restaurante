@@ -28,9 +28,11 @@ test("resultado de cada dia: receita − taxas − cmv − variáveis − extras
   assert.equal(d2.receita, 125);
   assert.equal(d2.resultado, 125 - 10 - 40 - 5 - 100);
   assert.equal(d2.status, "prejuizo");
-  // dia só com extra (casa aberta, sem venda lançada): custa o extra e o fixo
+  // dia só com extra (sem venda lançada): a conta existe, mas falta a venda
   assert.equal(d3.resultado, -230);
-  assert.equal(d3.completo, true);
+  assert.equal(d3.completo, false);
+  assert.equal(d3.semVenda, true);
+  assert.equal(d3.status, "incompleto");
 });
 
 test("ponto de equilíbrio: tolerância de R$ 5 ou 1% da receita", () => {
@@ -69,10 +71,26 @@ test("diagnóstico do mês e do ano", () => {
   const d = diagnosticoDoPeriodo(r.dias, { diasOperacao: 26 });
   assert.equal(d.dias, 3);
   assert.equal(d.lucro, 1);
-  assert.equal(d.prejuizo, 2);
+  assert.equal(d.prejuizo, 1);
+  assert.equal(d.incompleto, 1);
   assert.equal(d.empate, 0);
   assert.equal(d.resultado, 40 - 30 - 230);
   assert.equal(d.previsaoMes, Math.round(((40 - 30 - 230) / 3) * 26 * 100) / 100);
   const ano = porMes([...r.dias, { ...r.dias[0], data: "2026-12-01" }]);
   assert.deepEqual(ano.map((m) => [m.mes, m.dias]), [["2026-11", 3], ["2026-12", 1]]);
+});
+
+test("restaurante: faturamento do dia com CMV e taxas em % da receita", () => {
+  const r = resultadoDosDias({
+    vendas: [{ data: "2026-11-10", valor_bruto: 3000, descontos: 100, cancelamentos: 0 }],
+    cmvPct: 30, taxasPct: 11.5, fixosMes: 26000, diasOperacao: 26,
+    recibos: [{ data_trabalho: "2026-11-10", valor_total: 150 }],
+  });
+  const d = r.dias[0];
+  assert.equal(d.receita, 2900);
+  assert.equal(d.cmv, 870);
+  assert.equal(d.taxas, 333.5);
+  assert.equal(d.resultado, 2900 - 870 - 333.5 - 150 - 1000);
+  assert.equal(d.status, "lucro");
+  assert.equal(d.completo, true);
 });

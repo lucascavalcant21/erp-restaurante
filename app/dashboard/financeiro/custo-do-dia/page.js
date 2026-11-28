@@ -24,6 +24,8 @@ import { custoDoDia, oQueAVendaPagou, extrasDoDia } from "../../../lib/custo-do-
 import { regrasDoCanalDelivery } from "../../../lib/financeiro/motor/canais.mjs";
 import { supabase, isSupabaseReady } from "../../../lib/supabase";
 import { salvarTaxaMediaDoCanal } from "../../../lib/marmitaria/dados";
+import { resultadoDosDias } from "../../../lib/marmitaria/resultado-diario.mjs";
+import ResultadoDosDias from "../../../components/financeiro/ResultadoDosDias";
 
 const brl = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const brlC = (c) => brl((Number(c) || 0) / 100);
@@ -90,6 +92,7 @@ export default function CustoDoDiaPage() {
   const [avisoMedia, setAvisoMedia] = useState("");
   const [versaoApps, setVersaoApps] = useState(0);
   const [apps, setApps] = useState([]);
+  const [faturamento, setFaturamento] = useState(null);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [aberto, setAberto] = useState({});
@@ -111,6 +114,14 @@ export default function CustoDoDiaPage() {
       .catch(() => vivo && setErro("Não deu para carregar os custos agora."))
       .finally(() => vivo && setCarregando(false));
     return () => { vivo = false; };
+  }, [unidadeAtiva]);
+
+  // Faturamento de cada dia do ano (o mesmo do DRE), para o resultado diário.
+  useEffect(() => {
+    if (!isSupabaseReady() || !unidadeAtiva || unidadeAtiva === "todas") return;
+    const ano = new Date().getFullYear();
+    supabase.from("fin_faturamento_diario").select("data, vendas_brutas, cancelamentos, descontos, receita").eq("unidade_id", unidadeAtiva)
+      .gte("data", `${ano}-01-01`).then(({ data, error }) => setFaturamento(error ? [] : data || []));
   }, [unidadeAtiva]);
 
   // Apps do Delivery, para simular "vendi no 99": a config desta unidade ou a
@@ -144,6 +155,15 @@ export default function CustoDoDiaPage() {
   const r = useMemo(() => custoDoDia({ params, colaboradores: equipe, extrasHoje: extras.total, canal, ticketMedio: Number(ticket) || 0 }),
     [params, equipe, extras.total, canal, ticket]);
   const sim = useMemo(() => oQueAVendaPagou({ venda: Number(venda) || 0, sobraPct: r.descontos.sobraPct, linhas: r.linhasHoje }), [venda, r]);
+  // Resultado de cada dia do restaurante: faturamento lançado − CMV pela meta −
+  // maquininha/imposto − extras do dia − contas e equipe do dia (salão).
+  const rSalao = useMemo(() => custoDoDia({ params, colaboradores: equipe }), [params, equipe]);
+  const dias = useMemo(() => (faturamento ? resultadoDosDias({
+    vendas: faturamento.map((f) => ({ data: f.data, valor_bruto: f.vendas_brutas ?? f.receita, descontos: f.descontos, cancelamentos: f.cancelamentos })),
+    cmvPct: Number(params.meta_cmv) > 0 ? Number(params.meta_cmv) : null,
+    taxasPct: Math.max(0, rSalao.descontos.pct - (Number(params.meta_cmv) || 0)),
+    recibos, fixosMes: rSalao.temDias && Number(params.meta_cmv) > 0 ? rSalao.totalMes : null, diasOperacao: rSalao.dias,
+  }) : null), [faturamento, params, rSalao, recibos]);
   const daCasa = r.linhas.filter((l) => l.grupo === "casa");
   const proLabore = r.linhas.filter((l) => l.grupo === "prolabore");
   const temBalcao = apps.some((a) => /balc/i.test(a.nome || ""));
@@ -236,6 +256,13 @@ export default function CustoDoDiaPage() {
               {r.descontos.fixosSemTicket ? ` Faltam os ${brl(r.descontos.fixosPorPedido)} fixos por pedido: informe o pedido médio acima.` : ""}
             </p>
           </section>
+
+          {!canal && (
+            <ResultadoDosDias titulo="Resultado de cada dia" r={dias} hoje={hojeISO()} diasOperacao={rSalao.dias}
+              linhas={{ cmv: "− CMV (pela meta)", taxas: "− Maquininha e imposto" }}
+              aviso={!(Number(params.meta_cmv) > 0) ? { texto: "Sem meta de CMV, o dia não tem custo da mercadoria.", href: "/dashboard/financeiro/pizza", link: "Informar a meta" } : null}
+              vazio={{ texto: "Nenhum faturamento lançado neste mês.", href: "/dashboard/operacao/estoque/cmv", link: "Lançar o faturamento do dia" }} />
+          )}
 
           {/* Equipe por turno. */}
           <section className="space-y-2">

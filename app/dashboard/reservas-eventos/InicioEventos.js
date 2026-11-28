@@ -15,7 +15,7 @@ import { supabase } from "../../lib/supabase";
 import { canAccessRoute } from "../../lib/permissions-catalog.mjs";
 import { faseDaEtapa, normalizarEtapa, rotuloEtapa } from "../../lib/evento-financeiro.mjs";
 import { fmtReais } from "../../lib/valor-percentual.mjs";
-import { blocoDaData, inicioDosEventos, pagamentoDoEvento, quandoFalta } from "../../lib/eventos-inicio.mjs";
+import { blocoDaData, inicioDosEventos, pagamentoDoEvento, quandoFalta, resultadoDosEventos } from "../../lib/eventos-inicio.mjs";
 import { NovoEventoModal } from "./eventos/EventosKanban";
 import { contagemDoEvento, eventosEmPreparo, preparativosDoEvento } from "../../lib/evento-preparativos.mjs";
 
@@ -46,6 +46,7 @@ export default function InicioEventos() {
   }, [unidadeAtiva]);
 
   const r = useMemo(() => (eventos ? inicioDosEventos(eventos, hoje) : null), [eventos, hoje]);
+  const resultado = useMemo(() => (eventos ? resultadoDosEventos(eventos, hoje) : null), [eventos, hoje]);
   const emPreparo = useMemo(() => (eventos ? eventosEmPreparo(eventos, hoje).slice(0, 5) : []), [eventos, hoje]);
   const pode = (href) => !sessao?.gerenciado || canAccessRoute(sessao, href);
 
@@ -133,6 +134,8 @@ export default function InicioEventos() {
             <Cartao rotulo="A receber" valor={r.aReceber === null ? "—" : fmtReais(r.aReceber)} nota={r.aReceber === null ? "nenhum evento fechado com valor" : "dos eventos fechados"} destaque className="col-span-2 sm:col-span-1" />
           </div>
 
+          {resultado && resultado.ano.eventos > 0 && <ResultadoEventos res={resultado} />}
+
           {r.atrasados > 0 && (
             <Link href={`${BASE}/eventos`} className="flex items-center gap-2 rounded-xl border border-hf-warning/30 bg-hf-warning/5 px-3 py-2.5 text-sm font-semibold text-hf-text">
               <AlertTriangle size={16} className="shrink-0 text-hf-warning" />
@@ -192,6 +195,59 @@ function AvisoPreparo({ e, hoje }) {
         <Link href={`${href}?etapa=resumo`} className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-hf-menu text-sm font-bold text-white">Preparativos</Link>
       </div>
     </div>
+  );
+}
+
+const COR_ST = { lucro: "bg-hf-success", prejuizo: "bg-hf-danger", empate: "bg-hf-warning", incompleto: "bg-hf-muted" };
+const TXT_ST = { lucro: "text-hf-success", prejuizo: "text-hf-danger", empate: "text-hf-warning", incompleto: "text-hf-text-2" };
+const ROT_ST = { lucro: "Lucro", prejuizo: "Prejuízo", empate: "Só pagou as contas", incompleto: "Sem orçamento" };
+
+// Resultado dos eventos que já aconteceram (dono, 28/11/2026).
+function ResultadoEventos({ res }) {
+  const [visao, setVisao] = useState("mes");
+  const p = res[visao];
+  const mesAtual = new Date().toLocaleDateString("sv-SE").slice(0, 7);
+  const lista = res.lista.filter((x) => visao === "ano" || x.data.slice(0, 7) === mesAtual).slice(0, 8);
+  return (
+    <section className="space-y-3 rounded-2xl border border-hf-border bg-hf-surface p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-bold text-hf-text">Resultado dos eventos</h2>
+        <div className="flex gap-1 rounded-full bg-hf-elevated p-1">
+          {[["mes", "Mês"], ["ano", "Ano"]].map(([id, rot]) => (
+            <button key={id} type="button" onClick={() => setVisao(id)} className={`min-h-[36px] rounded-full px-3 text-xs font-bold ${visao === id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>{rot}</button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        {[["lucro", "no lucro"], ["prejuizo", "no prejuízo"], ["empate", "só pagaram as contas"]].map(([k, rot]) => (
+          <div key={k} className="rounded-xl border border-hf-border p-2">
+            <p className={`text-xl font-black tabular-nums ${TXT_ST[k]}`}>{p[k]}</p>
+            <p className="text-[11px] leading-tight text-hf-muted">{rot}</p>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-baseline justify-between gap-3 rounded-xl bg-hf-elevated p-3">
+        <span className="text-sm text-hf-text-2">{p.eventos} {p.eventos === 1 ? "evento" : "eventos"} · {fmtReais(p.receita)} faturados</span>
+        <span className={`text-lg font-black tabular-nums ${p.resultado >= 0 ? "text-hf-success" : "text-hf-danger"}`}>{fmtReais(p.resultado)}</span>
+      </div>
+      {lista.length > 0 && (
+        <ul className="divide-y divide-hf-border">
+          {lista.map((x) => (
+            <li key={x.id}>
+              <Link href={`${BASE}/eventos/${x.id}?etapa=dre`} className="flex min-h-[52px] items-center gap-3 py-2">
+                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${COR_ST[x.status]}`} aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-hf-text">{x.nome}</span>
+                  <span className="block text-xs text-hf-muted">{new Date(`${x.data}T12:00:00`).toLocaleDateString("pt-BR")} · {ROT_ST[x.status]}{x.status === "incompleto" ? "" : x.natureza === "ESTIMATIVA" ? " · pelo orçamento" : " · com gastos reais"}</span>
+                </span>
+                <span className={`shrink-0 text-sm font-black tabular-nums ${TXT_ST[x.status]}`}>{x.lucro === null ? "—" : fmtReais(x.lucro)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-hf-muted">Lance o que foi gasto de verdade no DRE do evento para trocar o orçado pelo real.</p>
+    </section>
   );
 }
 

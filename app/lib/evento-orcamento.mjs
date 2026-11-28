@@ -775,10 +775,17 @@ export function listaDeComprasDoOrcamento(orc = {}, fichas = [], { convidados: c
  * (preservando as outras chaves) e as colunas que o funil, a agenda e a tela
  * inicial leem — nome, cliente, data, pessoas, valor e custos.
  */
+function resultadoParaGuardar(orc, r) {
+  const x = realizadoDoEvento(orc, r);
+  return { receita: x.linhas[0].real, lucro_orcado: x.lucroOrcado, lucro_real: x.lucroReal, lancadas: x.lancadas };
+}
+
 export function camposDoEventoParaGravar(orc, r, operacaoDetalhesAtual = {}) {
   const c = orc.cliente || {};
   const campos = {
-    operacao_detalhes: { ...(operacaoDetalhesAtual || {}), orcamento: orc, resumo: resumoParaFunil(r) },
+    // resultado: orçado × realizado, para o Início dos eventos dizer se o
+    // evento deu lucro, prejuízo ou só pagou as contas (dono, 28/11/2026).
+    operacao_detalhes: { ...(operacaoDetalhesAtual || {}), orcamento: orc, resumo: resumoParaFunil(r), resultado: resultadoParaGuardar(orc, r) },
     nome: c.nome_evento || (c.cliente_nome ? `Evento: ${c.cliente_nome}` : "Novo evento"),
     cliente_nome: c.cliente_nome || null,
     cliente_telefone: c.cliente_telefone || null,

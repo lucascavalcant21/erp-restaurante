@@ -225,3 +225,23 @@ test("estrutura de custos do mês sobre o faturamento de referência", () => {
   assert.equal(e.linhas.find((x) => x.id === "cmo").pct, 25);
   assert.equal(estruturaDeCustosDoMes({ custo_cmo_mes: 100 }).linhas[0].pct, null); // sem referência, sem %
 });
+
+import { contasFixas } from "./composicao-preco.mjs";
+
+test("contasFixas: renomeia, esconde as padrão zeradas e soma as próprias (dono, 28/11/2026)", () => {
+  const [primeira] = contasFixas({});
+  const params = {
+    [primeira.chave]: 1000,
+    rotulos_custos: { [primeira.chave]: "  Aluguel da loja " },
+    custos_ocultos: [primeira.chave],
+    custos_proprios: [{ id: "a1", nome: "Contador", valor: 450 }, { id: "a2", nome: "", valor: -3 }, { nome: "sem id", valor: 9 }],
+  };
+  const contas = contasFixas(params);
+  const p = contas.find((c) => c.chave === primeira.chave);
+  assert.equal(p.rotulo, "Aluguel da loja", "rótulo próprio, aparado");
+  assert.equal(p.valor, 1000, "oculta com valor continua aparecendo: não some dinheiro");
+  assert.deepEqual(contas.filter((c) => c.propria).map((c) => [c.rotulo, c.valor]), [["Contador", 450], ["Custo sem nome", 0]]);
+  const escondida = contasFixas({ ...params, [primeira.chave]: 0 });
+  assert.ok(!escondida.some((c) => c.chave === primeira.chave), "padrão zerada e apagada sai da lista");
+  assert.equal(despesasOperacionaisDoMes(params).total, 1450, "o total do mês inclui o custo criado pelo dono");
+});

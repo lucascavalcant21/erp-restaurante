@@ -5,7 +5,7 @@
 // R$ 25 mil não diz nada na hora de decidir abrir a casa numa terça fraca;
 // "R$ 960 por dia, dos quais R$ 640 é gente" diz.
 
-import { DESPESAS_OPERACIONAIS, DESPESAS_VARIAVEIS, proLaboreDoMes } from "./composicao-preco.mjs";
+import { DESPESAS_OPERACIONAIS, DESPESAS_VARIAVEIS, contasFixas, proLaboreDoMes } from "./composicao-preco.mjs";
 
 const num = (v) => {
   const n = Number(v);
@@ -41,8 +41,8 @@ export const CONTAS_FIXAS = DESPESAS_OPERACIONAIS;
  */
 export function contasPorDia(params = {}, dias) {
   const d = Math.max(0, num(dias || params.dias_operacao_mes));
-  const itens = CONTAS_FIXAS
-    .map(([chave, rotulo]) => ({ chave, rotulo, mes: num(params[chave]) }))
+  const itens = contasFixas(params)
+    .map(({ chave, rotulo, valor }) => ({ chave, rotulo, mes: num(valor) }))
     .filter((x) => x.mes > 0)
     .map((x) => ({ ...x, dia: d > 0 ? x.mes / d : 0 }));
   return {
@@ -148,7 +148,7 @@ export function unidadesParaSobrar({ alvo = 0, contribuicaoUnit = 0, fixoTotal =
 export function equilibrioDoCardapio({ params = {}, cmoMes = 0, precoMedio = 0 } = {}) {
   const dias = Math.max(0, num(params.dias_operacao_mes));
   // Pró-labore entra no que precisa ser pago no mês: não é lucro.
-  const fixoMes = CONTAS_FIXAS.reduce((s, [chave]) => s + num(params[chave]), 0) + Math.max(0, num(cmoMes))
+  const fixoMes = contasFixas(params).reduce((s, c) => s + num(c.valor), 0) + Math.max(0, num(cmoMes))
     + proLaboreDoMes(params.pro_labore).total;
   const fixoDia = dias > 0 ? fixoMes / dias : 0;
 

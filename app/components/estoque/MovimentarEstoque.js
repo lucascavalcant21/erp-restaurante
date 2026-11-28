@@ -28,7 +28,7 @@ import { useContextoInteligencia } from "../intelligence/useContextoInteligencia
 import ModalEstorno, { fmtHora } from "./ModalEstorno";
 import PorcoesDoProduto from "./PorcoesDoProduto";
 import { fetchPorcoesEstoque, salvarPorcaoEstoque } from "../../lib/parametros";
-import { chavePorcao, retirarPorcoes, tamanhoLegivel } from "../../lib/estoque-porcoes.mjs";
+import { chavePorcao, normalizarPorcoes, retirarPorcoes, tamanhoLegivel } from "../../lib/estoque-porcoes.mjs";
 import { AlertTriangle, ArrowLeftRight, Check, ChevronDown, Loader2, Lock, Minus, Plus, RotateCcw, Search, X } from "lucide-react";
 
 const fmtQ = (n) => Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 });
@@ -270,6 +270,23 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
     );
   }
 
+  // Pacotes (porcionado): à vista só quando já há divisão registrada.
+  const temPorcao = !!(produto && normalizarPorcoes(porcoes[chavePorcao(estoqueId, produto.id)]).linhas.length > 0);
+  const porcoesBloco = produto ? (
+    <PorcoesDoProduto
+        registro={porcoes[chavePorcao(estoqueId, produto.id)]}
+        saldo={saldoAtual}
+        unidade={unidadeDoSaldo(produto)}
+        unidades={unidadesDaFracao(produto)}
+        retirando={tipo === "saida" && !ehTransferencia && unidades.includes(unidadeDoSaldo(produto))}
+        onUsarPorcao={(t) => setForm((f) => ({ ...f, qtd: String(t).replace(".", ","), unidade: unidadeDoSaldo(produto) }))}
+        onSalvar={async (reg) => {
+          const g = await salvarPorcaoEstoque(unidade, chavePorcao(estoqueId, produto.id), reg);
+          if (!g.error) setPorcoes(g.data);
+          return g;
+        }}
+      />
+  ) : null;
   const blocoMotivo = tipo ? (
           <div>
             <p className="text-xs font-bold text-hf-text-2">Motivo{motivoSimples ? ` (sem escolher: ${tipo === "entrada" ? "Recebimento" : "Consumo"})` : ""}</p>
@@ -377,7 +394,7 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
 
       {/* 4. Saldo + 5. registro */}
       {produto && (
-        <div className="space-y-4 rounded-2xl border border-zinc-200/80 bg-hf-surface p-4 sm:p-5 shadow-card">
+        <div className={`space-y-4 ${fixo ? "px-4 pb-4" : "rounded-2xl border border-zinc-200/80 bg-hf-surface p-4 shadow-card sm:p-5"}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <span className="text-xs font-bold uppercase tracking-wide text-hf-text-2">{estoque?.nome}</span>
@@ -390,25 +407,15 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
             {!fixo && <button onClick={limpar} className="h-9 shrink-0 rounded-lg bg-hf-elevated px-3 text-xs font-bold text-hf-text-2">Trocar</button>}
           </div>
 
-          <PorcoesDoProduto
-            registro={porcoes[chavePorcao(estoqueId, produto.id)]}
-            saldo={saldoAtual}
-            unidade={unidadeDoSaldo(produto)}
-            unidades={unidadesDaFracao(produto)}
-            retirando={tipo === "saida" && !ehTransferencia && unidades.includes(unidadeDoSaldo(produto))}
-            onUsarPorcao={(t) => setForm((f) => ({ ...f, qtd: String(t).replace(".", ","), unidade: unidadeDoSaldo(produto) }))}
-            onSalvar={async (reg) => {
-              const g = await salvarPorcaoEstoque(unidade, chavePorcao(estoqueId, produto.id), reg);
-              if (!g.error) setPorcoes(g.data);
-              return g;
-            }}
-          />
+          {/* Divisão em pacotes só aparece aqui quando já existe; registrar uma
+              nova fica em "Mais opções" (dono, 28/11/2026: "melhore tudo isso"). */}
+          {temPorcao && porcoesBloco}
 
           {/* Retirar ou adicionar: escolhido no produto */}
           <div role="radiogroup" aria-label="Retirar ou adicionar" className={`grid gap-2 ${soRetira ? "grid-cols-1" : "grid-cols-2"}`}>
             {[["saida", ehTransferencia ? "Transferir" : "Retirar", ehTransferencia ? ArrowLeftRight : Minus], ["entrada", "Adicionar", Plus]].filter(([t]) => t !== "entrada" || !soRetira).map(([t, rot, Icone]) => (
               <button key={t} role="radio" aria-checked={tipo === t} onClick={() => trocarTipo(t)}
-                className={`flex h-14 items-center justify-center gap-2 rounded-2xl border text-base font-black transition-all active:scale-[0.98] ${tipo === t ? (t === "entrada" ? "border-hf-accent bg-hf-accent text-hf-accent-fg shadow-sm" : "border-hf-text bg-hf-text text-hf-surface shadow-sm") : "border-hf-border bg-hf-surface text-hf-text hover:bg-hf-elevated"}`}>
+                className={`flex h-12 items-center justify-center gap-2 rounded-2xl border text-base font-black transition-all active:scale-[0.98] ${tipo === t ? (t === "entrada" ? "border-hf-accent bg-hf-accent text-hf-accent-fg shadow-sm" : "border-hf-text bg-hf-text text-hf-surface shadow-sm") : "border-hf-border bg-hf-surface text-hf-text hover:bg-hf-elevated"}`}>
                 <Icone size={20} /> {rot}
               </button>
             ))}
@@ -419,16 +426,16 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
           {/* Quantidade com − e + e a unidade logo abaixo (pedido do dono, 28/10/2026:
               "melhore essas telas"). A embalagem vem primeiro; medida é alternativa. */}
           <div>
-            <label htmlFor="qtd-estoque" className="text-xs font-bold text-hf-text-2">Quanto vai {tipo === "entrada" ? "adicionar" : "retirar"}?</label>
+            <label htmlFor="qtd-estoque" className="text-xs font-bold text-hf-text-2">Quanto vai {tipo === "entrada" ? "adicionar" : "retirar"}?{unidades.length === 1 ? <span className="font-semibold text-hf-muted"> Em {(() => { const d = dicaUnidade(produto, unidades[0]); return d === "unidade de medida" ? unidades[0] : `${unidades[0]}s ${d.replace(/^\S+ /, "")}`; })()}</span> : null}</label>
             <div className="mt-1 flex items-stretch gap-2">
               <button type="button" aria-label="Menos 1" onClick={() => setForm((f) => ({ ...f, qtd: String(Math.max(0, (Number(String(f.qtd).replace(",", ".")) || 0) - 1)).replace(".", ",") }))}
-                className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl border border-hf-border bg-hf-surface text-hf-text shadow-xs active:scale-[0.97]"><Minus size={22} /></button>
+                className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-hf-border bg-hf-surface text-hf-text shadow-xs active:scale-[0.97]"><Minus size={22} /></button>
               <input id="qtd-estoque" inputMode="decimal" autoFocus value={form.qtd} onChange={(e) => setForm({ ...form, qtd: e.target.value })} placeholder="0"
-                className="h-16 min-w-0 flex-1 rounded-2xl border border-zinc-200/80 bg-hf-surface px-3 text-center text-3xl font-black outline-none focus:border-emerald-600 focus:ring-2 focus:ring-hf-accent/30 shadow-xs" />
+                className="h-14 min-w-0 flex-1 rounded-2xl border border-zinc-200/80 bg-hf-surface px-3 text-center text-3xl font-black outline-none focus:border-emerald-600 focus:ring-2 focus:ring-hf-accent/30 shadow-xs" />
               <button type="button" aria-label="Mais 1" onClick={() => setForm((f) => ({ ...f, qtd: String((Number(String(f.qtd).replace(",", ".")) || 0) + 1).replace(".", ",") }))}
-                className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl border border-hf-border bg-hf-surface text-hf-text shadow-xs active:scale-[0.97]"><Plus size={22} /></button>
+                className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-hf-border bg-hf-surface text-hf-text shadow-xs active:scale-[0.97]"><Plus size={22} /></button>
             </div>
-            <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Unidade">
+            {unidades.length > 1 && <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Unidade">
               {unidades.map((u) => {
                 const dica = dicaUnidade(produto, u);
                 const medida = dica === "unidade de medida";
@@ -439,7 +446,7 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
                   </button>
                 );
               })}
-            </div>
+            </div>}
           </div>
           {lanc && (lanc.erro
             ? <p className="text-sm font-bold text-hf-danger">{lanc.erro}</p>
@@ -482,6 +489,7 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
           {maisOpcoes && (
             <div className="space-y-2">
               {motivoSimples && blocoMotivo}
+              {!temPorcao && porcoesBloco}
               {tipo === "entrada" && (
                 <label className="block text-xs font-bold text-hf-text-2">Validade
                   <input type="date" value={form.validade} onChange={(e) => setForm({ ...form, validade: e.target.value })} className="mt-1 h-11 w-full rounded-xl border border-hf-border bg-hf-surface px-3 font-bold text-hf-text" />
@@ -494,7 +502,7 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
 
           {semPermissao && <p className="text-sm font-bold text-hf-danger">Seu perfil não pode lançar {tipo === "entrada" ? "entrada" : "retirada"} neste estoque. Peça ao administrador.</p>}
           <button onClick={confirmar} disabled={!pronto || enviando || semPermissao || bancoAntigo}
-            className={`flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-black transition-all active:scale-[0.98] shadow-card disabled:opacity-40 ${tipo === "entrada" ? "bg-hf-accent text-hf-accent-fg" : "bg-hf-text text-hf-surface"}`}>
+            className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-black transition-all active:scale-[0.98] shadow-card disabled:opacity-40 ${tipo === "entrada" ? "bg-hf-accent text-hf-accent-fg" : "bg-hf-text text-hf-surface"}`}>
             {enviando ? <><Loader2 size={18} className="animate-spin" /> Gravando...</>
               : <><Check size={20} /> Confirmar {ehTransferencia ? "transferência" : tipo === "entrada" ? "entrada" : "retirada"}{lanc && !lanc.erro ? ` · ${saldoOperacional(produto, lanc.quantidadeSaldo)}` : ""}</>}
           </button>

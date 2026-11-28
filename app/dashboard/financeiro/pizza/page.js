@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, Fragment } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, PieChart, Search, Loader2, X, Save, AlertTriangle, Check, ChevronDown } from "lucide-react";
+import { ArrowLeft, PieChart, Search, Loader2, X, Save, AlertTriangle, Check, ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { useERP } from "../../../context/ERPContext";
 import { fetchFichas } from "../../../lib/operacao";
 import { fetchProdutos } from "../../../lib/vendas";
@@ -18,7 +18,7 @@ import { dadosDoPrato, fatiasDoPrato, precoSugerido } from "../../../lib/pizza-d
 import { lacunasDoCusto } from "../../../lib/lacunas-custo.mjs";
 import PizzaDoPrato from "../../operacao/fichas/PizzaDoPrato";
 import VisaoPeriodo from "./VisaoPeriodo";
-import { DESPESAS_OPERACIONAIS, DESPESAS_VARIAVEIS, pesoNoFaturamento } from "../../../lib/composicao-preco.mjs";
+import { DESPESAS_OPERACIONAIS, DESPESAS_VARIAVEIS, contasFixas, pesoNoFaturamento } from "../../../lib/composicao-preco.mjs";
 import { fmtReais, fmtPct, percentualDe } from "../../../lib/valor-percentual.mjs";
 import CampoDecimal from "../../../components/CampoDecimal";
 import NoBolso from "../../../components/metas/NoBolso";
@@ -60,6 +60,91 @@ function CampoNumero({ rotulo, valor, onChange, step = "0.01", destacado = false
         className={`mt-0.5 h-10 w-full min-w-0 rounded-lg border px-2 text-sm font-bold text-slate-800 outline-none placeholder:font-medium placeholder:text-dim focus:border-emerald-500 ${destacado ? "border-slate-400 bg-white" : "border-line bg-card"}`}
       />
     </label>
+  );
+}
+
+// O aviso e a pizza de um prato aberto (no cartão do celular e na tabela).
+function DetalheDoPrato({ x, paramsComCmo }) {
+  return (
+    <div className="mt-3 md:mx-auto md:max-w-xl">
+      {(x.entrada.semCusto || x.entrada.semRendimento) && (
+        <p className="mb-3 flex items-start gap-1.5 rounded-lg bg-card px-2.5 py-2 text-3xs font-bold text-slate-900">
+          <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+          {x.entrada.semCusto
+            ? "Este item não tem custo de produto na ficha (revenda, por exemplo). O lucro está alto porque falta o custo, não porque ele é bom."
+            : "A ficha não diz em quantas porções rende, então o rendimento inteiro está valendo como uma porção. Se ela rende mais de uma, defina o peso da porção na ficha."}
+        </p>
+      )}
+      <div className="mx-auto max-w-md">
+        <PizzaDoPrato {...x.entrada} />
+        {!x.entrada.semCusto && <NoBolso lucro={x.conta.prejuizo > 0 ? -x.conta.prejuizo : x.conta.lucro} preco={x.conta.preco} metaPct={paramsComCmo.margem_alvo_pct ?? null} metaReais={paramsComCmo.lucro_alvo_reais ?? null} rotulo="Lucro" />}
+      </div>
+    </div>
+  );
+}
+
+/* Contas do mês como cadastro (dono, 28/11/2026: "não consigo criar ou apagar
+ * custos"): cada conta numa linha com o valor; dá para renomear, apagar e criar.
+ * As padrão do sistema, ao apagar, só somem da lista (valor vai a zero). */
+function ContasDoMes({ params, setParams, editar }) {
+  const [renomeando, setRenomeando] = useState(null);
+  const contas = contasFixas(params);
+  const total = contas.reduce((t, c) => t + (Number(c.valor) || 0), 0);
+  const mudarPropria = (id, m) => setParams((p) => ({ ...p, custos_proprios: (p.custos_proprios || []).map((c) => (String(c.id) === id ? { ...c, ...m } : c)) }));
+  const renomear = (c, nome) => c.propria
+    ? mudarPropria(c.id, { nome })
+    : setParams((p) => ({ ...p, rotulos_custos: { ...(p.rotulos_custos || {}), [c.chave]: nome } }));
+  const apagar = (c) => {
+    if (!window.confirm(`Apagar "${c.rotulo}" dos custos do mês?`)) return;
+    if (c.propria) setParams((p) => ({ ...p, custos_proprios: (p.custos_proprios || []).filter((x) => String(x.id) !== c.id) }));
+    else setParams((p) => ({ ...p, [c.chave]: 0, custos_ocultos: [...new Set([...(p.custos_ocultos || []), c.chave])] }));
+  };
+  const criar = () => {
+    const id = `c${Date.now().toString(36)}`;
+    setParams((p) => ({ ...p, custos_proprios: [...(p.custos_proprios || []), { id, nome: "", valor: 0 }] }));
+    setRenomeando(`proprio:${id}`);
+  };
+  const ocultas = DESPESAS_OPERACIONAIS.filter(([k]) => (params.custos_ocultos || []).includes(k) && !(Number(params[k]) > 0));
+  return (
+    <section className="mt-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-3xs font-bold uppercase tracking-widest text-subtle">Custos fixos do mês</p>
+        <p className="text-sm font-black tabular-nums text-fg">{fmt(total)}</p>
+      </div>
+      <ul className="mt-1.5 divide-y divide-line rounded-xl border border-line bg-card">
+        {contas.map((c) => (
+          <li key={c.chave} className="flex items-center gap-2 px-2 py-1.5">
+            <div className="min-w-0 flex-1">
+              {renomeando === c.chave ? (
+                <input autoFocus defaultValue={c.propria ? (params.custos_proprios || []).find((x) => String(x.id) === c.id)?.nome || "" : c.rotulo} maxLength={60}
+                  onBlur={(e) => { renomear(c, e.target.value.trim()); setRenomeando(null); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} placeholder="Nome do custo"
+                  aria-label="Nome do custo" className="h-10 w-full rounded-lg border border-emerald-500 bg-white px-2 text-sm font-bold text-slate-800 outline-none" />
+              ) : (
+                <button type="button" onClick={() => setRenomeando(c.chave)} className="flex min-h-[40px] w-full items-center gap-1.5 text-left text-sm font-bold text-fg">
+                  <span className="truncate">{c.rotulo}</span><Pencil size={12} className="shrink-0 text-subtle" aria-label="Renomear" />
+                </button>
+              )}
+            </div>
+            <CampoDecimal casas={2} placeholder="0" value={Number(c.valor) ? c.valor : ""} aria-label={`Valor de ${c.rotulo}`}
+              onChange={(e) => (c.propria ? mudarPropria(c.id, { valor: Number(e.target.value) || 0 }) : editar(c.chave, e.target.value))}
+              className="h-10 w-28 shrink-0 rounded-lg border border-line bg-card px-2 text-right text-sm font-bold text-slate-800 outline-none placeholder:text-dim focus:border-emerald-500" />
+            <button type="button" onClick={() => apagar(c)} aria-label={`Apagar ${c.rotulo}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-subtle hover:bg-red-50 hover:text-red-600"><Trash2 size={15} /></button>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" onClick={criar} className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-dashed border-line px-3 text-sm font-bold text-fg"><Plus size={15} /> Adicionar custo</button>
+        {ocultas.length > 0 && (
+          <select value="" onChange={(e) => { const k = e.target.value; if (k) setParams((p) => ({ ...p, custos_ocultos: (p.custos_ocultos || []).filter((x) => x !== k) })); }}
+            aria-label="Trazer de volta um custo apagado" className="min-h-[44px] rounded-xl border border-line bg-card px-2 text-sm font-semibold text-fg-soft">
+            <option value="">Trazer de volta…</option>
+            {ocultas.map(([k, r]) => <option key={k} value={k}>{params.rotulos_custos?.[k] || r}</option>)}
+          </select>
+        )}
+      </div>
+      <p className="mt-1 text-2xs font-semibold text-subtle">Lembre de salvar. Toque no nome para renomear.</p>
+    </section>
   );
 }
 
@@ -210,7 +295,7 @@ export default function PizzaDoLucroPage() {
       setPainelAberto(discorda || !(
         Number(carregados.dias_operacao_mes) > 0
         && Number(carregados.pratos_por_dia) > 0
-        && CAMPOS_FIXO.some(([chave]) => Number(carregados[chave]) > 0)
+        && contasFixas(carregados).some((c) => Number(c.valor) > 0)
       ));
       // Usa o cálculo que o DRE já usa: folha dos contratados + diárias de
       // extras EFETIVAMENTE PAGAS (recibo). Duas contas de CMO no mesmo
@@ -501,12 +586,7 @@ export default function PizzaDoLucroPage() {
             )}
           </div>
 
-          <p className="mt-3 text-3xs font-bold uppercase tracking-widest text-subtle">Despesas operacionais (por mês)</p>
-          <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            {CAMPOS_FIXO.map(([chave, rotulo]) => (
-              <CampoNumero key={chave} rotulo={rotulo} valor={params[chave]} onChange={(v) => editar(chave, v)} />
-            ))}
-          </div>
+          <ContasDoMes params={params} setParams={(fn) => { setSalvo(false); setParams(fn); }} editar={editar} />
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div>
@@ -645,7 +725,34 @@ export default function PizzaDoLucroPage() {
                   Busque acima e adicione os itens. Cada um entra com 100 por mês — ajuste a quantidade depois.
                 </p>
               ) : (
-                <div className="mt-3 overflow-x-auto">
+                <>
+                {/* Celular: um cartão por item, sem rolar de lado. */}
+                <ul className="mt-3 divide-y divide-line rounded-xl border border-line md:hidden">
+                  {cardapio.itens.map((it) => (
+                    <li key={it.id} className="px-3 py-2.5">
+                      <div className="flex items-start gap-2">
+                        <p className="min-w-0 flex-1 text-sm font-bold leading-snug text-fg">
+                          {it.nome} <span className="text-3xs font-bold uppercase text-subtle">{it.departamento === "bar" ? "bebida" : "prato"}</span>
+                        </p>
+                        <button type="button" onClick={() => remover(it.id)} aria-label={`Tirar ${it.nome}`}
+                          className="-mr-2 -mt-1 grid h-9 w-9 shrink-0 place-items-center text-dim hover:text-slate-900"><X size={15} /></button>
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-3">
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-subtle">
+                          Qtd/mês
+                          <input type="number" inputMode="numeric" min="0" step="10" value={it.quantidade}
+                            onChange={(e) => mudarQtd(it.id, e.target.value)}
+                            className="h-10 w-20 rounded-lg border border-line bg-card px-2 text-right text-sm font-black text-slate-800 outline-none focus:border-emerald-500" />
+                        </label>
+                        <div className="min-w-0 flex-1 text-right text-xs font-semibold tabular-nums text-subtle">
+                          <p>{fmt(it.preco)} · fatura <span className="font-bold text-fg">{fmt(it.receita)}</span></p>
+                          <p>sobra <span className="font-black text-fg">{fmt(it.contribuicaoTotal)}</span> · {it.pctDaReceita.toFixed(0)}% da receita</p>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-3 hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-line text-3xs font-bold uppercase tracking-widest text-subtle">
@@ -687,6 +794,7 @@ export default function PizzaDoLucroPage() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </div>
 
@@ -834,9 +942,60 @@ export default function PizzaDoLucroPage() {
                 {busca && <button onClick={() => setBusca("")} className="text-subtle hover:text-fg-soft"><X size={15} /></button>}
               </label>
 
-              <div className="mt-3 overflow-x-auto">
+              {/* O cabeçalho acompanha a rolagem (dono, 28/11/2026): a tabela rola
+                  dentro do quadro e a linha Prato · CMV · … fica sempre à vista. */}
+              {/* Celular (dono, 28/11/2026: "não quero ficar arrastando para a
+                  lateral"): um cartão por prato, sem rolagem de lado. Toque abre
+                  a conta inteira e a pizza. A tabela fica para tela grande. */}
+              <ul className="mt-3 divide-y divide-line rounded-xl border border-line md:hidden">
+                {filtrado.map((x) => {
+                  const ehAtual = atual && atual.ficha.id === x.ficha.id;
+                  const duvidoso = x.entrada.semCusto;
+                  const pct = x.conta.preco > 0 ? (x.conta.lucro / x.conta.preco) * 100 : 0;
+                  return (
+                    <li key={x.ficha.id} className={ehAtual ? "bg-emerald-50/40" : ""}>
+                      <button type="button" onClick={() => setEscolhida(escolhida === x.ficha.id ? null : x.ficha.id)} aria-expanded={!!ehAtual}
+                        className="flex w-full items-center gap-2 px-3 py-2.5 text-left">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold leading-snug text-fg">{x.ficha.nome_receita}</p>
+                          <p className="mt-0.5 text-xs font-semibold tabular-nums text-subtle">
+                            Venda {fmt(x.conta.preco)} · Sobra <span className="font-bold text-fg">{x.conta.prejuizo > 0 ? `\u2212\u00A0${fmt(x.conta.prejuizo)}` : fmt(x.conta.lucro)}</span>
+                          </p>
+                          {x.entrada.semCusto && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded bg-card px-1.5 py-0.5 text-3xs font-bold uppercase text-fg"><AlertTriangle size={9} /> sem custo</span>
+                          )}
+                        </div>
+                        <span className={`shrink-0 rounded-lg px-2 py-0.5 text-xs font-black tabular-nums ${x.conta.prejuizo > 0 ? "bg-slate-200 text-fg-soft" : duvidoso ? "bg-card text-fg" : "bg-emerald-100 text-emerald-800"}`}>
+                          {x.conta.prejuizo > 0 ? "prejuízo" : fmtPct(pct)}
+                        </span>
+                        <ChevronDown size={16} className={`shrink-0 text-subtle transition-transform ${ehAtual ? "rotate-180" : ""}`} />
+                      </button>
+                      {ehAtual && (
+                        <div className="px-3 pb-4">
+                          <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl bg-card p-3 text-xs">
+                            {[["CMV", x.cmv], ["Variáveis", x.variavelUnit], ["CMO", x.cmoUnit], ["Operacionais", x.fixoUnit], ["Pró-labore", x.proLaboreUnit]].map(([r, v]) => (
+                              <div key={r} className="flex items-baseline justify-between gap-2">
+                                <dt className="font-semibold text-subtle">{r}</dt>
+                                <dd className="text-right font-bold tabular-nums text-fg">{fmtReais(v)} <span className="text-3xs font-semibold text-subtle">{fmtPct(percentualDe(v, x.conta.preco))}</span></dd>
+                              </div>
+                            ))}
+                            <div className="flex items-baseline justify-between gap-2">
+                              <dt className="font-semibold text-subtle">Sugerido</dt>
+                              <dd className={`text-right font-black tabular-nums ${x.sugerido === null ? "text-dim" : x.sugerido > x.conta.preco ? "text-accent" : "text-fg"}`}>{x.sugerido === null ? "—" : fmt(x.sugerido)}</dd>
+                            </div>
+                          </dl>
+                          <DetalheDoPrato x={x} paramsComCmo={paramsComCmo} />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+                {!filtrado.length && <li className="py-8 text-center text-xs font-bold text-subtle">Nenhum prato aqui.</li>}
+              </ul>
+
+              <div className="mt-3 hidden max-h-[70vh] overflow-auto overscroll-contain md:block">
                 <table className="w-full text-left text-xs">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-card shadow-[0_1px_0_rgb(var(--hf-border))]">
                     <tr className="border-b border-line text-3xs font-bold uppercase tracking-widest text-subtle">
                       <th className="py-2 pr-2">Prato</th>
                       <th className="whitespace-nowrap py-2 px-2 text-right">CMV</th>
@@ -895,23 +1054,7 @@ export default function PizzaDoLucroPage() {
                         {ehAtual && (
                           <tr>
                             <td colSpan={10} className="bg-white px-3 py-4">
-                              {/* No celular a tabela rola para o lado e esta célula tem a
-                                  largura das 10 colunas: centralizada, a pizza ficava fora
-                                  da tela. Presa à esquerda, fica sempre à vista. */}
-                              <div className="sticky left-3 w-[calc(100vw-4.5rem)] max-w-xl md:static md:mx-auto md:w-auto">
-                              {(x.entrada.semCusto || x.entrada.semRendimento) && (
-                                <p className="mb-3 flex items-start gap-1.5 rounded-lg bg-card px-2.5 py-2 text-3xs font-bold text-slate-900">
-                                  <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                                  {x.entrada.semCusto
-                                    ? "Este item não tem custo de produto na ficha (revenda, por exemplo). O lucro está alto porque falta o custo, não porque ele é bom."
-                                    : "A ficha não diz em quantas porções rende, então o rendimento inteiro está valendo como uma porção. Se ela rende mais de uma, defina o peso da porção na ficha."}
-                                </p>
-                              )}
-                              <div className="max-w-md md:mx-auto">
-                                <PizzaDoPrato {...x.entrada} />
-                                {!x.entrada.semCusto && <NoBolso lucro={x.conta.prejuizo > 0 ? -x.conta.prejuizo : x.conta.lucro} preco={x.conta.preco} metaPct={paramsComCmo.margem_alvo_pct ?? null} metaReais={paramsComCmo.lucro_alvo_reais ?? null} rotulo="Lucro" />}
-                              </div>
-                              </div>
+                              <DetalheDoPrato x={x} paramsComCmo={paramsComCmo} />
                             </td>
                           </tr>
                         )}

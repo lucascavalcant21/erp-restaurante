@@ -59,10 +59,11 @@ export default function BarraInferior({ sessao, onOpenSearch }) {
     <nav
       aria-label="Navegação principal"
       className="erp-barra-inferior shrink-0 border-t border-mw-borda bg-mw-card xl:hidden print:hidden"
-      // Respiro do indicador de início com teto (dono, 28/11/2026: "olha o espaço"):
-      // em alguns iPhones o navegador informa uma área segura bem maior que a do
-      // indicador e sobrava uma faixa branca embaixo das abas.
-      style={{ paddingBottom: "min(env(safe-area-inset-bottom, 0px), 18px)" }}
+      // A faixa branca embaixo das abas (dono, 28/11/2026) vinha da moldura do
+      // app: no iPhone com o app instalado, 100dvh não conta a barra de status e a
+      // moldura terminava antes do fim da tela. A moldura agora vai de ponta a
+      // ponta (inset-0) e aqui fica só o respiro do indicador de início.
+      style={{ paddingBottom: "max(env(safe-area-inset-bottom, 0px) - 6px, 0px)" }}
     >
       <ul className="mx-auto flex max-w-3xl items-stretch justify-around px-6 sm:px-8">
         {abas.map((aba) => {

@@ -108,7 +108,7 @@ export default function DashboardLayout({ children }) {
 
   return (
     <HefistoPageContextProvider activeUnitId="matriz" userSession={sessao}>
-      <div className="erp-app-shell fixed inset-0 flex flex-col w-full h-[100dvh] min-h-0 bg-hf-bg overflow-hidden overscroll-none print:static print:bg-card print:block print:h-auto print:min-h-0 font-sans">
+      <div className="erp-app-shell fixed inset-0 flex flex-col w-full min-h-0 bg-hf-bg overflow-hidden overscroll-none print:static print:bg-card print:block print:h-auto print:min-h-0 font-sans">
         
         <TopNavigation sessao={sessao} onSair={sair} onOpenSearch={() => setCommandCenterOpen(true)} />
         <Suspense fallback={null}><BarraUniverso /></Suspense>

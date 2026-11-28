@@ -62,7 +62,7 @@ import CardFicha from "./componentes/CardFicha";
 import { resumoFinanceiroDaFicha, produtosComPrecoSalvo } from "../../../lib/ficha-financeiro.mjs";
 import { METODOS_BAR, metodoBar, fetchComplementosDeFichas } from "../../../lib/ficha-tecnica";
 import { hasPermission, permissionKey } from "../../../lib/permissions-catalog.mjs";
-import { podeEditarFicha, podeImprimirFicha } from "../../../lib/ficha-modelo.mjs";
+import { podeEditarFicha, podeImprimirFicha, dadosDaFicha, configDaFicha, estiloDoTipo } from "../../../lib/ficha-modelo.mjs";
 import {
   estimarPaginasDocumento,
   ordenarFichasDocumento,
@@ -3291,119 +3291,98 @@ function FichasRunner() {
                         {viewTab === "ficha" && (<>
                         {/* "Informações gerais" saiu (dono, 28/11/2026): o que importa foi para
                             o rodapé dos ingredientes e para o quadro Informações. */}
-                        {/* INGREDIENTES E CUSTOS */}
-                        {!f.produto_pronto && (
-                        <div className="order-1 bg-card rounded-2xl border border-line shadow-sm p-4 sm:p-5">
-                           <p className="text-2xs font-bold uppercase tracking-widest text-accent mb-3">Ingredientes / composição</p>
-                           {/* Celular: tudo encaixado, sem arrastar para o lado (dono, 24/11/2026).
-                               Uma linha por ingrediente: nome e custo; embaixo quantidade, FC e preço. */}
-                           <div className="sm:hidden">
-                              {linhas.length === 0 && <p className="py-6 text-center text-sm font-medium text-subtle">Sem ingredientes cadastrados.</p>}
-                              {[
-                                { titulo: "Preparos e bases", itens: linhas.filter(l => l.base) },
-                                { titulo: "Ingredientes do prato", itens: linhas.filter(l => !l.base) },
-                              ].filter(g => g.itens.length > 0).map(grupo => (
-                                <div key={grupo.titulo}>
-                                  {linhas.some(l => l.base) && linhas.some(l => !l.base) && (
-                                    <p className="pt-3 pb-1 text-2xs font-bold uppercase tracking-widest text-accent">{grupo.titulo}</p>
-                                  )}
-                                  <ul className="divide-y divide-line">
-                                    {grupo.itens.map((l, i) => (
-                                      <li key={`${grupo.titulo}-${i}`} className="py-2.5">
-                                        <div className="flex items-start justify-between gap-3">
-                                          <p className="min-w-0 text-[15px] font-bold leading-snug text-slate-800">
-                                            {l.nome}{l.base && <span className="ml-1.5 whitespace-nowrap rounded bg-emerald-100 px-1.5 py-0.5 align-middle text-3xs font-bold uppercase tracking-widest text-emerald-700">Preparo</span>}
+                        {/* Ficha no visual do documento (dono, 28/11/2026: "deixe a ficha
+                            técnica nesse visual" e "juntar os dois"): ingredientes e
+                            composição do custo numa tabela só; custos no fim. */}
+                        {(() => {
+                           const ordenadas = [...linhas.filter(l => l.base), ...linhas.filter(l => !l.base)];
+                           let alerg = null;
+                           try { alerg = dadosDaFicha(f, { todasFichas: fichas }).alergenicos || null; } catch { alerg = null; }
+                           const ident = [
+                              ["Categoria", tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : (f.categoria || (f.eh_base ? "Base" : "Prato"))],
+                              [tipoNoBar(f) === "produto" ? "Quantidade" : "Rendimento", rend ? `${nf(rend)} ${labelUn}` : "—"],
+                              ...(pesoPorcaoG > 0 ? [["Porção", `${nf(pesoPorcaoG)} g`]] : []),
+                              ["Setor", setorTxt],
+                           ];
+                           const TituloDoc = ({ texto, faixa = false }) => faixa
+                              ? <h3 className="rounded-lg bg-[color:var(--tipo)] px-3 py-2 text-xs font-black uppercase tracking-[0.14em] text-[color:var(--tipo-fg)]">{texto}</h3>
+                              : <h3 className="border-b-2 border-[color:var(--tipo)] pb-1 text-xs font-black uppercase tracking-[0.14em] text-[color:var(--tipo)]">{texto}</h3>;
+                           return (
+                              <article style={estiloDoTipo(configDaFicha(f))} className="order-1 rounded-2xl border border-line bg-card p-4 sm:p-6">
+                                 <h2 className="font-serif text-2xl font-bold leading-tight text-fg sm:text-3xl">{f.nome_receita}</h2>
+                                 <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                                    {ident.map(([r, v]) => (
+                                       <div key={r}><dt className="text-3xs font-bold uppercase tracking-wider text-fg">{r}</dt><dd className="text-sm font-black text-fg">{v}</dd></div>
+                                    ))}
+                                 </dl>
+
+                                 {!f.produto_pronto && (
+                                    <section className="mt-5">
+                                       <TituloDoc texto="Ingredientes" faixa />
+                                       {ordenadas.length === 0 ? <p className="px-2 py-3 text-sm font-semibold text-fg">Sem ingredientes cadastrados.</p> : (
+                                          <table className="mt-2 w-full text-[15px]">
+                                             <thead>
+                                                <tr className="border-b border-line text-left text-3xs font-bold uppercase tracking-wider text-fg">
+                                                   <th className="px-2 pb-1.5 font-bold">Ingrediente</th>
+                                                   <th className="px-2 pb-1.5 text-right font-bold">{podeVerCustos ? "Quantidade · custo" : "Quantidade"}</th>
+                                                </tr>
+                                             </thead>
+                                             <tbody>
+                                                {ordenadas.map((l, i) => {
+                                                   const pct = custoTotal > 0 ? (l.custoTot / custoTotal) * 100 : 0;
+                                                   return (
+                                                      <tr key={`${l.nome}-${i}`} className="border-b border-line-soft even:bg-[color:var(--tipo-soft)]">
+                                                         <td className="px-2 py-2 align-top">
+                                                            <span className="font-semibold text-fg">{l.nome}</span>
+                                                            {l.base ? <span className="ml-2 rounded border border-[color:var(--ficha-preparo)] px-1.5 text-3xs font-bold uppercase tracking-wider text-[color:var(--ficha-preparo)]">base</span> : null}
+                                                            {podeVerCustos && (
+                                                               <span className="mt-1 block">
+                                                                  <span className="block text-xs font-semibold text-fg-soft">{fmtBRL(l.custoUnit)}/{l.unCusto === "L" ? "L" : String(l.unCusto || "").toLowerCase()}{l.fc ? ` · FC ${nf(l.fc)}%` : ""}</span>
+                                                                  <span className="mt-1 block h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-line-soft"><span className="block h-full rounded-full bg-[color:var(--tipo)]" style={{ width: `${Math.min(100, pct)}%` }} /></span>
+                                                               </span>
+                                                            )}
+                                                         </td>
+                                                         <td className="whitespace-nowrap px-2 py-2 text-right align-top">
+                                                            <span className="block font-black text-fg">{qtdMiuda(l.bruta, l.un)}</span>
+                                                            {podeVerCustos && <span className="block text-sm font-bold tabular-nums text-fg">{fmtBRL(l.custoTot)}</span>}
+                                                            {podeVerCustos && <span className="block text-xs font-semibold tabular-nums text-fg-soft">{pct.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</span>}
+                                                         </td>
+                                                      </tr>
+                                                   );
+                                                })}
+                                             </tbody>
+                                          </table>
+                                       )}
+                                    </section>
+                                 )}
+
+                                 <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                                    {alerg && (
+                                       <section>
+                                          <TituloDoc texto="Alergênicos" />
+                                          <p className="mt-2 px-2 text-sm font-semibold text-fg">
+                                             {alerg.contem?.length ? <><b>Contém:</b> {alerg.contem.join(", ")}.</> : "Não contém alergênicos cadastrados."}
+                                             {alerg.podeConter ? <><br /><b>Pode conter:</b> {alerg.podeConter}.</> : null}
                                           </p>
-                                          {podeVerCustos && <span className="shrink-0 font-black tabular-nums text-slate-800">{fmtBRL(l.custoTot)}</span>}
-                                        </div>
-                                        <p className="mt-0.5 text-xs font-semibold tabular-nums text-fg">
-                                          {qtdMiuda(l.bruta, l.un)}
-                                          {l.fc ? ` · FC ${nf(l.fc)}% · líquido ${qtdMiuda(l.liquida, l.un)}` : ""}
-                                          {podeVerCustos ? ` · ${fmtBRL(l.custoUnit)}/${l.unCusto === "L" ? "L" : String(l.unCusto || "").toLowerCase()}` : ""}
-                                        </p>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              ))}
-                           </div>
-                           <div className="hidden sm:block">
-                              <table className="w-full text-sm">
-                                 <thead>
-                                    <tr className="text-3xs font-bold uppercase tracking-wider text-subtle border-b border-line">
-                                       <th className="text-left font-black py-2 pr-2">Ingrediente</th>
-                                       <th className="text-center font-black py-2 px-1">Unid.</th>
-                                       <th className="text-right font-black py-2 px-1">Qtd. bruta</th>
-                                       <th className="text-right font-black py-2 px-1">FC %</th>
-                                       <th className="text-right font-black py-2 px-1">Qtd. líq.</th>
-                                       {podeVerCustos && <th className="text-right font-black py-2 px-1">Custo un.</th>}
-                                       {podeVerCustos && <th className="text-right font-black py-2 pl-1">Custo total</th>}
-                                    </tr>
-                                 </thead>
-                                 <tbody>
-                                    {linhas.length === 0 && (
-                                       <tr><td colSpan={7} className="py-6 text-center text-subtle font-medium">Sem ingredientes cadastrados.</td></tr>
+                                       </section>
                                     )}
-                                    {/* Preparos (bases) primeiro, depois os ingredientes soltos:
-                                        na cozinha o preparo vem antes da montagem do prato. */}
-                                    {[
-                                      { titulo: "Preparos e bases", itens: linhas.filter(l => l.base) },
-                                      { titulo: "Ingredientes do prato", itens: linhas.filter(l => !l.base) },
-                                    ].filter(g => g.itens.length > 0).map(grupo => (
-                                      <Fragment key={grupo.titulo}>
-                                        {linhas.some(l => l.base) && linhas.some(l => !l.base) && (
-                                          <tr>
-                                            <td colSpan={podeVerCustos ? 7 : 5} className="pt-4 pb-1.5">
-                                              <span className="text-2xs font-bold uppercase tracking-widest text-accent">{grupo.titulo}</span>
-                                            </td>
-                                          </tr>
-                                        )}
-                                        {grupo.itens.map((l, i) => (
-                                          <tr key={`${grupo.titulo}-${i}`} className="border-b border-slate-50">
-                                            <td className="py-3 pr-2 text-[15px] font-bold text-slate-800">{l.nome}{l.base && <span className="ml-1.5 text-3xs font-bold uppercase tracking-widest bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">Preparo</span>}</td>
-                                            <td className="py-3 px-1 text-center font-bold text-fg">{emMiudo(l.un)[0].toUpperCase()}</td>
-                                            <td className="py-3 px-1 text-right font-bold text-fg-soft">{nf(Number(l.bruta || 0) * emMiudo(l.un)[1])}</td>
-                                            <td className="py-3 px-1 text-right font-bold text-fg">{l.fc ? `${nf(l.fc)}%` : "—"}</td>
-                                            <td className="py-3 px-1 text-right font-bold text-fg-soft">{nf(Number(l.liquida || 0) * emMiudo(l.un)[1])}</td>
-                                            {podeVerCustos && <td className="py-3 px-1 text-right font-bold text-slate-900">{fmtBRL(l.custoUnit)}<span className="text-2xs font-semibold text-subtle">/{l.unCusto === "L" ? "L" : String(l.unCusto || "").toLowerCase()}</span></td>}
-                                            {podeVerCustos && <td className="py-3 pl-1 text-right font-black text-slate-800">{fmtBRL(l.custoTot)}</td>}
-                                          </tr>
-                                        ))}
-                                      </Fragment>
-                                    ))}
-                                 </tbody>
-                              </table>
-                           </div>
-                           <div className="mt-4 pt-3 border-t border-line flex flex-col items-end gap-1 text-sm">
-                              {podeVerCustos && <span className="text-fg font-bold">Custo total da receita: <b className="text-accent font-black">{fmtBRL(custoTotal)}</b></span>}
-                              {podeVerCustos && custoKg !== null && <span className="text-fg font-bold">1 {labelUn} custa: <b className="text-accent font-black">{fmtBRL(custoKg)}</b></span>}
-                              {/* Rendimento logo abaixo (dono, 28/11/2026). */}
-                              <span className="text-fg font-bold">{tipoNoBar(f) === "produto" ? "Quantidade" : "Rende"}: <b className="text-slate-800 font-black">{nf(rend)} {labelUn}</b>{pesoPorcaoG > 0 ? <> · porção <b className="text-slate-800 font-black">{nf(pesoPorcaoG)} g</b></> : null}</span>
-                           </div>
-                        </div>
-                        )}
-                        {/* Composição do custo na página principal (dono, 28/11/2026). */}
-                        {podeVerCustos && linhas.length > 0 && (
-                              <div className="bg-card rounded-2xl border border-line shadow-sm p-4 sm:p-5">
-                                 <p className="text-2xs font-bold uppercase tracking-widest text-accent mb-1">Composição do custo atual</p>
-                                 <p className="text-2xs font-medium text-subtle mb-3">Participação de cada ingrediente no custo total ({fmtBRL(custoTotal)}).</p>
-                                 <div className="space-y-2.5">
-                                    {[...linhas].sort((a, b) => b.custoTot - a.custoTot).map((l, i) => {
-                                       const pct = custoTotal > 0 ? (l.custoTot / custoTotal) * 100 : 0;
-                                       return (
-                                          <div key={i}>
-                                             <div className="flex items-center justify-between text-sm mb-1">
-                                                <span className="font-bold text-fg-soft truncate pr-2">{l.nome}</span>
-                                                <span className="font-black text-slate-800 shrink-0">{fmtBRL(l.custoTot)} <span className="text-subtle font-bold">· {pct.toFixed(1)}%</span></span>
-                                             </div>
-                                             <div className="h-2 rounded-full bg-card overflow-hidden"><div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(100, pct)}%` }} /></div>
-                                          </div>
-                                       );
-                                    })}
-                                    {linhas.length === 0 && <p className="text-sm text-subtle font-medium">Sem ingredientes para compor o custo.</p>}
+                                    {podeVerCustos && (
+                                       <section>
+                                          <TituloDoc texto="Custos" />
+                                          <dl className="mt-2 divide-y divide-line-soft">
+                                             {[["Custo total da receita", fmtBRL(custoTotal), true], ...(custoKg !== null ? [[`1 ${labelUn} custa`, fmtBRL(custoKg), false]] : []), [tipoNoBar(f) === "produto" ? "Quantidade" : "Rende", `${nf(rend)} ${labelUn}`, false]].map(([r, v, forte]) => (
+                                                <div key={r} className={`grid grid-cols-[55%_1fr] gap-3 px-2 py-2 text-sm ${forte ? "font-black" : ""}`}>
+                                                   <dt className={forte ? "text-fg" : "font-semibold text-fg"}>{r}</dt>
+                                                   <dd className="text-right font-bold tabular-nums text-fg">{v}</dd>
+                                                </div>
+                                             ))}
+                                          </dl>
+                                       </section>
+                                    )}
                                  </div>
-                              </div>
-                        )}
+                              </article>
+                           );
+                        })()}
                         </>)}
 
                         {/* ABA: MODO DE PREPARO / MONTAGEM E GUARNIÇÃO */}

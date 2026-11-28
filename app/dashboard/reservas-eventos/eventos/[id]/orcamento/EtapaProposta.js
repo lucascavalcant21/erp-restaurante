@@ -15,7 +15,7 @@ import { cardapioComQuantidades, fotosDoCardapio, valoresDaProposta, pagamentoDa
 import { fetchModeloProposta, salvarModeloProposta } from "../../../../../lib/parametros";
 import { parseNumero } from "../../../../../lib/ficha-calculos.mjs";
 import { fmtReais } from "../../../../../lib/valor-percentual.mjs";
-import { Campo, Numero } from "./ui";
+import { Acordeao, Campo, Numero } from "./ui";
 
 const OURO = "#C5A15A";
 const OURO_ESCURO = "#7A5C1E";
@@ -110,22 +110,29 @@ export function EtapaProposta({ orc, setOrc, resumo: r, unidadeAtiva, casa, tele
   ];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap gap-2 print:hidden">
-        <button type="button" onClick={() => window.print()} className="inline-flex h-11 items-center gap-2 rounded-full bg-hf-accent px-5 text-sm font-black text-hf-accent-fg"><Download size={16} /> Baixar PDF</button>
-        <button type="button" onClick={enviar} className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1fa855] px-5 text-sm font-bold text-white hover:bg-[#188f47]"><Send size={16} /> Enviar pelo WhatsApp</button>
-        <label className="inline-flex h-11 items-center gap-2 rounded-full border border-hf-border bg-hf-surface px-4 text-sm font-bold text-hf-text">
-          <input type="checkbox" checked={!!prop.so_total} onChange={(e) => mudarProp({ so_total: e.target.checked })} className="h-4 w-4 accent-[#C5A15A]" /> Mostrar só o total
-        </label>
-        <div className="grid basis-full gap-3 rounded-2xl border border-hf-border bg-hf-surface p-4 sm:grid-cols-4">
-          <Campo rotulo="Validade"><Numero valor={prop.validade_dias} onChange={(v) => mudarProp({ validade_dias: v })} sufixo="dias" /></Campo>
-          <Campo rotulo="Solicitado em"><input type="date" value={prop.data_solicitacao || String(criadoEm || "").slice(0, 10)} onChange={(e) => mudarProp({ data_solicitacao: e.target.value })} className={campoCls} /></Campo>
-          <Campo rotulo="Decorador"><input value={c.decorador || ""} onChange={(e) => mudarCliente({ decorador: e.target.value })} placeholder="Opcional" className={campoCls} /></Campo>
-          <Campo rotulo="Condições só deste evento"><input value={prop.condicoes || ""} onChange={(e) => mudarProp({ condicoes: e.target.value })} placeholder="Opcional" className={campoCls} /></Campo>
+    <div className="space-y-3">
+      {/* As duas ações primeiro; os ajustes ficam recolhidos (dono, 28/11/2026). */}
+      <div className="space-y-2 print:hidden">
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => window.print()} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-hf-menu px-3 text-sm font-bold text-white"><Download size={16} /> Baixar PDF</button>
+          <button type="button" onClick={enviar} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#1fa855] px-3 text-sm font-bold text-white hover:bg-[#188f47]"><Send size={16} /> WhatsApp</button>
         </div>
-        <EditorModelo modelo={modelo} setModelo={setModelo} onSalvar={salvarModelo} salvando={salvando} logoCardapio={logoCardapio} />
-        {aviso && <p role="status" className="basis-full rounded-full bg-hf-elevated px-4 py-2 text-sm font-bold text-hf-text">{aviso}</p>}
-        <p className="basis-full text-xs font-medium text-hf-muted">No PDF, escolha “Salvar como PDF” na janela de impressão. O WhatsApp abre com o texto pronto{c.cliente_telefone ? "" : " (sem número: escolha o contato)"}; quem envia é você.</p>
+        {aviso && <p role="status" className="rounded-xl bg-hf-elevated px-3 py-2 text-sm font-bold text-hf-text">{aviso}</p>}
+        <Acordeao titulo="Ajustes do orçamento" valor={[prop.so_total ? "só o total" : null, validade > 0 ? `${validade} dias` : null].filter(Boolean).join(" · ") || null}>
+          <div className="space-y-3">
+            <label className="flex min-h-[44px] items-center gap-3 text-sm font-semibold text-hf-text">
+              <input type="checkbox" checked={!!prop.so_total} onChange={(e) => mudarProp({ so_total: e.target.checked })} className="h-5 w-5 accent-[#C5A15A]" /> Mostrar só o total
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <Campo rotulo="Validade"><Numero valor={prop.validade_dias} onChange={(v) => mudarProp({ validade_dias: v })} sufixo="dias" /></Campo>
+              <Campo rotulo="Solicitado em"><input type="date" value={prop.data_solicitacao || String(criadoEm || "").slice(0, 10)} onChange={(e) => mudarProp({ data_solicitacao: e.target.value })} className={`${campoCls} min-w-0 appearance-none`} /></Campo>
+            </div>
+            <Campo rotulo="Decorador"><input value={c.decorador || ""} onChange={(e) => mudarCliente({ decorador: e.target.value })} placeholder="Opcional" className={campoCls} /></Campo>
+            <Campo rotulo="Condições só deste evento"><input value={prop.condicoes || ""} onChange={(e) => mudarProp({ condicoes: e.target.value })} placeholder="Opcional" className={campoCls} /></Campo>
+            <EditorModelo modelo={modelo} setModelo={setModelo} onSalvar={salvarModelo} salvando={salvando} logoCardapio={logoCardapio} />
+            <p className="text-xs text-hf-muted">PDF: “Salvar como PDF” na impressão. O WhatsApp abre com o texto pronto; quem envia é você.</p>
+          </div>
+        </Acordeao>
       </div>
 
       {/* A proposta (o que o cliente recebe) */}

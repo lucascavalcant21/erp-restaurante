@@ -66,8 +66,8 @@ function PerfilDoParceiro({ f, setF, erros, hoje }) {
       <h3 className="text-sm font-bold text-hf-text">{pessoa ? "Perfil do parceiro" : "Responsável pela conta"}</h3>
       {pessoa ? (
         <>
-          <div className="grid grid-cols-2 gap-2">
-            <Campo rotulo={`Nascimento${idade !== null ? ` · ${idade} anos` : ""}`} erro={erros.data_nascimento}><input type="date" className={input} value={f.data_nascimento || ""} onChange={muda("data_nascimento")} max={hoje} /></Campo>
+          <div className="grid grid-cols-1 gap-2">
+            <Campo rotulo={`Nascimento${idade !== null ? ` · ${idade} anos` : ""}`} erro={erros.data_nascimento}><input type="date" className={`${input} min-w-0 appearance-none`} value={f.data_nascimento || ""} onChange={muda("data_nascimento")} max={hoje} /></Campo>
             <Campo rotulo="CPF" erro={erros.documento}><input className={input} inputMode="numeric" value={f.documento || ""} onChange={muda("documento")} onBlur={() => setF((x) => ({ ...x, documento: formatarCpf(x.documento) }))} placeholder="000.000.000-00" /></Campo>
           </div>
           <Campo rotulo="Estado civil"><select className={input} value={f.estado_civil || ""} onChange={muda("estado_civil")}><option value="">—</option>{ESTADOS_CIVIS.map((x) => <option key={x.id} value={x.id}>{x.rotulo}</option>)}</select></Campo>

@@ -58,7 +58,7 @@ export default function TelaEstoque({ inicial = {} }) {
   const [busca, setBusca] = useState("");
   const [area, setArea] = useState(AREAS.some(([id]) => id === inicial.area) ? inicial.area : "todas");
   // Aberto pelo módulo da Cozinha ou do Bar: só a área dele, sem os outros filtros (dono, 24/11/2026).
-  const areaTravada = inicial.area === "cozinha" || inicial.area === "bar";
+  const areaTravada = inicial.area === "cozinha" || inicial.area === "bar" || inicial.area === "embalagens";
   // Grupos (Hortifrúti, Carne vermelha, Suína… / Cervejas, Destilados…), pedido do dono, 30/10/2026.
   const [grupo, setGrupo] = useState("todos");
   useEffect(() => { setGrupo("todos"); }, [area]);

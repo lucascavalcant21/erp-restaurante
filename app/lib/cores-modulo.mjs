@@ -26,7 +26,7 @@ const POR_ICONE = Object.freeze({
   ConciergeBell: "grafite", UtensilsCrossed: "laranja", Smartphone: "azul", MonitorPlay: "rosa",
   Bike: "vermelho", Users: "rosa", MessageSquareText: "azul",
   // Estoque e compras
-  Package: "indigo", Carrot: "laranja", Wine: "laranja", ShoppingCart: "vermelho",
+  Package: "indigo", PackageOpen: "indigo", Carrot: "laranja", Wine: "laranja", ShoppingCart: "vermelho",
   // Rotina, controle e consulta
   Tag: "azul", Hourglass: "laranja", NotebookPen: "rosa", Search: "ardosia",
   CheckSquare: "verde", SprayCan: "ciano", Thermometer: "vermelho",

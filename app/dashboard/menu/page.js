@@ -19,7 +19,7 @@ import { linkCheckout, rotaLiberada } from "../../lib/planos.mjs";
 
 export default function MenuPage() {
   const { unidadeInfo } = useERP();
-  const { sessao, modulos, destino, pode, trancada } = useModulosDoUsuario();
+  const { sessao, modulos, todos, destino, pode, trancada } = useModulosDoUsuario();
   const assinatura = useMinhaAssinatura(sessao);
   const liberado = (href) => {
     const [rota, busca = ""] = href.split("?");
@@ -37,7 +37,7 @@ export default function MenuPage() {
   // Área do administrador (só o dono): seções da casa, com "Montar um tablet" em destaque.
   const cartaoAdmin = (i) => {
     if (i.area) {
-      const m = modulos.find((x) => x.id === i.area);
+      const m = (todos || modulos).find((x) => x.id === i.area);
       return m ? <CartaoGrade key={m.id} href={destino(m)} icone={m.icone} label={m.label} trancado={trancada(m)} /> : null;
     }
     return item(i);

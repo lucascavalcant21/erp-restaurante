@@ -4,6 +4,8 @@
 export const CATEGORIAS_INSUMO = {
   cozinha: ["Aves", "Caranguejo", "Carne vermelha", "Frutos do mar", "Hortifrúti", "Laticínios", "Líquidos", "Peixe", "Pré-preparos", "Secos"],
   bar: ["Água", "Bombons", "Cervejas", "Chopp", "Destilados", "Pré-preparos", "Refrigerantes", "Vinhos"],
+  // Cadastro de embalagens separado da cozinha e do bar (dono, 28/11/2026).
+  embalagens: ["Adesivos e etiquetas", "Caixas", "Copos", "Guardanapos", "Marmitas", "Potes", "Sachês", "Sacolas e sacos", "Talheres", "Tampas"],
 };
 
 export function obterCategoriasCustom(departamento = "cozinha") {

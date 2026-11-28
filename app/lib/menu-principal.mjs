@@ -51,6 +51,8 @@ export const MENU_PRINCIPAL = Object.freeze([
         { label: "Estoque da cozinha", desc: "Entrada e retirada", href: "/dashboard/operacao/estoque?area=cozinha", icone: "Package", curto: "Estoque" },
         { label: "Estoque de bases", desc: "Quanto tem pronto de cada base", href: "/dashboard/operacao/estoque-bases?dept=cozinha", icone: "Layers", curto: "Bases prontas" },
         { label: "Ingredientes", desc: "Produtos usados nas receitas", href: "/dashboard/operacao/ingredientes?dept=cozinha", icone: "Carrot" },
+        { label: "Embalagens", desc: "Potes, tampas, sacos e sachês, com preço", href: "/dashboard/operacao/ingredientes?dept=embalagens", icone: "PackageOpen" },
+        { label: "Estoque de embalagens", desc: "Entrada e retirada", href: "/dashboard/operacao/estoque?area=embalagens", icone: "Package", curto: "Estoque emb." },
         { label: "Lista de compras", desc: "Pesquisa de preço por mercado", href: "/dashboard/operacao/lista-de-compras?dept=cozinha", icone: "ShoppingCart", curto: "Compras" },
       ] },
       { titulo: "Rotina da equipe", cards: [
@@ -88,6 +90,7 @@ export const MENU_PRINCIPAL = Object.freeze([
       { titulo: "Estoque e compras", cards: [
         { label: "Estoque do bar", desc: "Entrada e retirada", href: "/dashboard/operacao/estoque?area=bar", icone: "Package", curto: "Estoque" },
         { label: "Produtos do bar", desc: "Bebidas e insumos", href: "/dashboard/operacao/ingredientes?dept=bar", icone: "Wine", curto: "Produtos" },
+        { label: "Embalagens", desc: "Copos, tampas, canudos e sacos, com preço", href: "/dashboard/operacao/ingredientes?dept=embalagens", icone: "PackageOpen" },
         { label: "Estoque de bases", desc: "Xaropes e bases prontas", href: "/dashboard/operacao/estoque-bases?dept=bar", icone: "Layers", curto: "Bases prontas" },
         { label: "Lista de compras", desc: "Pesquisa de preço por mercado", href: "/dashboard/operacao/lista-de-compras?dept=bar", icone: "ShoppingCart", curto: "Compras" },
       ] },
@@ -135,7 +138,8 @@ export const MENU_PRINCIPAL = Object.freeze([
       { label: "Entrada de notas", href: "/dashboard/operacao/notas" },
       { label: "Fornecedores", href: "/dashboard/operacao/fornecedores" },
       { label: "CMV real", href: "/dashboard/operacao/estoque/cmv" },
-      { label: "Embalagens", href: "/dashboard/operacao/materiais/embalagens" },
+      { label: "Embalagens", href: "/dashboard/operacao/ingredientes?dept=embalagens" },
+      { label: "Estoque de embalagens", href: "/dashboard/operacao/estoque?area=embalagens" },
     ],
   },
   {
@@ -205,15 +209,16 @@ export const MENU_SISTEMA = Object.freeze([
 // vê o próprio Menu, filtrado pelas permissões. `area` aponta para uma área de
 // MENU_PRINCIPAL (o link segue as regras dela); `href` é uma tela direta.
 export const ADMIN_SECOES = Object.freeze([
-  { titulo: "Operação", itens: [{ area: "salao" }, { area: "cozinha" }, { area: "bar" }, { area: "operacao" }] },
+  { titulo: "Operação", itens: [{ area: "salao" }, { area: "cozinha" }, { area: "bar" }, { area: "marmitaria" }, { area: "eventos" }, { area: "operacao" }] },
   { titulo: "Cadastros", itens: [
     { label: "Fichas técnicas", href: "/dashboard/operacao/fichas", icone: "BookOpen" },
     { label: "Ingredientes e produtos", href: "/dashboard/operacao/ingredientes", icone: "Carrot" },
+    { label: "Embalagens", href: "/dashboard/operacao/ingredientes?dept=embalagens", icone: "PackageOpen" },
     { area: "estoque" }, { area: "cardapio" },
   ] },
   { titulo: "Gestão", itens: [{ area: "financeiro" }, { area: "rh" },
     { label: "Custo por dia", href: "/dashboard/financeiro/custo-do-dia", icone: "PiggyBank" },
-    { label: "Ponto dos funcionários", href: "/dashboard/rh/ponto", icone: "Clock" }, { area: "eventos" }, { area: "marmitaria" }, { area: "inteligencia" }] },
+    { label: "Ponto dos funcionários", href: "/dashboard/rh/ponto", icone: "Clock" }, { area: "inteligencia" }] },
   { titulo: "Acessos e sistema", itens: [
     { label: "Usuários e acessos", href: "/dashboard/configuracoes/usuarios", icone: "ShieldCheck" },
     { label: "Tablets da casa", href: "/dashboard/configuracoes/usuarios?conta=tablet", icone: "Tablet" },

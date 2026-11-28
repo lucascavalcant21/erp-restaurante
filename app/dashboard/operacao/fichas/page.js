@@ -1224,6 +1224,25 @@ function FichasRunner() {
       : item));
   };
 
+  // Escolhe do cadastro de Embalagens: "novo:<insumoId>" cria o vínculo com o
+  // estoque (operacao_embalagens ligada ao insumo) e já põe na ficha.
+  const escolherEmbalagem = async (valor) => {
+    if (!String(valor).startsWith("novo:")) { alternarEmbalagemFicha(valor); return; }
+    const ins = embalagensCat.find(i => String(i.id) === String(valor).slice(5));
+    if (!ins) return;
+    const preco = (Number(ins.custo_compra) || 0) / (Number(ins.tamanho_embalagem) > 0 ? Number(ins.tamanho_embalagem) : 1);
+    setSalvandoEmbalagem(true);
+    const resultado = await salvarEmbalagem(unidadeAtiva, {
+      nome: ins.nome, categoria: ins.categoria || "Embalagens", departamento: deptUrl || "cozinha",
+      quantidade_atual: 0, quantidade_minima: 0, preco_unitario: preco, insumo_id: ins.id,
+    });
+    setSalvandoEmbalagem(false);
+    if (resultado.error || !resultado.data) return alert("Não deu para adicionar a embalagem: " + (resultado.error?.message || resultado.error || "tente de novo"));
+    const criada = { ...resultado.data, preco_unitario: preco, preco_do_cadastro: preco > 0 };
+    setEmbalagensEstoque(lista => [...lista, criada].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+    setFichaEmbalagens(lista => [...lista, { embalagem_id: criada.id, qtd: 1 }]);
+  };
+
   const cadastrarEmbalagemDaFicha = async () => {
     const nome = novaEmbalagem.nome.trim();
     const custo = Number(String(novaEmbalagem.custo || "").replace(",", "."));
@@ -4181,16 +4200,28 @@ function FichasRunner() {
                               })}
                            </ul>
                         )}
-                        {embalagensEstoque.some(e => !fichaEmbalagens.some(i => String(i.embalagem_id) === String(e.id))) ? (
-                           <select value="" onChange={e => { if (e.target.value) alternarEmbalagemFicha(e.target.value); }} className="mt-2 h-12 w-full rounded-xl border border-line bg-transparent px-3 text-sm font-bold text-fg-soft outline-none">
-                              <option value="">+ Adicionar embalagem</option>
-                              {embalagensEstoque.filter(e => !fichaEmbalagens.some(i => String(i.embalagem_id) === String(e.id))).map(e => (
-                                 <option key={e.id} value={e.id}>{e.nome} · {fmtBRL(e.preco_unitario)}</option>
-                              ))}
-                           </select>
-                        ) : embalagensEstoque.length === 0 ? (
-                           <p className="mt-2 text-xs font-bold text-fg">Nenhuma embalagem cadastrada. Cadastre em Ingredientes, setor Embalagens.</p>
-                        ) : null}
+                        {(() => {
+                           // Do cadastro de Embalagens (insumos do setor embalagens) e as
+                           // antigas já ligadas. Escolher uma do cadastro que ainda não foi
+                           // usada cria o vínculo (operacao_embalagens), que dá baixa no estoque.
+                           const usadas = new Set(fichaEmbalagens.map(i => String(i.embalagem_id)));
+                           const ligadas = new Set(embalagensEstoque.map(e => String(e.insumo_id || "")));
+                           const existentes = embalagensEstoque.filter(e => !usadas.has(String(e.id)));
+                           const doCadastro = embalagensCat.filter(i => !ligadas.has(String(i.id)));
+                           if (!existentes.length && !doCadastro.length) {
+                              return <p className="mt-2 text-xs font-bold text-fg">{embalagensEstoque.length ? "Todas as embalagens já estão na ficha." : "Nenhuma embalagem cadastrada."} <a href="/dashboard/operacao/ingredientes?dept=embalagens" className="underline">Cadastro de embalagens</a></p>;
+                           }
+                           return (
+                              <select value="" disabled={salvandoEmbalagem} onChange={e => { if (e.target.value) escolherEmbalagem(e.target.value); }} className="mt-2 h-12 w-full rounded-xl border border-line bg-transparent px-3 text-sm font-bold text-fg-soft outline-none">
+                                 <option value="">{salvandoEmbalagem ? "Adicionando…" : "+ Adicionar embalagem"}</option>
+                                 {[...existentes.map(e => ({ v: String(e.id), nome: e.nome, preco: e.preco_unitario })),
+                                   ...doCadastro.map(i => ({ v: `novo:${i.id}`, nome: i.nome, preco: (Number(i.custo_compra) || 0) / (Number(i.tamanho_embalagem) > 0 ? Number(i.tamanho_embalagem) : 1) }))]
+                                   .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+                                   .map(o => <option key={o.v} value={o.v}>{o.nome} · {fmtBRL(o.preco)}</option>)}
+                              </select>
+                           );
+                        })()}
+                        <a href="/dashboard/operacao/ingredientes?dept=embalagens" className="mt-2 inline-block text-xs font-bold text-fg underline">Cadastro de embalagens</a>
                      </div>}
 
                      {(() => {

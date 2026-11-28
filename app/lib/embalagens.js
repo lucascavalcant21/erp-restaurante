@@ -28,10 +28,16 @@ export async function sincronizarEmbalagemNoEstoque(unidadeId, embalagem) {
   if (!insumoId) return;
 
   await supabase.from("operacao_embalagens").update({ insumo_id: insumoId }).eq("id", embalagem.id).eq("unidade_id", unidadeId);
-  await supabase.from("insumos").update({
-    custo_unitario: Number(embalagem.preco_unitario) || 0,
-    custo_compra: Number(embalagem.preco_unitario) || 0,
-  }).eq("id", insumoId);
+  // O preço mora no cadastro de Embalagens. Só copia o preço unitário para o
+  // cadastro quando ele é vendido por unidade: num pacote de 100, gravar o
+  // preço de 1 como preço do pacote dividiria o custo por 100.
+  const { data: ins } = await supabase.from("insumos").select("tamanho_embalagem").eq("id", insumoId).maybeSingle();
+  if (!(Number(ins?.tamanho_embalagem) > 1)) {
+    await supabase.from("insumos").update({
+      custo_unitario: Number(embalagem.preco_unitario) || 0,
+      custo_compra: Number(embalagem.preco_unitario) || 0,
+    }).eq("id", insumoId);
+  }
 
   const { data: estoque } = await supabase.from("estoques").select("id").eq("unidade_id", unidadeId).eq("slug", `embalagens-${departamento}`).maybeSingle();
   if (!estoque?.id) return;

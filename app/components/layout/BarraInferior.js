@@ -61,7 +61,7 @@ export default function BarraInferior({ sessao, onOpenSearch }) {
       className="erp-barra-inferior shrink-0 border-t border-mw-borda bg-mw-card xl:hidden print:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <ul className="mx-auto flex max-w-3xl items-stretch justify-around">
+      <ul className="mx-auto flex max-w-3xl items-stretch justify-around px-6 sm:px-8">
         {abas.map((aba) => {
           const Icone = ICONES[aba.icone];
           const acesa = ativa === aba.id;
@@ -69,9 +69,9 @@ export default function BarraInferior({ sessao, onOpenSearch }) {
             <>
               <span
                 aria-hidden="true"
-                className={`absolute inset-x-2 top-0 h-[3px] rounded-b-full transition-colors ${acesa ? "bg-mw-agua" : "bg-transparent"}`}
+                className={`absolute inset-x-0 top-0 h-[3px] rounded-b-full transition-colors ${acesa ? "bg-mw-agua" : "bg-transparent"}`}
               />
-              <Icone size={26} strokeWidth={1.6} aria-hidden="true" />
+              <Icone size={24} strokeWidth={1.5} aria-hidden="true" />
               <span className="text-[12px] font-medium leading-none">{aba.id === "assistente" ? assistenteDaSessao(sessao).nome : aba.label}</span>
             </>
           );

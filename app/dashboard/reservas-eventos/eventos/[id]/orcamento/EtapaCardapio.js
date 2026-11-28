@@ -18,46 +18,51 @@ import { Cartao, Campo, Texto, Numero, Selecao, BotaoRemover, BotaoAdicionar } f
 
 const ICONE_TIPO = { combinado: LayoutGrid, buffet: Soup, alacarte: UtensilsCrossed, ticket: Ticket, unico: Sparkles };
 
+// Uma escolha por tela, sem textos longos (dono, 28/11/2026).
 export function EtapaTipo({ orc, setOrc, modelos = [], onAplicarModelo, onRemoverModelo }) {
+  const [verModelos, setVerModelos] = useState(false);
   return (
-    <div className="space-y-5">
-    <Cartao titulo="Que tipo de evento é?" descricao="Isso define como o cardápio é montado e como aparece no orçamento do cliente. Dá para trocar depois.">
-      <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Tipo do evento">
+    <div className="space-y-3">
+      <h2 className="text-base font-bold text-hf-text">Tipo do evento</h2>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Tipo do evento">
         {TIPOS_EVENTO.filter((t) => !t.oculto || orc.tipo === t.id).map((t) => {
           const Icone = ICONE_TIPO[t.id];
           const ativo = orc.tipo === t.id;
           return (
             <button key={t.id} type="button" role="radio" aria-checked={ativo} onClick={() => setOrc((o) => ({ ...o, tipo: t.id }))}
-              className={`flex flex-col items-start gap-2 rounded-2xl border-2 p-4 text-left transition-colors ${ativo ? "border-emerald-500 bg-emerald-50" : "border-slate-200 bg-white hover:border-slate-300"}`}>
-              <span className={`grid h-10 w-10 place-items-center rounded-xl ${ativo ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`}><Icone size={20} /></span>
-              <strong className="text-base font-black text-slate-900">{t.rotulo}</strong>
-              <span className="text-sm font-medium text-slate-600">{t.ajuda}</span>
-              <span className="mt-auto flex flex-wrap gap-1 pt-1">
-                {t.secoes.map((s) => <span key={s} className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 ring-1 ring-slate-200">{SECOES[s].rotulo}</span>)}
+              className={`flex min-h-[64px] items-center gap-3 rounded-2xl border-2 px-3 text-left transition-colors ${ativo ? "border-hf-menu bg-hf-surface" : "border-hf-border bg-hf-surface"}`}>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${ativo ? "bg-hf-menu text-white" : "bg-hf-elevated text-hf-text"}`}><Icone size={20} /></span>
+              <span className="min-w-0 flex-1">
+                <strong className="block text-[15px] font-bold text-hf-text">{t.rotulo}</strong>
+                <span className="block truncate text-xs text-hf-text-2">{t.secoes.map((x) => SECOES[x].rotulo).join(" · ")}</span>
               </span>
+              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${ativo ? "border-hf-menu bg-hf-menu" : "border-hf-border"}`}>{ativo && <span className="h-2 w-2 rounded-full bg-white" />}</span>
             </button>
           );
         })}
       </div>
-    </Cartao>
-    <Cartao titulo="Começar de um modelo" descricao="Modelos que você salvou (cardápio, equipe, extras, taxas e preço). Os dados do cliente deste evento continuam.">
-      {modelos.length === 0 ? (
-        <p className="text-sm font-medium text-slate-500">Nenhum modelo ainda. Monte um orçamento e use “Salvar como modelo”, no topo da página.</p>
-      ) : (
-        <ul className="divide-y divide-slate-100">
-          {modelos.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center gap-2 py-2">
-              <span className="min-w-0 flex-1">
-                <strong className="block truncate text-sm font-bold text-slate-900">{m.nome}</strong>
-                <span className="text-xs font-medium text-slate-500">{tipoDoEvento(m.orcamento?.tipo).rotulo} · {(m.orcamento?.cardapio || []).length} produto(s) · {(m.orcamento?.equipe || []).length} na equipe</span>
-              </span>
-              <button type="button" onClick={() => onAplicarModelo?.(m)} className="h-10 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700">Usar</button>
-              <BotaoRemover rotulo={`Apagar modelo ${m.nome}`} onClick={() => onRemoverModelo?.(m)} />
-            </li>
-          ))}
-        </ul>
+      <button type="button" onClick={() => setVerModelos((v) => !v)} aria-expanded={verModelos}
+        className="flex min-h-[48px] w-full items-center justify-between rounded-2xl border border-hf-border bg-hf-surface px-3 text-sm font-bold text-hf-text">
+        Começar de um modelo <span className="flex items-center gap-1 text-hf-text-2">{modelos.length} {verModelos ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</span>
+      </button>
+      {verModelos && (
+        modelos.length === 0 ? (
+          <p className="px-1 text-sm text-hf-text-2">Nenhum modelo. No Resumo, use “Salvar modelo”.</p>
+        ) : (
+          <ul className="divide-y divide-hf-border rounded-2xl border border-hf-border bg-hf-surface px-3">
+            {modelos.map((m) => (
+              <li key={m.id} className="flex items-center gap-2 py-2">
+                <span className="min-w-0 flex-1">
+                  <strong className="block truncate text-sm font-bold text-hf-text">{m.nome}</strong>
+                  <span className="text-xs text-hf-text-2">{tipoDoEvento(m.orcamento?.tipo).rotulo} · {(m.orcamento?.cardapio || []).length} itens</span>
+                </span>
+                <button type="button" onClick={() => onAplicarModelo?.(m)} className="h-10 rounded-xl bg-hf-menu px-4 text-sm font-bold text-white">Usar</button>
+                <BotaoRemover rotulo={`Apagar modelo ${m.nome}`} onClick={() => onRemoverModelo?.(m)} />
+              </li>
+            ))}
+          </ul>
+        )
       )}
-    </Cartao>
     </div>
   );
 }
@@ -254,15 +259,13 @@ function LinhaItem({ item, convidados, alterarItem, remover, aberto, alternar, e
 
       {semReceita && (
         <div className="mt-3 rounded-xl border-2 border-dashed border-emerald-300 bg-emerald-50/50 p-3">
-          <p className="text-sm font-black text-slate-900">2 · Qual é a receita deste prato?</p>
+          <p className="text-sm font-black text-slate-900">Qual é a receita?</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" onClick={onVincular} className="flex h-11 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-black text-white hover:bg-emerald-700"><ChefHat size={16} /> Usar uma ficha técnica</button>
             <button type="button" onClick={() => { alterarItem({ receita_pendente: false, ingredientes: [ingredienteVazio()] }); if (!aberto) alternar(); }} className="flex h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-50"><FlaskConical size={16} /> Montar os ingredientes</button>
           </div>
-          <p className="mt-2 text-xs font-medium text-slate-500">Depois você porciona: quanto cada pessoa come ou em quantas porções o prato se divide.</p>
         </div>
       )}
-      {!semReceita && <p className="mt-3 text-[11px] font-black uppercase tracking-wide text-emerald-800">3 · Porcionar</p>}
       {/* Linha 2: quantidade, custos e ingredientes — cada caixa com o título em cima do valor */}
       <div className={`mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-stretch ${semReceita ? "hidden" : ""}`}>
         <div className="col-span-2 rounded-xl bg-slate-50 p-2.5 sm:col-span-1">
@@ -385,132 +388,164 @@ export function EtapaCardapio({ orc, setOrc, resumo, fichas, insumos = [], bases
   };
   const alternar = (id) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
+  const [aberto, setAberto] = useState(null); // item com o editor aberto (um por vez)
+  const [novoEm, setNovoEm] = useState(null); // seção com o campo "prato novo" aberto
+  const [verBases, setVerBases] = useState(false);
+  const [verPorPrato, setVerPorPrato] = useState(false);
+  const custoPP = resumo.cmvPorPessoa;
+  const preco = Number(resumo.precoPorPessoa) || 0;
+
   return (
-    <div className="space-y-5">
-      <p className="rounded-2xl bg-slate-100 px-4 py-3 text-sm font-medium text-slate-700">
-        <strong>{tipo.rotulo}.</strong> {orc.tipo === "buffet"
-          ? "No buffet, diga quanto cada pessoa come de cada prato: 0,5 = meia porção por convidado."
-          : orc.tipo === "ticket"
-            ? "Diga quanto vai no total para o evento (2 bolos, 30 sanduíches, 1 suco de 2 L). O custo por pessoa e o ticket aparecem embaixo."
-          : orc.tipo === "combinado"
-            ? "Monte cada parte: a Mesa montada vai em quantidade fechada e é vendida como pacote; o buffet e o bar são por pessoa. Deixe vazia a parte que não tiver."
-          : orc.tipo === "alacarte"
-            ? "Cada pessoa recebe 1 porção de cada item. Se houver opções à escolha (ex.: 2 pratos principais), use 0,5 em cada."
-            : "Um item só: informe quanto vai por pessoa."}
-      </p>
+    <div className="space-y-3">
+      {/* Uma coisa por tela (dono, 28/11/2026): o cardápio em linhas curtas,
+          como as fichas do delivery; toque no prato para porcionar. */}
       {!tipo.quantidadeFechada && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold uppercase text-slate-500">Montar o cardápio por</span>
-          {[["pessoa", "Porção por pessoa"], ["fechado", "Quantidade fechada do evento"]].map(([id, rot]) => {
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-hf-elevated p-1" role="radiogroup" aria-label="Montar o cardápio por">
+          {[["pessoa", "Por pessoa"], ["fechado", "Quantidade fechada"]].map(([id, rot]) => {
             const sel = (orc.financeiro?.modo_preco || "pessoa") === id;
-            return <button key={id} type="button" aria-pressed={sel} onClick={() => mudarModo(id)} className={`min-h-[40px] rounded-full border px-4 text-sm font-semibold ${sel ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600"}`}>{rot}</button>;
+            return <button key={id} type="button" role="radio" aria-checked={sel} onClick={() => mudarModo(id)} className={`min-h-[40px] rounded-lg text-sm font-semibold ${sel ? "bg-hf-surface text-hf-text shadow-sm" : "text-hf-text-2"}`}>{rot}</button>;
           })}
         </div>
       )}
-      {onSalvarBase && <BasesDoCardapio orc={orc} bases={bases} onSalvar={onSalvarBase} onUsar={onUsarBase} onApagar={onApagarBase} />}
-      {/* Ticket por pessoa: monta a mesa e diz quantas pessoas comem dela. */}
       {(tipo.quantidadeFechada || modoFechado) && (
-        <Cartao titulo={modoFechado ? "Cardápio do evento" : "Mesa do evento"} descricao={modoFechado ? "Diga quantos gramas de cada comida e quantos ml de cada bebida vão no evento inteiro e quantas pessoas vão participar. O custo é dividido por todos: esse é o custo individual." : "Monte a mesa com os pratos e diga quantas pessoas vão comer dela. Não importa quanto cada um come: o custo da mesa é dividido por todos."}>
-          {modoFechado && (resumo.totalComidaG > 0 || resumo.totalBebidaMl > 0) && (
-            <p className="mb-3 text-sm text-slate-700">{resumo.totalComidaG > 0 && <>Comida <b>{kgL(resumo.totalComidaG, false)}</b></>}{resumo.totalComidaG > 0 && resumo.totalBebidaMl > 0 ? " + " : ""}{resumo.totalBebidaMl > 0 && <>bebida <b>{kgL(resumo.totalBebidaMl, true)}</b></>} = <b>{fmtReais(resumo.cmv)}</b></p>
-          )}
-          <div className="flex flex-wrap items-end gap-4">
-            <label className="w-48 text-[11px] font-bold uppercase tracking-wide text-slate-600">Quantas pessoas vão comer?
-              <Numero valor={orc.cliente?.convidados ?? ""} onChange={(v) => setOrc((o) => ({ ...o, cliente: { ...o.cliente, convidados: v } }))} sufixo="pessoas" aria-label="Quantas pessoas vão comer" />
-            </label>
-            <div className="grid flex-1 grid-cols-3 gap-2 text-center">
-              <div className="min-w-0 rounded-xl bg-slate-50 p-2 sm:p-2.5"><p className="text-[10px] font-bold uppercase text-slate-500 sm:text-[11px]">Custo da mesa</p><p className="truncate text-sm font-black tabular-nums text-slate-900 sm:text-lg">{fmtReais(resumo.cmv)}</p></div>
-              <div className="min-w-0 rounded-xl bg-slate-50 p-2 sm:p-2.5"><p className="text-[10px] font-bold uppercase text-slate-500 sm:text-[11px]">Pessoas</p><p className="truncate text-sm font-black tabular-nums text-slate-900 sm:text-lg">{resumo.convidados || "—"}</p></div>
-              <div className="min-w-0 rounded-xl bg-emerald-50 p-2 sm:p-2.5"><p className="text-[10px] font-bold uppercase text-emerald-800 sm:text-[11px]">Custo por pessoa</p><p className="truncate text-sm font-black tabular-nums text-emerald-900 sm:text-lg">{resumo.convidados > 0 ? fmtReais(resumo.cmv / resumo.convidados) : "—"}</p></div>
-            </div>
+        <div className="flex items-center gap-3 rounded-2xl border border-hf-border bg-hf-surface p-3">
+          <label className="w-32 shrink-0 text-xs font-semibold text-hf-text-2">Pessoas
+            <Numero valor={orc.cliente?.convidados ?? ""} onChange={(v) => setOrc((o) => ({ ...o, cliente: { ...o.cliente, convidados: v } }))} aria-label="Quantas pessoas vão comer" />
+          </label>
+          <div className="grid flex-1 grid-cols-2 gap-2 text-center">
+            <div><p className="text-[11px] font-semibold text-hf-muted">Custo total</p><p className="text-sm font-black tabular-nums text-hf-text">{fmtReais(resumo.cmv)}</p></div>
+            <div><p className="text-[11px] font-semibold text-hf-muted">Por pessoa</p><p className="text-sm font-black tabular-nums text-hf-text">{resumo.convidados > 0 ? fmtReais(resumo.cmv / resumo.convidados) : "—"}</p></div>
           </div>
-        </Cartao>
+        </div>
       )}
+
       {tipo.secoes.map((s) => {
         const sec = SECOES[s];
         const itens = resumo.itens.filter((i) => i.secao === s);
         const Icone = s === "bar" ? Wine : ChefHat;
+        const totalSec = sec.fechada ? resumo.custoMesa : itens.reduce((t, i) => t + i.custoPorPessoa, 0);
         return (
-          <Cartao key={s} titulo={<span className="flex items-center gap-2"><Icone size={18} className="text-emerald-600" /> {sec.rotulo}</span>}
-            acoes={itens.length > 0 && (sec.fechada
-              ? <span className="text-sm font-bold text-slate-700">{fmtReais(resumo.custoMesa)} de custo</span>
-              : <span className="text-sm font-bold text-slate-700">{fmtReais(itens.reduce((t, i) => t + i.custoPorPessoa, 0))} por pessoa</span>)}>
+          <section key={s} className="rounded-2xl border border-hf-border bg-hf-surface">
+            <header className="flex items-center gap-2 border-b border-hf-border px-3 py-2.5">
+              <Icone size={18} className="text-hf-text-2" />
+              <h3 className="flex-1 text-[15px] font-bold text-hf-text">{sec.rotulo} <span className="text-xs font-semibold text-hf-muted">{itens.length || ""}</span></h3>
+              {itens.length > 0 && <span className="text-sm font-bold tabular-nums text-hf-text">{fmtReais(totalSec)}<span className="text-xs font-medium text-hf-muted">{sec.fechada ? "" : "/pessoa"}</span></span>}
+            </header>
             {sec.fechada && (
-              <div className="mb-3 flex flex-wrap items-end gap-3 rounded-xl bg-slate-50 p-3">
-                <label className="w-56 text-[11px] font-bold uppercase tracking-wide text-slate-600">Preço da mesa (pacote fechado)
-                  <Numero valor={orc.financeiro?.preco_mesa ?? ""} onChange={(v) => setOrc((o) => ({ ...o, financeiro: { ...o.financeiro, preco_mesa: v } }))} prefixo="R$" placeholder="0,00" aria-label="Preço da mesa montada, pacote fechado" />
+              <div className="flex items-center gap-2 border-b border-hf-border px-3 py-2">
+                <label className="w-40 text-xs font-semibold text-hf-text-2">Preço da mesa
+                  <Numero valor={orc.financeiro?.preco_mesa ?? ""} onChange={(v) => setOrc((o) => ({ ...o, financeiro: { ...o.financeiro, preco_mesa: v } }))} prefixo="R$" placeholder="0,00" aria-label="Preço da mesa montada" />
                 </label>
-                <p className="min-w-[12rem] flex-1 text-xs font-medium text-slate-600">
-                  Custo da mesa: <b className="text-slate-900">{fmtReais(resumo.custoMesa)}</b>
-                  {resumo.precoSugeridoMesa ? <> · para a meta de lucro, cobre <button type="button" onClick={() => setOrc((o) => ({ ...o, financeiro: { ...o.financeiro, preco_mesa: String(resumo.precoSugeridoMesa) } }))} className="font-black text-emerald-700 hover:underline">{fmtReais(resumo.precoSugeridoMesa)}</button></> : null}
-                  {resumo.convidados > 0 && resumo.custoMesa > 0 ? <> · {fmtReais(resumo.custoMesa / resumo.convidados)} por convidado</> : null}
-                </p>
+                {resumo.precoSugeridoMesa ? <button type="button" onClick={() => setOrc((o) => ({ ...o, financeiro: { ...o.financeiro, preco_mesa: String(resumo.precoSugeridoMesa) } }))} className="mt-4 min-h-[40px] rounded-lg border border-hf-border px-2 text-xs font-bold text-hf-text">Sugerido {fmtReais(resumo.precoSugeridoMesa)}</button> : null}
               </div>
             )}
-            {itens.length === 0 && <p className="mb-3 text-sm font-medium text-slate-500">Nada nesta etapa ainda.{orc.tipo === "alacarte" ? " Se o evento não tiver esta etapa, deixe vazia." : ""}</p>}
-            <ul className="space-y-3">
-              {itens.map((i) => (
-                <Fragment key={i.id}>
-                  <LinhaItem item={i} convidados={resumo.convidados} ehBar={s === "bar"} mesaFechada={fechadaNa(s)} insumos={insumos} onVincular={() => setVinculando(vinculando === i.id ? null : i.id)}
-                    alterarItem={(m) => alterarItem(i.id, m)} remover={() => remover(i.id)} aberto={abertos.has(i.id)} alternar={() => alternar(i.id)} />
-                  {vinculando === i.id && <li className="list-none"><BuscaFicha fichas={fichas} setor={sec.setor} onEscolher={(f) => vincularFicha(i.id, f)} onFechar={() => setVinculando(null)} /></li>}
-                </Fragment>
-              ))}
+            <ul className="divide-y divide-hf-border">
+              {itens.map((i) => {
+                const pendente = !!i.receita_pendente;
+                const qtd = i.emTotal ? `${Number(i.quantidade_total || 0).toLocaleString("pt-BR")} ${i.unidadeTotal === "porcao" || !i.unidadeTotal ? "porções" : i.unidadeTotal} no total` : i.emGramas ? `${i.gramas_por_pessoa || 0} g por pessoa` : `${Number(i.porPessoa || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} ${s === "bar" ? "dose" : "porção"} por pessoa`;
+                const valor = i.emTotal ? i.custoTotalFixo : i.custoPorPessoa;
+                return (
+                  <Fragment key={i.id}>
+                    <li>
+                      <button type="button" onClick={() => setAberto(aberto === i.id ? null : i.id)} aria-expanded={aberto === i.id}
+                        className="flex min-h-[56px] w-full items-center gap-3 px-3 py-2 text-left">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold text-hf-text">{i.nome || "Sem nome"}</span>
+                          <span className={`block truncate text-xs ${pendente || i.semCusto ? "font-semibold text-hf-warning" : "text-hf-text-2"}`}>{pendente ? "Escolher a receita" : i.semCusto ? "Sem custo na ficha" : qtd}</span>
+                        </span>
+                        {!pendente && <span className="shrink-0 text-right text-sm font-bold tabular-nums text-hf-text">{fmtReais(valor)}<span className="block text-[10px] font-medium text-hf-muted">{i.emTotal ? "total" : "por pessoa"}</span></span>}
+                        {aberto === i.id ? <ChevronUp size={16} className="shrink-0 text-hf-muted" /> : <ChevronDown size={16} className="shrink-0 text-hf-muted" />}
+                      </button>
+                    </li>
+                    {aberto === i.id && (
+                      <li className="bg-hf-elevated p-2">
+                        <ul><LinhaItem item={i} convidados={resumo.convidados} ehBar={s === "bar"} mesaFechada={fechadaNa(s)} insumos={insumos} onVincular={() => setVinculando(vinculando === i.id ? null : i.id)}
+                          alterarItem={(m) => alterarItem(i.id, m)} remover={() => { remover(i.id); setAberto(null); }} aberto={abertos.has(i.id)} alternar={() => alternar(i.id)} /></ul>
+                        {vinculando === i.id && <BuscaFicha fichas={fichas} setor={sec.setor} onEscolher={(f) => vincularFicha(i.id, f)} onFechar={() => setVinculando(null)} />}
+                      </li>
+                    )}
+                  </Fragment>
+                );
+              })}
             </ul>
-            <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); adicionarPeloNome(s); }}>
-              <span className="min-w-[14rem] flex-1"><Texto valor={novoNome[s] || ""} onChange={(v) => setNovoNome((x) => ({ ...x, [s]: v }))} placeholder={s === "bar" ? "1 · Nome do drink (ex.: Caipirinha de cupuaçu)" : "1 · Nome do prato (ex.: Peixe ao molho de camarão)"} aria-label={`Nome do ${s === "bar" ? "drink" : "prato"}`} /></span>
-              <button type="submit" disabled={!String(novoNome[s] || "").trim()} className="h-11 rounded-xl bg-emerald-600 px-4 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-40">Adicionar {s === "bar" ? "drink" : "prato"}</button>
-            </form>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <BotaoAdicionar onClick={() => setBuscando(buscando === s ? null : s)}>Ou escolher direto da ficha técnica</BotaoAdicionar>
+            <div className="grid grid-cols-2 gap-2 p-2">
+              <button type="button" onClick={() => { setBuscando(buscando === s ? null : s); setNovoEm(null); }} aria-expanded={buscando === s}
+                className="min-h-[44px] rounded-xl bg-hf-menu px-2 text-sm font-bold text-white">+ Ficha técnica</button>
+              <button type="button" onClick={() => { setNovoEm(novoEm === s ? null : s); setBuscando(null); }} aria-expanded={novoEm === s}
+                className="min-h-[44px] rounded-xl border border-hf-border px-2 text-sm font-bold text-hf-text">+ {s === "bar" ? "Drink novo" : "Prato novo"}</button>
             </div>
-            {buscando === s && <BuscaFicha fichas={fichas} setor={sec.setor} onEscolher={(f) => adicionarFicha(s, f)} onFechar={() => setBuscando(null)} />}
-          </Cartao>
+            {novoEm === s && (
+              <form className="flex gap-2 px-2 pb-2" onSubmit={(e) => { e.preventDefault(); adicionarPeloNome(s); setNovoEm(null); }}>
+                <span className="min-w-0 flex-1"><Texto valor={novoNome[s] || ""} onChange={(v) => setNovoNome((x) => ({ ...x, [s]: v }))} placeholder={s === "bar" ? "Nome do drink" : "Nome do prato"} aria-label={`Nome do ${s === "bar" ? "drink" : "prato"}`} /></span>
+                <button type="submit" disabled={!String(novoNome[s] || "").trim()} className="h-11 rounded-xl bg-hf-menu px-4 text-sm font-bold text-white disabled:opacity-40">Criar</button>
+              </form>
+            )}
+            {buscando === s && <div className="px-2 pb-2"><BuscaFicha fichas={fichas} setor={sec.setor} onEscolher={(f) => adicionarFicha(s, f)} onFechar={() => setBuscando(null)} /></div>}
+          </section>
         );
       })}
 
+      {/* Precificação no estilo do delivery: custo, CMV, markup e o que sobra. */}
       {resumo.itens.length > 0 && (
-        <Cartao titulo="Custo por pessoa do cardápio" descricao="Só você vê esta parte. O cliente recebe apenas os nomes dos produtos e o valor por pessoa.">
-          <div className="divide-y divide-slate-100">
-            {resumo.itens.map((i) => (
-              <div key={i.id} className="flex items-baseline justify-between gap-3 py-1.5">
-                <span className="min-w-0 truncate text-sm font-semibold text-slate-700">{i.nome} <span className="text-xs font-medium text-slate-500">· {SECOES[i.secao].rotulo}</span></span>
-                <span className="whitespace-nowrap text-sm font-bold tabular-nums text-slate-900">{i.emTotal ? <>{resumo.pessoasConsumo > 0 ? fmtReais(i.custoTotalFixo / resumo.pessoasConsumo) : "—"} <span className="text-xs font-medium text-slate-500">({fmtReais(i.custoTotalFixo)} no total)</span></> : fmtReais(i.custoPorPessoa)}</span>
+        <section className="space-y-2 rounded-2xl border border-hf-border bg-hf-elevated p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[15px] font-bold text-hf-text">Precificação</h3>
+            <span className="text-[11px] font-semibold text-hf-muted">Só você vê</span>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {[
+              ["Custo", fmtReais(custoPP), "por pessoa"],
+              ["CMV", preco > 0 && custoPP > 0 ? `${((custoPP / preco) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—", "do preço"],
+              ["Markup", preco > 0 && custoPP > 0 ? `${(preco / custoPP).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}×` : "—", "sobre o custo"],
+              ["Sobra", preco > 0 ? fmtReais(preco - custoPP) : "—", "por pessoa"],
+            ].map(([rot, val, sub]) => (
+              <div key={rot} className="min-w-0 rounded-xl bg-hf-surface p-2 text-center">
+                <p className="text-[10px] font-semibold uppercase text-hf-muted">{rot}</p>
+                <p className={`truncate text-sm font-black tabular-nums ${rot === "Sobra" && preco > 0 ? (preco - custoPP < 0 ? "text-hf-danger" : "text-hf-success") : "text-hf-text"}`}>{val}</p>
+                <p className="truncate text-[10px] text-hf-muted">{sub}</p>
               </div>
             ))}
-            <div className="flex items-baseline justify-between gap-3 pt-2">
-              <span className="text-sm font-black uppercase text-slate-900">Cardápio por pessoa</span>
-              <span className="whitespace-nowrap text-base font-black tabular-nums text-slate-900">{fmtReais(resumo.cmvPorPessoa)}</span>
-            </div>
-            {resumo.convidados > 0 && (
-              <div className="flex items-baseline justify-between gap-3 pt-1">
-                <span className="text-sm font-semibold text-slate-600">
-                  × {resumo.pessoasConsumo.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} pessoas{resumo.criancas > 0 ? ` (${resumo.criancas} crianças comem menos)` : ""}{resumo.sobraPct > 0 ? ` + ${resumo.sobraPct.toLocaleString("pt-BR")}% de sobra` : ""}
-                </span>
-                <span className="whitespace-nowrap text-sm font-bold tabular-nums text-slate-700">{fmtReais(resumo.cmv)}</span>
-              </div>
-            )}
           </div>
-          {/* Conta do ticket (pedido do dono, 28/10/2026): "gasto R$ 100 para servir
-              40 pessoas, sai tanto por pessoa, e quero vender por R$ 35". */}
-          <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3">
-            <p className="text-sm font-black text-slate-900">Ticket por pessoa</p>
-            <div className="mt-2 flex flex-wrap items-end gap-3">
-              <label className="w-36 text-[11px] font-bold uppercase tracking-wide text-slate-600">Vender a
-                <Numero valor={orc.financeiro?.preco_por_pessoa || ""} onChange={(v) => setOrc((o) => ({ ...o, financeiro: { ...o.financeiro, preco_por_pessoa: v } }))} sufixo="R$/pessoa" aria-label="Ticket por pessoa" />
-              </label>
-              {resumo.convidados > 0 && resumo.cmv > 0 ? (
-                <p className="text-sm font-semibold text-slate-700">
-                  Gasto <b>{fmtReais(resumo.cmv)}</b> para servir <b>{resumo.convidados}</b> pessoas = <b>{fmtReais(resumo.cmv / resumo.convidados)}</b> por pessoa.
-                  {Number(resumo.precoPorPessoa) > 0 && <> Vendendo a <b>{fmtReais(resumo.precoPorPessoa)}</b>, sobram <b className={resumo.precoPorPessoa - resumo.cmv / resumo.convidados < 0 ? "text-red-700" : "text-emerald-800"}>{fmtReais(resumo.precoPorPessoa - resumo.cmv / resumo.convidados)}</b> por pessoa ({fmtReais(resumo.receita - resumo.cmv)} no evento) antes de equipe, aluguel e taxas — o lucro líquido sai na etapa de custos.</>}
-                </p>
-              ) : <p className="text-xs font-semibold text-slate-500">Informe as pessoas e os itens para ver o custo por pessoa.</p>}
-            </div>
+          <div className="flex items-end gap-2">
+            <label className="min-w-0 flex-1 text-xs font-semibold text-hf-text-2">Vender a (por pessoa)
+              <Numero valor={orc.financeiro?.preco_por_pessoa || ""} onChange={(v) => setOrc((o) => ({ ...o, financeiro: { ...o.financeiro, preco_por_pessoa: v } }))} prefixo="R$" placeholder="0,00" aria-label="Preço por pessoa" />
+            </label>
+            {resumo.precoSugeridoPorPessoa ? (
+              <button type="button" onClick={() => setOrc((o) => ({ ...o, financeiro: { ...o.financeiro, preco_por_pessoa: String(resumo.precoSugeridoPorPessoa) } }))}
+                className="min-h-[44px] shrink-0 rounded-xl border border-hf-border bg-hf-surface px-3 text-xs font-bold text-hf-text">Sugerido<span className="block tabular-nums">{fmtReais(resumo.precoSugeridoPorPessoa)}</span></button>
+            ) : null}
           </div>
-{!tipo.quantidadeFechada && !modoFechado && (          <Campo rotulo="Sobra de segurança" ajuda="Quanto a mais preparar e comprar, além do consumo previsto (não vale para itens em quantidade fechada). Entra no custo e na lista de compras." className="mt-4 max-w-xs">
-            <Numero valor={orc.sobra_pct} onChange={(v) => setOrc((o) => ({ ...o, sobra_pct: v }))} sufixo="%" />
-          </Campo>)}
-        </Cartao>
+          <p className="text-[11px] text-hf-text-2">Sobra antes de equipe, aluguel e taxas. O lucro do evento está na faixa do topo.</p>
+          <button type="button" onClick={() => setVerPorPrato((v) => !v)} aria-expanded={verPorPrato} className="flex min-h-[40px] w-full items-center justify-between text-sm font-semibold text-hf-text">
+            Custo por prato {verPorPrato ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+          {verPorPrato && (
+            <div className="divide-y divide-hf-border rounded-xl bg-hf-surface px-3">
+              {resumo.itens.map((i) => (
+                <div key={i.id} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+                  <span className="min-w-0 truncate text-hf-text-2">{i.nome}</span>
+                  <span className="whitespace-nowrap font-bold tabular-nums text-hf-text">{i.emTotal ? (resumo.pessoasConsumo > 0 ? fmtReais(i.custoTotalFixo / resumo.pessoasConsumo) : "—") : fmtReais(i.custoPorPessoa)}</span>
+                </div>
+              ))}
+              {resumo.convidados > 0 && <div className="flex justify-between py-1.5 text-sm font-bold"><span>× {resumo.pessoasConsumo.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} pessoas{resumo.sobraPct > 0 ? ` + ${resumo.sobraPct.toLocaleString("pt-BR")}%` : ""}</span><span className="tabular-nums">{fmtReais(resumo.cmv)}</span></div>}
+            </div>
+          )}
+          {!tipo.quantidadeFechada && !modoFechado && (
+            <label className="flex items-center justify-between gap-3 text-xs font-semibold text-hf-text-2">Sobra de segurança na compra
+              <span className="w-28"><Numero valor={orc.sobra_pct} onChange={(v) => setOrc((o) => ({ ...o, sobra_pct: v }))} sufixo="%" aria-label="Sobra de segurança" /></span>
+            </label>
+          )}
+        </section>
+      )}
+
+      {onSalvarBase && (
+        <>
+          <button type="button" onClick={() => setVerBases((v) => !v)} aria-expanded={verBases}
+            className="flex min-h-[48px] w-full items-center justify-between rounded-2xl border border-hf-border bg-hf-surface px-3 text-sm font-bold text-hf-text">
+            Bases do cardápio <span className="flex items-center gap-1 text-hf-text-2">{bases.length} {verBases ? <ChevronUp size={16} /> : <ChevronDown size={16} />}</span>
+          </button>
+          {verBases && <BasesDoCardapio orc={orc} bases={bases} onSalvar={onSalvarBase} onUsar={onUsarBase} onApagar={onApagarBase} />}
+        </>
       )}
     </div>
   );
@@ -532,14 +567,14 @@ function BasesDoCardapio({ orc, bases, onSalvar, onUsar, onApagar }) {
     if (ok) { setSalvando(null); setNome(""); }
   };
   return (
-    <Cartao titulo="Bases do cardápio" descricao="Buffet base, mesa de comidas e bebidas que você usa sempre. Salve quantas quiser e coloque em qualquer evento; equipe e preço não mudam.">
+    <Cartao titulo="Bases" descricao="Cardápios que você repete: use em qualquer evento.">
       <div className="flex flex-wrap items-center gap-2">
         {[["todas", `Todas (${bases.length})`], ...TIPOS_BASE.map((t) => [t.id, `${t.rotulo} (${bases.filter((b) => b.tipo === t.id).length})`])].map(([id, rot]) => (
           <button key={id} type="button" className={chip(filtro === id)} onClick={() => setFiltro(id)}>{rot}</button>
         ))}
       </div>
       {lista.length === 0 ? (
-        <p className="mt-3 text-sm text-slate-600">{bases.length ? "Nenhuma base desse tipo." : "Nenhuma base ainda. Monte o cardápio abaixo e salve as comidas ou as bebidas como base."}</p>
+        <p className="mt-3 text-sm text-slate-600">{bases.length ? "Nenhuma base desse tipo." : "Nenhuma base ainda."}</p>
       ) : (
         <ul className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
           {lista.map((b) => {
@@ -576,7 +611,7 @@ function BasesDoCardapio({ orc, bases, onSalvar, onUsar, onApagar }) {
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold uppercase text-slate-500">Salvar este cardápio como</span>
+            <span className="text-xs font-bold uppercase text-slate-500">Salvar como</span>
             {TIPOS_BASE.map((t) => {
               const n = itensParaBase(orc, t.id).length;
               return <button key={t.id} type="button" disabled={!n} onClick={() => { setSalvando(t.id); setNome(""); }} className={`${chip(false)} disabled:opacity-40`} title={n ? "" : "Sem pratos desse tipo no cardápio"}>+ {t.rotulo}</button>;

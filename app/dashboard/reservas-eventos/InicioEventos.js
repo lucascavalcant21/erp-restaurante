@@ -1,15 +1,13 @@
 "use client";
 
-// Início dos eventos no modelo do Delivery (pedido do dono, 24/11/2026:
-// "deixe do evento rápido e prático como do delivery" e "é visual também").
-// Primeiro as ações (novo evento, simular, agenda, funil), depois o "Hoje",
-// três números e os próximos eventos em cartões com a data grande. As contas
+// Início dos eventos (dono, 28/11/2026: "mais prático, uma coisa por tela,
+// menos textos"): duas ações, quatro números, avisos e os próximos eventos. As contas
 // estão em app/lib/eventos-inicio.mjs. Valor sem dado sai "—".
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BookOpen, Calculator, CalendarDays, ChevronRight, Plus, Users } from "lucide-react";
+import { AlertTriangle, Calculator, ChevronRight, Plus, Users } from "lucide-react";
 import { useERP } from "../../context/ERPContext";
 import { supabase } from "../../lib/supabase";
 import { canAccessRoute } from "../../lib/permissions-catalog.mjs";
@@ -21,7 +19,6 @@ import { contagemDoEvento, eventosEmPreparo, preparativosDoEvento } from "../../
 
 const BASE = "/dashboard/reservas-eventos";
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
-const maiuscula = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
 const tituloDe = (e) => e?.nome || e?.cliente_nome || "Evento sem nome";
 
 export default function InicioEventos() {
@@ -50,116 +47,71 @@ export default function InicioEventos() {
   const emPreparo = useMemo(() => (eventos ? eventosEmPreparo(eventos, hoje).slice(0, 5) : []), [eventos, hoje]);
   const pode = (href) => !sessao?.gerenciado || canAccessRoute(sessao, href);
 
-  const acoes = [
-    { rotulo: "Novo evento", detalhe: "Cliente, data e pessoas", icone: Plus, onClick: () => setNovo(true), principal: true },
-    { rotulo: "Simular orçamento", detalhe: "Preço por pessoa na hora", icone: Calculator, href: `${BASE}/rapido` },
-    { rotulo: "Agenda", detalhe: "Calendário do mês", icone: CalendarDays, href: `${BASE}/agenda` },
-    { rotulo: "Funil", detalhe: "Todos os eventos", icone: BookOpen, href: `${BASE}/eventos` },
-  ].filter((a) => !a.href || pode(a.href));
-
   const pessoasHoje = r ? r.hoje.reduce((t, e) => t + (Number(e.capacidade) || 0), 0) : 0;
-  const valorHoje = r ? r.hoje.reduce((t, e) => t + (Number(e.valor_contratado) || 0), 0) : 0;
 
+  // Uma tela só (dono, 28/11/2026: "uma coisa por tela, sem precisar abaixar,
+  // menos texto"): duas ações, quatro números que levam aonde importa, avisos
+  // e os próximos eventos em linhas curtas. Agenda e Funil já estão nas abas.
   return (
-    <div className="space-y-4">
-      {/* Ações primeiro: é o que se veio fazer. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {acoes.map((a) => {
-          const Icone = a.icone;
-          const classe = `flex min-h-[96px] flex-col justify-between gap-2 rounded-2xl border p-4 text-left transition ${a.principal ? "border-transparent bg-hf-menu text-white hover:brightness-110" : "border-hf-border bg-hf-surface text-hf-text hover:border-hf-border-strong hover:shadow-sm"}`;
-          const miolo = (
-            <>
-              <span className={`grid h-10 w-10 place-items-center rounded-xl ${a.principal ? "bg-white/15" : "bg-hf-elevated"}`}><Icone size={20} /></span>
-              <span>
-                <span className="block text-[15px] font-bold leading-tight">{a.rotulo}</span>
-                <span className={`block text-xs ${a.principal ? "text-white/75" : "text-hf-muted"}`}>{a.detalhe}</span>
-              </span>
-            </>
-          );
-          return a.href
-            ? <Link key={a.rotulo} href={a.href} className={classe}>{miolo}</Link>
-            : <button key={a.rotulo} type="button" onClick={a.onClick} className={classe}>{miolo}</button>;
-        })}
+    <div className="space-y-3">
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <button type="button" onClick={() => setNovo(true)} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-hf-menu px-4 text-base font-bold text-white hover:brightness-110"><Plus size={20} /> Novo evento</button>
+        {pode(`${BASE}/rapido`) && <Link href={`${BASE}/rapido`} className="inline-flex min-h-[52px] items-center gap-2 rounded-2xl border border-hf-border bg-hf-surface px-4 text-sm font-bold text-hf-text"><Calculator size={18} /> Simular</Link>}
       </div>
 
       {erro && <p role="alert" className="rounded-xl border border-hf-danger/30 bg-hf-danger/5 px-3 py-2.5 text-sm text-hf-text">{erro}</p>}
 
       {!r ? (
-        <div className="rounded-2xl border border-hf-border bg-hf-surface p-6 text-sm text-hf-muted">Carregando os eventos…</div>
+        <div className="rounded-2xl border border-hf-border bg-hf-surface p-6 text-sm text-hf-muted">Carregando…</div>
       ) : (
         <>
-          {/* Avisos de preparativos (dono, 28/11/2026): quanto falta e o que
-              ainda não foi feito em cada evento fechado. */}
-          {emPreparo.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="text-base font-bold text-hf-text">Preparativos</h2>
-              {emPreparo.map((e) => <AvisoPreparo key={e.id} e={e} hoje={hoje} />)}
-            </section>
-          )}
-
-          {/* Hoje, como no Delivery. */}
-          <section className="rounded-2xl border border-hf-border bg-hf-surface p-4 sm:p-5">
-            <div className="mb-3">
-              <h2 className="text-base font-bold text-hf-text">Hoje</h2>
-              <p className="text-xs text-hf-muted">{maiuscula(new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }))}</p>
-            </div>
-            <div className="grid grid-cols-3 gap-3 rounded-xl bg-hf-elevated p-3">
-              <Numero rotulo="Eventos" valor={String(r.hoje.length)} />
-              <Numero rotulo="Pessoas" valor={r.hoje.length ? String(pessoasHoje) : "—"} />
-              <Numero rotulo="Valor" valor={valorHoje > 0 ? fmtReais(valorHoje) : "—"} />
-            </div>
-            {r.hoje.length ? (
-              <ul className="mt-2 divide-y divide-hf-border">
-                {r.hoje.map((e) => (
-                  <li key={e.id} className="flex items-center gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-hf-text">{tituloDe(e)}</p>
-                      <p className="text-xs font-medium text-hf-text-2">
-                        {[e.hora_inicio && String(e.hora_inicio).slice(0, 5), Number(e.capacidade) > 0 && `${e.capacidade} pessoas`, e.local_evento].filter(Boolean).join(" · ") || rotuloEtapa(normalizarEtapa(e.funil_status))}
-                      </p>
-                    </div>
-                    <Link href={`${BASE}/eventos/${e.id}`} className="inline-flex min-h-[44px] items-center rounded-xl bg-hf-menu px-4 text-sm font-bold text-white hover:brightness-110">Abrir</Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-sm text-hf-text-2">Nenhum evento hoje.</p>
-            )}
-          </section>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Cartao rotulo="Orçamentos em aberto" valor={String(r.abertos.n)}
-              nota={r.abertos.valor > 0 ? `${fmtReais(r.abertos.valor)} em proposta${r.abertos.semValor ? ` · ${r.abertos.semValor} sem preço` : ""}` : r.abertos.n ? "ainda sem preço" : "nenhum agora"} />
-            <Cartao rotulo="Fechados neste mês" valor={String(r.fechadosMes.n)} nota={r.fechadosMes.valor > 0 ? fmtReais(r.fechadosMes.valor) : "—"} />
-            <Cartao rotulo="A receber" valor={r.aReceber === null ? "—" : fmtReais(r.aReceber)} nota={r.aReceber === null ? "nenhum evento fechado com valor" : "dos eventos fechados"} destaque className="col-span-2 sm:col-span-1" />
+          <div className="grid grid-cols-2 gap-2">
+            <Numero rotulo="Eventos hoje" valor={String(r.hoje.length)} nota={r.hoje.length ? `${pessoasHoje} pessoas` : null} href={`${BASE}/agenda`} />
+            <Numero rotulo="Em aberto" valor={String(r.abertos.n)} nota={r.abertos.valor > 0 ? fmtReais(r.abertos.valor) : r.abertos.n ? "sem preço" : null} href={`${BASE}/eventos`} />
+            <Numero rotulo="Fechados no mês" valor={String(r.fechadosMes.n)} nota={r.fechadosMes.valor > 0 ? fmtReais(r.fechadosMes.valor) : null} href={`${BASE}/eventos`} />
+            <Numero rotulo="A receber" valor={r.aReceber === null ? "—" : fmtReais(r.aReceber)} destaque href={`${BASE}/eventos`} />
           </div>
 
-          {resultado && resultado.ano.eventos > 0 && <ResultadoEventos res={resultado} />}
-
           {r.atrasados > 0 && (
-            <Link href={`${BASE}/eventos`} className="flex items-center gap-2 rounded-xl border border-hf-warning/30 bg-hf-warning/5 px-3 py-2.5 text-sm font-semibold text-hf-text">
+            <Link href={`${BASE}/eventos`} className="flex min-h-[48px] items-center gap-2 rounded-xl border border-hf-warning/30 bg-hf-warning/5 px-3 text-sm font-semibold text-hf-text">
               <AlertTriangle size={16} className="shrink-0 text-hf-warning" />
-              <span className="min-w-0 flex-1">{r.atrasados} evento(s) com a data já passada e a etapa sem atualizar.</span>
+              <span className="min-w-0 flex-1">{r.atrasados} com data passada: atualizar etapa</span>
               <ChevronRight size={16} className="shrink-0 text-hf-muted" />
             </Link>
           )}
 
+          {r.hoje.length > 0 && (
+            <section className="rounded-2xl border border-hf-border bg-hf-surface px-3">
+              {r.hoje.map((e) => (
+                <Link key={e.id} href={`${BASE}/eventos/${e.id}`} className="flex min-h-[56px] items-center gap-3 border-b border-hf-border py-2 last:border-0">
+                  <span className="rounded-lg bg-hf-menu px-2 py-1 text-xs font-bold text-white">Hoje</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-hf-text">{tituloDe(e)}</span>
+                    <span className="block truncate text-xs text-hf-text-2">{[e.hora_inicio && String(e.hora_inicio).slice(0, 5), Number(e.capacidade) > 0 && `${e.capacidade} pessoas`].filter(Boolean).join(" · ")}</span>
+                  </span>
+                  <ChevronRight size={16} className="text-hf-muted" />
+                </Link>
+              ))}
+            </section>
+          )}
+
+          {emPreparo.length > 0 && emPreparo.slice(0, 2).map((e) => <AvisoPreparo key={e.id} e={e} hoje={hoje} />)}
+
           <section>
-            <div className="mb-2 flex items-end justify-between gap-2">
-              <h2 className="text-base font-bold text-hf-text">Próximos 30 dias</h2>
-              {pode(`${BASE}/agenda`) && <Link href={`${BASE}/agenda`} className="inline-flex min-h-[40px] items-center text-sm font-bold text-hf-text-2 hover:text-hf-text">Ver agenda <ChevronRight size={16} /></Link>}
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-hf-text">Próximos 30 dias</h2>
+              {r.maisProximos > 0 && <Link href={`${BASE}/eventos`} className="text-xs font-bold text-hf-text-2">+{r.maisProximos}</Link>}
             </div>
             {r.proximos.length ? (
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
                 {r.proximos.map((e) => <CartaoProximo key={e.id} e={e} hoje={hoje} />)}
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-hf-border-strong bg-hf-surface/60 p-5 text-sm text-hf-text-2">
-                Nenhum evento marcado nos próximos 30 dias.
-              </div>
+              <p className="rounded-xl border border-dashed border-hf-border bg-hf-surface/60 px-3 py-3 text-sm text-hf-text-2">Nenhum evento marcado.</p>
             )}
-            {r.maisProximos > 0 && <p className="mt-2 text-xs text-hf-muted">E mais {r.maisProximos} no período. Veja todos no funil.</p>}
           </section>
+
+          {resultado && resultado.ano.eventos > 0 && <ResultadoEventos res={resultado} />}
         </>
       )}
 
@@ -251,23 +203,16 @@ function ResultadoEventos({ res }) {
   );
 }
 
-function Numero({ rotulo, valor }) {
-  return (
-    <div className="min-w-0 text-center">
-      <p className="text-base font-black leading-tight tabular-nums text-hf-text sm:text-xl">{valor}</p>
-      <p className="text-xs font-semibold text-hf-muted">{rotulo}</p>
-    </div>
+function Numero({ rotulo, valor, nota = null, href, destaque = false }) {
+  const miolo = (
+    <>
+      <span className="block text-xs font-semibold text-hf-muted">{rotulo}</span>
+      <span className={`block truncate text-lg font-black tabular-nums ${destaque ? "text-hf-accent" : "text-hf-text"}`}>{valor}</span>
+      {nota && <span className="block truncate text-[11px] text-hf-text-2">{nota}</span>}
+    </>
   );
-}
-
-function Cartao({ rotulo, valor, nota, destaque = false, className = "" }) {
-  return (
-    <div className={`${className} min-w-0 rounded-2xl border p-4 ${destaque ? "border-hf-accent/30 bg-hf-accent/5" : "border-hf-border bg-hf-surface"}`}>
-      <p className="text-[13px] font-medium text-hf-muted">{rotulo}</p>
-      <p className="mt-1 truncate text-2xl font-black tabular-nums text-hf-text">{valor}</p>
-      {nota && <p className="mt-0.5 truncate text-xs font-medium text-hf-text-2">{nota}</p>}
-    </div>
-  );
+  const classe = `block min-h-[72px] rounded-2xl border p-3 ${destaque ? "border-hf-accent/30 bg-hf-accent/5" : "border-hf-border bg-hf-surface"}`;
+  return href ? <Link href={href} className={classe}>{miolo}</Link> : <div className={classe}>{miolo}</div>;
 }
 
 function CartaoProximo({ e, hoje }) {

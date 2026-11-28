@@ -213,7 +213,7 @@ export const ADMIN_SECOES = Object.freeze([
   { titulo: "Operação", itens: [{ area: "salao" }, { area: "cozinha" }, { area: "bar" }, { area: "marmitaria" }, { area: "eventos" }, { area: "operacao" }] },
   { titulo: "Cadastros", itens: [
     { label: "Fichas técnicas", href: "/dashboard/operacao/fichas", icone: "BookOpen" },
-    { label: "Ingredientes e produtos", href: "/dashboard/operacao/ingredientes", icone: "Carrot" },
+    { label: "Cadastro de ingredientes", href: "/dashboard/operacao/ingredientes", icone: "Carrot" },
     { label: "Embalagens", href: "/dashboard/operacao/ingredientes?dept=embalagens", icone: "PackageOpen" },
     { area: "estoque" }, { area: "cardapio" },
   ] },

@@ -11,7 +11,7 @@ import { fetchFichasDoEvento, fetchInsumosDoEvento } from "../../../../lib/event
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Calendar, Users, Check, Loader2, CloudOff, AlertTriangle, Copy, BookmarkPlus, X, LayoutGrid, PartyPopper, UtensilsCrossed, UserRound, Sparkles, Contact, Calculator, BarChart3, FileText, Wallet, ShoppingCart, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, Users, Check, Loader2, CloudOff, AlertTriangle, Copy, BookmarkPlus, X, LayoutGrid, PartyPopper, UtensilsCrossed, UserRound, Sparkles, Contact, Calculator, BarChart3, FileText, Wallet, ShoppingCart } from "lucide-react";
 import ComprasTab from "./ComprasTab";
 import { contagemDoEvento, marcarCompra, preparativosDoEvento } from "../../../../lib/evento-preparativos.mjs";
 import { EtapaTipo, EtapaCardapio } from "./orcamento/EtapaCardapio";
@@ -342,10 +342,10 @@ export default function EventoPage() {
               <h1 className="truncate text-2xl font-black leading-tight tracking-tight text-hf-text sm:text-3xl">{c.nome_evento || c.cliente_nome || "Evento sem nome"}</h1>
               {c.cliente_nome && c.nome_evento && <p className="font-semibold text-hf-text-2">{c.cliente_nome}</p>}
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <Indicador rotulo="Data" valor={<><Calendar size={13} /> {c.data_evento ? new Date(`${c.data_evento}T12:00:00`).toLocaleDateString("pt-BR") : "A definir"}</>} />
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+              <Indicador rotulo="Data" valor={<><Calendar size={13} /> {c.data_evento ? new Date(`${c.data_evento}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" }) : "A definir"}</>} />
               <Indicador rotulo="Pessoas" valor={<><Users size={13} /> {resumo.convidados || "—"}</>} />
-              <Indicador rotulo="Por pessoa" valor={resumo.precoPorPessoa > 0 ? fmtReais(resumo.precoPorPessoa) : "—"} />
+              <span className="hidden sm:block"><Indicador rotulo="Por pessoa" valor={resumo.precoPorPessoa > 0 ? fmtReais(resumo.precoPorPessoa) : "—"} /></span>
               <Indicador rotulo="Total" valor={resumo.receita > 0 ? fmtReais(resumo.receita) : "—"} destaque />
             </div>
           </div>
@@ -373,13 +373,16 @@ export default function EventoPage() {
             );
           })}
         </ol>
+        {/* No celular, os números que importam ficam sempre à vista, sem rolar
+            até o fim (dono, 28/11/2026). No computador, a coluna da direita. */}
+        <FaixaResultado resumo={resumo} temCusto={temCusto} pendencias={pendencias} />
       </nav>
 
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_300px] print:block print:p-0">
         <div className="min-w-0">
           {etapa === "resumo" && (
             <ResumoDoEvento etapas={ETAPAS.slice(1)} feito={feito} linhas={linhasDoResumo({ orc, resumo, c, recebido, temCusto })}
-              pendencias={pendencias} onAbrir={setEtapa} painel={painel} setPainel={setPainel}
+              onAbrir={setEtapa} painel={painel} setPainel={setPainel}
               prep={["fechamento", "confirmados"].includes(faseDaEtapa(evento?.funil_status).id) ? prep : null} contagem={contagem} onMarcar={marcarPreparativo} />
           )}
           {etapa === "tipo" && <EtapaTipo {...props} modelos={modelos} onAplicarModelo={usarModelo} onRemoverModelo={apagarModelo} />}
@@ -408,7 +411,7 @@ export default function EventoPage() {
           </div>
         </div>
 
-        <aside className="space-y-4 print:hidden lg:sticky lg:top-20 lg:self-start">
+        <aside className="hidden space-y-4 print:hidden lg:sticky lg:top-20 lg:block lg:self-start">
           <section className="rounded-2xl border border-hf-border bg-hf-surface p-5">
             <h2 className="mb-3 text-xs font-bold uppercase tracking-wide text-hf-muted">Resumo do evento</h2>
             <Linha rotulo="Cardápio por pessoa" valor={temCusto ? fmtReais(resumo.cmvPorPessoa) : "—"} />
@@ -464,40 +467,63 @@ function linhasDoResumo({ orc, resumo, c, recebido, temCusto }) {
 }
 
 // Resumo do evento em cartões (modelo do Delivery): toque e vai para a etapa.
-function ResumoDoEvento({ etapas, feito, linhas, pendencias, onAbrir, painel, setPainel, prep = null, contagem = null, onMarcar }) {
+function ResumoDoEvento({ etapas, feito, linhas, onAbrir, painel, setPainel, prep = null, contagem = null, onMarcar }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {prep && <Preparativos prep={prep} contagem={contagem} onMarcar={onMarcar} onAbrir={onAbrir} />}
-      {pendencias.length > 0 && (
-        <div className="rounded-2xl border border-hf-warning/30 bg-hf-warning/5 p-4">
-          <p className="mb-1 flex items-center gap-1.5 text-sm font-bold text-hf-text"><AlertTriangle size={15} className="text-hf-warning" /> Falta</p>
-          <ul className="space-y-0.5">{pendencias.slice(0, 4).map((p) => <li key={p} className="text-sm text-hf-text-2">• {p}</li>)}</ul>
-        </div>
-      )}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {etapas.map((e) => {
           const Icone = e.icone;
           return (
             <button key={e.id} type="button" onClick={() => onAbrir(e.id)}
-              className="flex min-h-[112px] flex-col justify-between gap-2 rounded-2xl border border-hf-border bg-hf-surface p-3 text-left transition hover:border-hf-border-strong hover:shadow-sm">
-              <span className="flex items-start justify-between gap-2">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-hf-elevated text-hf-text"><Icone size={20} /></span>
-                {feito[e.id]
-                  ? <span className="grid h-6 w-6 place-items-center rounded-full bg-hf-success text-white" aria-label="Feito"><Check size={14} strokeWidth={3} /></span>
-                  : <ChevronRight size={18} className="text-hf-muted" />}
+              className="flex min-h-[64px] items-center gap-3 rounded-2xl border border-hf-border bg-hf-surface p-2.5 text-left transition hover:border-hf-border-strong hover:shadow-sm">
+              <span className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-xl ${feito[e.id] ? "bg-hf-success/10 text-hf-success" : "bg-hf-elevated text-hf-text"}`}>
+                <Icone size={19} />
+                {feito[e.id] && <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-hf-success text-white" aria-label="Feito"><Check size={10} strokeWidth={3} /></span>}
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-bold leading-tight text-hf-text">{e.rotulo}</span>
+                <span className="block text-[13px] font-bold leading-tight text-hf-text">{e.rotulo}</span>
                 <span className="block truncate text-xs font-medium text-hf-text-2">{linhas[e.id]}</span>
               </span>
             </button>
           );
         })}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setPainel(painel === "modelo" ? null : "modelo")} className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-hf-border bg-hf-surface px-3 text-sm font-bold text-hf-text hover:bg-hf-elevated"><BookmarkPlus size={16} /> Salvar como modelo</button>
-        <button type="button" onClick={() => setPainel(painel === "duplicar" ? null : "duplicar")} className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-hf-border bg-hf-surface px-3 text-sm font-bold text-hf-text hover:bg-hf-elevated"><Copy size={16} /> Duplicar evento</button>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={() => setPainel(painel === "modelo" ? null : "modelo")} className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-hf-border bg-hf-surface px-2 text-sm font-semibold text-hf-text-2 hover:bg-hf-elevated"><BookmarkPlus size={16} /> Salvar modelo</button>
+        <button type="button" onClick={() => setPainel(painel === "duplicar" ? null : "duplicar")} className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-hf-border bg-hf-surface px-2 text-sm font-semibold text-hf-text-2 hover:bg-hf-elevated"><Copy size={16} /> Duplicar</button>
       </div>
+    </div>
+  );
+}
+
+// Custo, preço e lucro por pessoa numa linha; o alerta abre o que falta.
+function FaixaResultado({ resumo, temCusto, pendencias }) {
+  const [aberta, setAberta] = useState(false);
+  const custo = !temCusto ? null : resumo.custoTotalPorPessoa ?? resumo.custoOperacaoPorPessoa ?? resumo.cmvPorPessoa;
+  const temLucro = temCusto && resumo.receita > 0;
+  const celula = (rotulo, valor, cor = "text-hf-text") => (
+    <span className="min-w-0 flex-1 text-center">
+      <span className="block text-[10px] font-semibold uppercase tracking-wide text-hf-muted">{rotulo}</span>
+      <span className={`block truncate text-sm font-black tabular-nums ${cor}`}>{valor}</span>
+    </span>
+  );
+  return (
+    <div className="mx-auto max-w-7xl pb-2 lg:hidden">
+      <div className="flex items-center gap-1 rounded-xl border border-hf-border bg-hf-surface px-2 py-1.5">
+        {celula("Custo/pessoa", custo != null ? fmtReais(custo) : "—")}
+        {celula("Preço/pessoa", resumo.precoPorPessoa > 0 ? fmtReais(resumo.precoPorPessoa) : "—")}
+        {celula("Lucro", temLucro ? fmtReais(resumo.lucro) : "—", temLucro ? (resumo.prejuizo ? "text-hf-danger" : "text-hf-success") : "text-hf-muted")}
+        {pendencias.length > 0 && (
+          <button type="button" onClick={() => setAberta((v) => !v)} aria-expanded={aberta} aria-label={`${pendencias.length} pendências`}
+            className="flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg bg-hf-warning/10 px-2 text-xs font-bold text-hf-warning"><AlertTriangle size={13} /> {pendencias.length}</button>
+        )}
+      </div>
+      {aberta && pendencias.length > 0 && (
+        <ul className="mt-1 space-y-0.5 rounded-xl border border-hf-warning/30 bg-hf-surface p-2 text-xs font-medium text-hf-text">
+          {pendencias.map((p) => <li key={p}>• {p}</li>)}
+        </ul>
+      )}
     </div>
   );
 }

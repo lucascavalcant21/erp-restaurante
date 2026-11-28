@@ -1,7 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    PARC-1 · PARCERIAS
 
-   STATUS: NÃO APLICADA. Aplicar só com o OK do dono no chat.
+   STATUS: APLICADA no banco do restaurante em 28/11/2026 (APR-032, dono:
+   "Pode aplicar"). Impressão digital e1acd670300d9e5743fe6f6dec03e4c8.
 
    PEDIDO DO DONO (28/11/2026): parcerias com pessoas e empresas que trazem
    clientes para o restaurante, os eventos ou o delivery. Cadastro completo,

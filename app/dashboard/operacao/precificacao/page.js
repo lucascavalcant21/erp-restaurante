@@ -182,13 +182,16 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
   const aba = composicao ? "dinheiro" : comparar ? "canais" : null;
   const abrir = (id) => { setComposicao(id === "dinheiro" && aba !== "dinheiro"); setComparar(id === "canais" && aba !== "canais"); };
   const meta = r.meta || 30;
+  // Markup = preço ÷ custo (dono, 28/11/2026: "põe também o markup").
+  const precoAgora = num(valor) || r.preco || 0;
+  const mkp = r.cmvValor > 0 && precoAgora > 0 ? precoAgora / r.cmvValor : null;
   const sugeridoDifere = r.precoSugerido > 0 && Math.abs(r.precoSugerido - (num(valor) || 0)) / r.precoSugerido > 0.01;
   return (
-    <li className="rounded-2xl border border-hf-border bg-hf-surface p-3">
+    <li className="rounded-2xl border border-hf-border bg-hf-elevated p-3">
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => abrir("dinheiro")} aria-expanded={composicao}
-          className="min-w-0 flex-1 text-left text-[15px] font-black leading-snug text-hf-text">{ficha.nome_receita}
-          {tipoNoBar(ficha) && <span className="ml-1.5 align-middle rounded-full bg-hf-elevated px-2 py-0.5 text-[10px] font-bold uppercase text-hf-text-2">{ROTULO_NO_BAR[tipoNoBar(ficha)]}</span>}</button>
+          className="min-w-0 flex-1 text-left text-lg font-black leading-snug text-hf-text">{ficha.nome_receita}
+          {tipoNoBar(ficha) && <span className="ml-1.5 align-middle rounded-full bg-hf-surface px-2 py-0.5 text-[10px] font-bold uppercase text-hf-text-2">{ROTULO_NO_BAR[tipoNoBar(ficha)]}</span>}</button>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-sm font-bold text-hf-muted">R$</span>
           <input value={valor} disabled={!podeEditar || salvando} inputMode="decimal" aria-label={`Preço de ${ficha.nome_receita}`}
@@ -203,18 +206,23 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
       </div>
 
       {/* Os três números que importam, lado a lado. */}
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        <div className="rounded-xl bg-hf-elevated px-2 py-1.5">
+      <div className="mt-2 grid grid-cols-4 gap-1.5">
+        <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5">
           <p className="text-[11px] font-semibold text-hf-muted">Custo</p>
-          <p className="text-sm font-black tabular-nums text-hf-text">{r.cmvValor > 0 ? fmtReais(r.cmvValor) : "—"}</p>
+          <p className="truncate text-sm font-black tabular-nums text-hf-text">{r.cmvValor > 0 ? fmtReais(r.cmvValor) : "—"}</p>
         </div>
-        <div className={`rounded-xl px-2 py-1.5 ${cmvAlto ? "bg-hf-danger/10" : "bg-hf-elevated"}`}>
+        <div className={`min-w-0 rounded-xl px-2 py-1.5 ${cmvAlto ? "bg-hf-danger/10" : "bg-hf-surface"}`}>
           <p className="text-[11px] font-semibold text-hf-muted">CMV</p>
-          <p className={`text-sm font-black tabular-nums ${cmvAlto ? "text-hf-danger" : "text-hf-text"}`}>{pct(r.cmvPct)} <span className="text-[10px] font-semibold text-hf-muted">meta {meta}%</span></p>
+          <p className={`truncate text-sm font-black tabular-nums ${cmvAlto ? "text-hf-danger" : "text-hf-text"}`}>{pct(r.cmvPct)}</p>
+          <p className="text-[10px] font-semibold text-hf-muted">meta {meta}%</p>
         </div>
-        <div className="rounded-xl bg-hf-elevated px-2 py-1.5">
+        <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5">
+          <p className="text-[11px] font-semibold text-hf-muted">Markup</p>
+          <p className="truncate text-sm font-black tabular-nums text-hf-text">{mkp ? `${mkp.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x` : "—"}</p>
+        </div>
+        <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5">
           <p className="text-[11px] font-semibold text-hf-muted">Sobra</p>
-          <p className={`text-sm font-black tabular-nums ${margem && margem.valor < 0 ? "text-hf-danger" : "text-hf-text"}`}>{margem ? fmtReais(margem.valor) : "—"}</p>
+          <p className={`truncate text-sm font-black tabular-nums ${margem && margem.valor < 0 ? "text-hf-danger" : "text-hf-text"}`}>{margem ? fmtReais(margem.valor) : "—"}</p>
         </div>
       </div>
 
@@ -222,7 +230,7 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           {sugeridoDifere && (
             <button type="button" disabled={!podeEditar} onClick={() => setValor(String(r.precoSugerido.toFixed(2)).replace(".", ","))}
-              className="rounded-full bg-hf-elevated px-3 py-1.5 text-left font-semibold text-hf-text-2">
+              className="rounded-full bg-hf-surface px-3 py-1.5 text-left font-semibold text-hf-text-2">
               Preço para lucro de {r.metaLucro || 0}%: <b className="text-hf-text">{fmtReais(r.precoSugerido)}</b>
               {(num(valor) || 0) > r.precoSugerido ? " (o seu dá mais)" : ""} · <span className="underline">usar</span>
             </button>
@@ -232,7 +240,7 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
       )}
 
       {/* Abas: uma aberta por vez. */}
-      <div className="mt-2 grid grid-cols-2 gap-1 rounded-full bg-hf-elevated p-1">
+      <div className="mt-2 grid grid-cols-2 gap-1 rounded-full bg-hf-surface p-1">
         {[["dinheiro", PieChart, "Para onde vai"], ["canais", BarChart3, "Canais"]].map(([id, Ic, rot]) => (
           <button key={id} type="button" onClick={() => abrir(id)} aria-pressed={aba === id}
             className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-full text-xs font-bold ${aba === id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>

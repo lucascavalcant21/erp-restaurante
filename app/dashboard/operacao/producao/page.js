@@ -12,7 +12,7 @@ import { fetchColaboradores } from "../../../lib/rh";
 import { fetchMemorandoOperacao } from "../../../lib/memorandos";
 import { fetchProdutos } from "../../../lib/vendas";
 import { fetchEstoques, fetchItensEstoque } from "../../../lib/estoques-multiplos";
-import { Flame, Droplets, X, Maximize, Printer, ClipboardList, Search, CheckCircle2 } from "lucide-react";
+import { X, Maximize, Printer, ClipboardList, Search, CheckCircle2 } from "lucide-react";
 import { dataOperacional, ehEstoqueavel, unidadeProducao, previaProducaoSimples, registroDeProducao } from "../../../lib/producao-calculos.mjs";
 import { salvarPlanoProducao } from "../../../lib/memorandos";
 import { fmtBRL } from "../../../components/ui";
@@ -485,7 +485,7 @@ function ProducaoRunner() {
                               </span>
                            </span>
                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-hf-menu px-3 py-2 text-xs font-bold text-white">
-                              {isBar ? <Droplets size={14}/> : <Flame size={14}/>} Produzir
+                              Produzir
                            </span>
                         </button>
                      </li>

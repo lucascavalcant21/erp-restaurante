@@ -33,12 +33,18 @@ function precoUnitario(item) {
   return { valor: item.custo / q, un: u === "l" ? "L" : u || "un" };
 }
 
-export default function ComprasTab({ lista, valor = 0, nItens = 0, cmvCardapio = null }) {
-  const [marcados, setMarcados] = useState(() => new Set());
+// O que já foi comprado fica gravado no evento (operacao_detalhes.compras),
+// para o Início dos eventos perguntar "o que você já comprou?" (dono, 28/11/2026).
+export default function ComprasTab({ lista, valor = 0, nItens = 0, cmvCardapio = null, comprados = null, onMarcar = null }) {
+  const [locais, setLocais] = useState(() => new Set());
+  const marcados = comprados ? new Set(Object.keys(comprados).filter((k) => comprados[k])) : locais;
   // Por categoria do insumo (como na prateleira do fornecedor); sem categoria = "Outros".
   const porCategoria = Object.entries(lista.itens.reduce((m, x) => { const c = x.categoria || "Outros"; (m[c] ||= []).push(x); return m; }, {}))
     .sort(([a], [b]) => (a === "Outros") - (b === "Outros") || a.localeCompare(b, "pt-BR"));
-  const alternar = (k) => setMarcados((m) => { const n = new Set(m); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const alternar = (k) => {
+    if (onMarcar) { onMarcar(String(k), !marcados.has(String(k)), lista.itens.length); return; }
+    setLocais((m) => { const n = new Set(m); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden print:border-none print:shadow-none">
@@ -78,7 +84,7 @@ export default function ComprasTab({ lista, valor = 0, nItens = 0, cmvCardapio =
                 <tbody key={cat} className="break-inside-avoid">
                   <tr className="bg-white"><td colSpan={6} className="px-3 pb-1 pt-3 text-[11px] font-black uppercase tracking-wide text-emerald-700">{cat} · {fmtReais(itens.reduce((t, x) => t + x.custo, 0))}</td></tr>
                   {itens.map((item) => {
-                    const k = item.insumo_id || item.nome;
+                    const k = String(item.insumo_id || item.nome);
                     const pu = precoUnitario(item);
                     return (
                       <tr key={k} className={`border-t border-slate-100 ${marcados.has(k) ? "opacity-50" : ""}`}>

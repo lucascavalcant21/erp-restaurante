@@ -3476,33 +3476,19 @@ function FichasRunner() {
                      <div className="space-y-4 lg:sticky lg:top-0">
                         {/* INFORMAÇÕES — um quadro só (dono, 28/11/2026: "tirar informações
                             gerais e melhorar o informações adicionais para uma tela só"). */}
-                        {viewTab === "ficha" && (
+                        {/* O quadro "Informações" (categoria, setor, rende, porção, tempo e
+                            validade) saiu (dono, 28/11/2026: "Tire isso"). Ficam só a foto, a
+                            observação e a conta de porções, quando existem. */}
+                        {viewTab === "ficha" && (f.imagem || f.observacoes || pesoPorcaoG > 0) && (
                         <div className="bg-card rounded-2xl border border-line shadow-sm p-4 sm:p-5">
-                           <p className="text-2xs font-bold uppercase tracking-widest text-accent mb-2">Informações</p>
                            {f.imagem ? (
                              <div onClick={() => { if (podeEditarFichas) { fechar(); abrirEditar(f); } }} className="mb-3 h-40 w-full cursor-pointer overflow-hidden rounded-xl border border-line">
                                <img src={`data:image/jpeg;base64,${f.imagem}`} alt={f.nome_receita} className="h-full w-full object-cover" />
                              </div>
                            ) : null}
-                           <dl className="divide-y divide-[color:var(--line-soft)] text-sm">
-                              {[
-                                 ["Categoria", f.categoria || "—"],
-                                 ["Setor", setorTxt],
-                                 [tipoNoBar(f) === "produto" ? "Quantidade" : "Rende", `${nf(rend)} ${labelUn}`],
-                                 ["Porção", pesoPorcaoG ? `${nf(pesoPorcaoG)} g` : "—"],
-                                 ["Tempo de preparo", f.tempo_preparo ? `${f.tempo_preparo} min` : "—"],
-                                 ["Validade", f.validade_dias ? `${f.validade_dias} dia${Number(f.validade_dias) !== 1 ? "s" : ""}` : "—"],
-                                 ...(metodoBar(f.metodo_bar) ? [["Método", metodoBar(f.metodo_bar).nome]] : []),
-                              ].map(([rot, val]) => (
-                                 <div key={rot} className="flex items-center justify-between gap-3 py-2">
-                                    <dt className="font-semibold text-fg">{rot}</dt>
-                                    <dd className="truncate font-black text-slate-800">{val}</dd>
-                                 </div>
-                              ))}
-                           </dl>
-                           {f.observacoes && <p className="mt-2 border-t border-line-soft pt-2 text-[13px] font-medium leading-relaxed text-fg">{f.observacoes}</p>}
+                           {f.observacoes && <p className="text-[13px] font-medium leading-relaxed text-fg">{f.observacoes}</p>}
                            {pesoPorcaoG > 0 && (
-                              <div className="mt-3 border-t border-line-soft pt-3">
+                              <div className={f.observacoes || f.imagem ? "mt-3 border-t border-line-soft pt-3" : ""}>
                                  <p className="text-2xs font-bold text-fg-soft">Quantas porções dá?</p>
                                  <div className="mt-1 flex items-center gap-2">
                                     <div className="flex flex-1 items-center overflow-hidden rounded-xl border border-line">

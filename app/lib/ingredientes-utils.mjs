@@ -35,6 +35,14 @@ export const UNIDADES_INGREDIENTE_BAR = [
   { value: "kg", label: "kg" },
 ];
 
+// Embalagens contam por unidade (pote, tampa, saco, sachê) ou por pacote/rolo.
+export const UNIDADES_EMBALAGEM = [
+  { value: "un", label: "unidade (un)" },
+  { value: "pct", label: "pct" },
+  { value: "caixa", label: "caixa" },
+  { value: "rolo", label: "rolo" },
+];
+
 export const UNIDADES_INGREDIENTE = [
   ...UNIDADES_INGREDIENTE_COZINHA,
   ...UNIDADES_INGREDIENTE_BAR.filter(
@@ -45,6 +53,7 @@ export const UNIDADES_INGREDIENTE = [
 export function unidadesIngredientePorDepartamento(departamento) {
   const dep = String(departamento || "cozinha").toLowerCase();
   if (dep === "ambos") return UNIDADES_INGREDIENTE;   // cozinha e bar: as duas listas
+  if (dep === "embalagens") return UNIDADES_EMBALAGEM;
   return dep === "bar" ? UNIDADES_INGREDIENTE_BAR : UNIDADES_INGREDIENTE_COZINHA;
 }
 

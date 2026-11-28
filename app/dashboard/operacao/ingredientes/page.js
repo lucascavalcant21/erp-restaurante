@@ -85,6 +85,7 @@ const setorPrincipal = form => (form.departamento === "ambos" ? (form.departamen
 
 function novoFormulario(departamento = "cozinha") {
   const ehBar = departamento === "bar";
+  const ehEmb = departamento === "embalagens";
   return {
     id: null,
     departamento,
@@ -94,7 +95,7 @@ function novoFormulario(departamento = "cozinha") {
     categoria: "",
     codigo_interno: "",
     tamanho_embalagem: "1",
-    unidade_medida: ehBar ? "ml" : "kg",
+    unidade_medida: ehBar ? "ml" : ehEmb ? "un" : "kg",
     unidade_comercial: ehBar ? "garrafa" : "pacote",
     valor_embalagem: "",
     fornecedor_atual_id: "",
@@ -379,8 +380,10 @@ function IngredientesRunner() {
   const deptUrl = searchParams.get("dept");
   const { abrirMenu, unidadeAtiva, sessao } = useERP();
   const ehBar = deptUrl === "bar";
-  const rotuloItem = ehBar ? "produto" : "ingrediente";
-  const rotuloItens = ehBar ? "produtos" : "ingredientes";
+  // Embalagens: cadastro próprio, separado da cozinha e do bar (dono, 28/11/2026).
+  const ehEmb = deptUrl === "embalagens";
+  const rotuloItem = ehBar ? "produto" : ehEmb ? "embalagem" : "ingrediente";
+  const rotuloItens = ehBar ? "produtos" : ehEmb ? "embalagens" : "ingredientes";
 
   const [insumos, setInsumos] = useState([]);
   const [fornecedores, setFornecedores] = useState([]);
@@ -768,7 +771,7 @@ function IngredientesRunner() {
     const quantidade = parseNumeroBR(form.tamanho_embalagem);
     const valor = parseNumeroBR(form.valor_embalagem);
     const densidade = form.densidade_g_ml ? parseNumeroBR(form.densidade_g_ml) : null;
-    if (!nome) return alert(`Informe o nome original/oficial do ${rotuloItem}.`);
+    if (!nome) return alert(ehEmb ? "Informe o nome da embalagem." : `Informe o nome original/oficial do ${rotuloItem}.`);
     if (!Number.isFinite(quantidade) || quantidade <= 0) return alert("A quantidade da embalagem deve ser maior que zero.");
     if (!Number.isFinite(valor) || valor <= 0) return alert("O valor da embalagem deve ser maior que zero.");
     if (densidade !== null && (!Number.isFinite(densidade) || densidade <= 0)) {
@@ -882,7 +885,7 @@ function IngredientesRunner() {
     await carregar();
     const fichasTxt = (resultado.fichasAtualizadas > 0 ? ` Perda aplicada em ${resultado.fichasAtualizadas} linha(s) de ficha técnica.` : "")
       + (resultado.empanadosAtualizados > 0 ? ` Custo recalculado em ${resultado.empanadosAtualizados} empanado(s) que usam este ingrediente.` : "");
-    mostrarToast((form.id ? `${ehBar ? "Produto" : "Ingrediente"} atualizado.` : `${ehBar ? "Produto" : "Ingrediente"} cadastrado.`) + fichasTxt);
+    { const R = ehBar ? "Produto" : ehEmb ? "Embalagem" : "Ingrediente"; mostrarToast((form.id ? `${R} ${ehEmb ? "atualizada" : "atualizado"}.` : `${R} ${ehEmb ? "cadastrada" : "cadastrado"}.`) + fichasTxt); }
     if (resultado.aviso) alert(resultado.aviso);
   };
 
@@ -900,7 +903,7 @@ function IngredientesRunner() {
       return;
     }
     await carregar();
-    mostrarToast(`${ehBar ? "Produto" : "Ingrediente"} removido com sucesso.`);
+    mostrarToast(`${ehBar ? "Produto removido" : ehEmb ? "Embalagem removida" : "Ingrediente removido"} com sucesso.`);
   };
 
   const abrirHistorico = async insumo => {
@@ -946,8 +949,8 @@ function IngredientesRunner() {
       <header className="border-b border-hf-border">
         <div className="mx-auto max-w-[1480px]">
           <CabecalhoTela
-            titulo={ehBar ? "Produtos cadastrados" : "Ingredientes cadastrados"}
-            subtitulo={ehBar ? "Catálogo de produtos do Bar e histórico de preços" : "Catálogo de ingredientes e histórico de preços"}
+            titulo={ehBar ? "Produtos cadastrados" : ehEmb ? "Embalagens cadastradas" : "Ingredientes cadastrados"}
+            subtitulo={ehBar ? "Catálogo de produtos do Bar e histórico de preços" : ehEmb ? "Potes, tampas, sacos, talheres, guardanapos, adesivos e sachês, com o preço de cada um" : "Catálogo de ingredientes e histórico de preços"}
           />
         </div>
         <div className="mx-auto flex max-w-[1480px] flex-col gap-3 px-4 pb-4 sm:px-6 lg:px-8">
@@ -998,7 +1001,7 @@ function IngredientesRunner() {
             { id: "todos", icon: Package, label: `Total de ${rotuloItens}`, value: estatisticas.total, note: "Clique p/ ver todos", color: "emerald", action: () => setBusca("") },
             { id: "semPreco", icon: Clock3, label: "Sem preço recente", value: estatisticas.semPreco, note: "> 30 dias sem atualizar", color: "amber", action: () => setOrdenacao("recentes") },
             { id: "semFornecedor", icon: Users, label: "Sem fornecedor", value: estatisticas.semFornecedor, note: "Sem vínculo cadastrado", color: "violet", action: () => setBusca("Sem vínculo") },
-            { id: "abaixoMinimo", icon: AlertTriangle, label: "Abaixo do mínimo", value: estatisticas.abaixoMinimo, note: "Necessita reposição", color: "red", action: () => router.push(`/dashboard/operacao/estoque?dept=${deptUrl || "cozinha"}`) },
+            { id: "abaixoMinimo", icon: AlertTriangle, label: "Abaixo do mínimo", value: estatisticas.abaixoMinimo, note: "Necessita reposição", color: "red", action: () => router.push(ehEmb ? "/dashboard/operacao/estoque?area=embalagens" : `/dashboard/operacao/estoque?dept=${deptUrl || "cozinha"}`) },
           ].map(card => {
             const cores = {
               emerald: "bg-emerald-50 text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white",
@@ -1063,7 +1066,7 @@ function IngredientesRunner() {
           <table className="w-full min-w-[1050px] table-fixed text-left">
             <thead>
               <tr className="border-b border-line bg-white text-2xs font-bold uppercase tracking-wide text-fg">
-                <th className="w-[190px] px-4 py-3">{ehBar ? "Produto" : "Ingrediente"}</th>
+                <th className="w-[190px] px-4 py-3">{ehBar ? "Produto" : ehEmb ? "Embalagem" : "Ingrediente"}</th>
                 <th className="w-[85px] px-2.5 py-3">Marca</th>
                 <th className="w-[80px] px-2.5 py-3">Embalagem</th>
                 <th className="w-[125px] px-2.5 py-3">Fornecedor</th>
@@ -1237,7 +1240,7 @@ function IngredientesRunner() {
           <div className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-card shadow-2xl">
             <div className="flex items-start justify-between border-b border-line-soft px-5 py-5 sm:px-7">
               <div>
-                <h2 className="text-xl font-black text-fg">{form.id ? `Editar ${rotuloItem}` : `Novo ${rotuloItem}`}</h2>
+                <h2 className="text-xl font-black text-fg">{form.id ? `Editar ${rotuloItem}` : ehEmb ? "Nova embalagem" : `Novo ${rotuloItem}`}</h2>
                 <p className="mt-1 text-xs font-medium text-fg">Cadastre a identificação, a embalagem e o preço atual.</p>
               </div>
               <button onClick={() => { rascunhoIng.descartar(); setModalCadastro(false); }} aria-label="Fechar" className="rounded-full bg-card p-2 text-fg hover:bg-slate-200"><X size={18} /></button>
@@ -1248,7 +1251,7 @@ function IngredientesRunner() {
                 <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-subtle">Identificação</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="sm:col-span-2">
-                    <span className="text-xs font-bold text-slate-900">Nome original/oficial do {rotuloItem} *</span>
+                    <span className="text-xs font-bold text-slate-900">{ehEmb ? "Nome da embalagem" : `Nome original/oficial do ${rotuloItem}`} *</span>
                     <input
                       value={form.nome}
                       onChange={event => {
@@ -1259,7 +1262,7 @@ function IngredientesRunner() {
                           categoria: atual.categoria || adivinharCategoria(nome, atual.departamento, atual.marca) || "",
                         }));
                       }}
-                      placeholder="Ex.: Açafrão-da-terra"
+                      placeholder={ehEmb ? "Ex.: Saco kraft médio" : "Ex.: Açafrão-da-terra"}
                       maxLength={100}
                       className="mt-1.5 h-11 w-full rounded-xl border border-line bg-white px-3.5 font-bold outline-none focus:border-emerald-500"
                     />
@@ -1291,7 +1294,7 @@ function IngredientesRunner() {
                       {[...new Set([...obterTodasCategoriasInsumo(setorPrincipal(form)), ...insumos.map(i => i.categoria).filter(Boolean), form.categoria].filter(c => c && c !== "Outros"))].sort((x, y) => x.localeCompare(y, "pt-BR")).map(item => <option key={item} value={item}>{item}</option>)}
                     </select>
                   </label>
-                  <label>
+                  {!ehEmb && <label>
                     <span className="text-xs font-bold text-slate-900">Onde é usado</span>
                     <select value={form.departamento} onChange={event => {
                       const departamento = event.target.value;
@@ -1312,7 +1315,7 @@ function IngredientesRunner() {
                       <option value="ambos">Cozinha e bar</option>
                     </select>
                     {form.departamento === "ambos" && <span className="mt-1 block text-3xs font-semibold text-fg">Um cadastro só, nas listas e fichas da cozinha e do bar. O estoque continua separado por local.</span>}
-                  </label>
+                  </label>}
                 </div>
               </section>
 
@@ -1384,7 +1387,7 @@ function IngredientesRunner() {
                 )}
 
                 {/* Porcionamento & Custo por Peça (Ex: R$ 90/kg, 150g/peça -> R$ 13,50/un) */}
-                <div className="mt-4 border-t border-line-soft pt-3 space-y-3">
+                {!ehEmb && <div className="mt-4 border-t border-line-soft pt-3 space-y-3">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-fg flex items-center gap-1.5">
                     <Calculator size={14} className="text-success" />
                     Unidade e porção (opcional)
@@ -1466,10 +1469,10 @@ function IngredientesRunner() {
                       </div>
                     );
                   })()}
-                </div>
+                </div>}
               </section>
 
-              {!ehBar && (
+              {!ehBar && !ehEmb && (
                 <section>
                   <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-subtle">Perda e rendimento</h3>
                   <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">

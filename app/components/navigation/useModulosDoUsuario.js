@@ -15,7 +15,7 @@ import { useMinhaAssinatura } from "../../lib/assinatura";
 export default function useModulosDoUsuario() {
   const { sessao, unidades } = useERP();
   const assinatura = useMinhaAssinatura(sessao);
-  if (!sessao) return { sessao: null, modulos: [], destino: (m) => m.href, pode: () => false, trancada: () => false };
+  if (!sessao) return { sessao: null, modulos: [], todos: [], destino: (m) => m.href, pode: () => false, trancada: () => false };
   // Área do plano Completo numa empresa no Grátis: aparece com cadeado e leva ao checkout.
   const trancada = (m) => !areaLiberada(assinatura?.plano, m);
 
@@ -37,5 +37,7 @@ export default function useModulosDoUsuario() {
     return m.submodules?.[0]?.href || m.href;
   };
 
-  return { sessao, modulos, destino, pode, trancada };
+  // `todos`: com Delivery e Eventos mesmo quando estão na troca do topo (a
+  // Área do administrador mostra os dois, pedido do dono de 28/11/2026).
+  return { sessao, modulos, todos: liberados, destino, pode, trancada };
 }

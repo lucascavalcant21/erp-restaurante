@@ -267,3 +267,11 @@ Pedidos concretos (bug, ajuste, tela, relatório). O agente cria a missão, ou r
 | 28/11/2026 | "No delivery posso criar mais de um delivery, outro nome, novas fichas, novos negócios" | Várias marcas/negócios de delivery, cada um com fichas e precificação próprias | A FAZER (planejar) |
 | 28/11/2026 | Compras (lista de compras/cotação), fichas e precificação do restaurante no mesmo padrão no Delivery e nos Eventos | Reaproveitar Lista de compras, fichas e precificação nos dois módulos | A FAZER |
 | 28/11/2026 | Eventos: ao abrir, avisos por evento com "faltam X dias" em barra de progresso e perguntas de preparativos (organização, o que já comprou, lista de compras) | Painel de contagem regressiva e checklist de preparativos | A FAZER |
+| 28/11/2026 | Eventos: avisos "faltam X dias" + preparativos e compras | Início dos eventos com barra e perguntas; checklist no Resumo; compras marcadas gravadas | FEITO (PR #329) |
+| 28/11/2026 | Precificação: cinza claro, nome maior, markup; "Para onde vai" → Detalhado, "Canais" → Canais de venda; lucro/prejuízo real por canal; preço fixo por app e preço para lucrar o mesmo que no salão | Feitos | FEITO (PR #329–#331) |
+| 28/11/2026 | Ficha: tirar quadro Informações; Produção: tirar ícone do Produzir; menu "Preços" → Precificação | Feitos | FEITO (PR #329) |
+| 28/11/2026 | Cadastro de embalagens separado (como ingredientes) + estoque de embalagens | Planejar: insumos departamento "embalagens" já existem | A FAZER |
+| 28/11/2026 | Início (dashboard) "muito longo, cansativo, nada interativo" | Redesenhar | A FAZER |
+| 28/11/2026 | Combos (prato + bebida) simulados e fixos, por canal, no restaurante, delivery e eventos | Planejar sobre o motor de canais | A FAZER |
+| 28/11/2026 | Mesma precificação no Delivery e nos Eventos | A FAZER |  |
+| 28/11/2026 | Compras do delivery (mensal) e por evento: o que chegou, custo total, o que sobrou no fim do mês/evento | A FAZER |  |

@@ -9,7 +9,7 @@ import TopNavigation from "../components/layout/TopNavigation";
 import { Loader2 } from "lucide-react";
 import BarraUniverso from "../components/navigation/BarraUniverso";
 import BarraInferior from "../components/layout/BarraInferior";
-import { mostraBarraInferior } from "../lib/barra-inferior.mjs";
+import { mostraBarraInferior, faltaNoRodape } from "../lib/barra-inferior.mjs";
 import CommandCenterModal from "../components/navigation/CommandCenterModal";
 import PainelHefisto from "../components/intelligence/PainelHefisto";
 import { addRecentRoute } from "../lib/user-preferences.js";
@@ -62,6 +62,30 @@ export default function DashboardLayout({ children }) {
   const sessaoRef = useRef(null);
   const [commandCenterOpen, setCommandCenterOpen] = useState(false);
 
+  // iPhone com o app instalado (iOS 26): o quadro fixo não chega ao fim da
+  // tela e sobra faixa branca sob as abas. Estica o quadro até o fim.
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const instalado = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (!ios || !instalado) return undefined;
+    const raiz = document.documentElement;
+    const ajustar = () => {
+      const quadro = document.querySelector(".erp-app-shell");
+      if (!quadro) return;
+      const atual = parseFloat(getComputedStyle(raiz).getPropertyValue("--erp-falta-baixo")) || 0;
+      const falta = faltaNoRodape({ ios, instalado, telaAltura: window.screen.height, telaLargura: window.screen.width,
+        retrato: window.matchMedia("(orientation: portrait)").matches, fimDoQuadro: quadro.getBoundingClientRect().bottom - atual });
+      raiz.style.setProperty("--erp-falta-baixo", `${falta}px`);
+    };
+    const t = [50, 600, 1500, 4000].map((ms) => setTimeout(ajustar, ms));
+    window.addEventListener("resize", ajustar);
+    window.addEventListener("orientationchange", ajustar);
+    document.addEventListener("visibilitychange", ajustar);
+    return () => { t.forEach(clearTimeout); window.removeEventListener("resize", ajustar); window.removeEventListener("orientationchange", ajustar); document.removeEventListener("visibilitychange", ajustar); };
+  }, []);
+
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -108,7 +132,7 @@ export default function DashboardLayout({ children }) {
 
   return (
     <HefistoPageContextProvider activeUnitId="matriz" userSession={sessao}>
-      <div className="erp-app-shell fixed inset-0 flex flex-col w-full min-h-0 bg-hf-bg overflow-hidden overscroll-none print:static print:bg-card print:block print:h-auto print:min-h-0 font-sans">
+      <div style={{ bottom: "calc(-1 * var(--erp-falta-baixo, 0px))" }} className="erp-app-shell fixed inset-0 flex flex-col w-full min-h-0 bg-hf-bg overflow-hidden overscroll-none print:static print:bg-card print:block print:h-auto print:min-h-0 font-sans">
         
         <TopNavigation sessao={sessao} onSair={sair} onOpenSearch={() => setCommandCenterOpen(true)} />
         <Suspense fallback={null}><BarraUniverso /></Suspense>

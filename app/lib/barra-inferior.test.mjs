@@ -41,3 +41,14 @@ test("cinco abas para o dono; sem Assistente e sem Delivery quando não pode", (
   );
   assert.ok(ABAS.every((a) => a.href || a.acao));
 });
+
+import { faltaNoRodape } from "./barra-inferior.mjs";
+test("faltaNoRodape: só iPhone instalado, só faltas pequenas", () => {
+  const base = { ios: true, instalado: true, telaAltura: 896, telaLargura: 414, retrato: true };
+  assert.equal(faltaNoRodape({ ...base, fimDoQuadro: 847 }), 49);
+  assert.equal(faltaNoRodape({ ...base, fimDoQuadro: 896 }), 0);
+  assert.equal(faltaNoRodape({ ...base, fimDoQuadro: 500 }), 0, "teclado aberto não conta");
+  assert.equal(faltaNoRodape({ ...base, instalado: false, fimDoQuadro: 847 }), 0, "no Safari não mexe");
+  assert.equal(faltaNoRodape({ ...base, ios: false, fimDoQuadro: 847 }), 0);
+  assert.equal(faltaNoRodape({ ...base, retrato: false, fimDoQuadro: 380 }), 34);
+});

@@ -1168,12 +1168,19 @@ function FichasRunner() {
        departamento: ficha.departamento,
        nome_receita: ficha.nome_receita,
        categoria: ficha.departamento === "bar" && ficha.eh_base ? categoriaPreparoBar(ficha) : (ficha.categoria || ""),
-       rendimento_porcoes: ficha.rendimento_porcoes != null ? String(ficha.rendimento_porcoes) : "1",
+       // O editor trabalha em kg/L (e grava assim). Ficha antiga em g/ml abria
+       // "150" com unidade g e o resumo dizia "Rende 0.15 g · 1 kg custa
+       // R$ 60.000,00" (dono, 28/11/2026): converte ao abrir.
+       ...(() => {
+          const u = String(ficha.rendimento_unidade || "").toLowerCase();
+          const v = ficha.rendimento_porcoes != null ? Number(ficha.rendimento_porcoes) : null;
+          if ((u === "g" || u === "ml") && v != null) return { rendimento_porcoes: String(+(v / 1000).toFixed(6)), rendimento_unidade: u === "g" ? "kg" : "l" };
+          return { rendimento_porcoes: v != null ? String(ficha.rendimento_porcoes) : "1", rendimento_unidade: ficha.rendimento_unidade || (ficha.departamento === "bar" ? "l" : "kg") };
+       })(),
        modo_preparo: ficha.modo_preparo || "",
        eh_base: !!ficha.eh_base,
        tipo_base: ficha.tipo_base || "pre",
        produto_pronto: ficha.tipo_base === "produto_pronto",
-       rendimento_unidade: ficha.rendimento_unidade || (ficha.departamento === "bar" ? "l" : "kg"),
        peso_porcao_g: ficha.peso_porcao_g || "",
        imagem: ficha.imagem || "",
        tempo_preparo: ficha.tempo_preparo != null ? String(ficha.tempo_preparo) : "",
@@ -3449,7 +3456,24 @@ function FichasRunner() {
                                        <section>
                                           <TituloDoc texto="Custos" />
                                           <dl className="mt-2 divide-y divide-line-soft">
-                                             {[["Custo total da receita", fmtBRL(custoTotal), true], ...(custoKg !== null ? [[`1 ${labelUn} custa`, fmtBRL(custoKg), false]] : []), [tipoNoBar(f) === "produto" ? "Quantidade" : "Rende", `${nf(rend)} ${labelUn}`, false]].map(([r, v, forte]) => (
+                                             {(() => {
+                                                // Perda no preparo encarece o quilo pronto (dono, 28/11/2026:
+                                                // "se isso ocorre logo o custo dele é maior… tem que aparecer
+                                                // na ficha"). Soma só o que é peso/volume.
+                                                const fatorUn = { KG: 1, G: 0.001, L: 1, ML: 0.001 };
+                                                const somaKg = linhas.reduce((t, l) => t + (fatorUn[l.un] ? l.liquida * fatorUn[l.un] : 0), 0);
+                                                const perdaKg = somaKg > 0 && rend > 0 && !tipoNoBar(f) ? somaKg - rend : 0;
+                                                const temPerda = perdaKg > somaKg * 0.005;
+                                                const linhasCusto = [["Custo total da receita", fmtBRL(custoTotal), true],
+                                                   ...(custoKg !== null ? [[`1 ${labelUn} pronto custa`, fmtBRL(custoKg), true]] : []),
+                                                   [tipoNoBar(f) === "produto" ? "Quantidade" : "Rende", `${nf(rend)} ${labelUn}`, false],
+                                                   ...(temPerda ? [
+                                                      ["Ingredientes somam", `${nf(somaKg)} ${labelUn}`, false],
+                                                      ["Perda no preparo", `${qtdMiuda(perdaKg, labelUn)} (${((perdaKg / somaKg) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%)`, false],
+                                                      [`Sem a perda, 1 ${labelUn} custaria`, fmtBRL(custoTotal / somaKg), false],
+                                                   ] : [])];
+                                                return linhasCusto;
+                                             })().map(([r, v, forte]) => (
                                                 <div key={r} className={`grid grid-cols-[55%_1fr] gap-3 px-2 py-2 text-sm ${forte ? "font-black" : ""}`}>
                                                    <dt className={forte ? "text-fg" : "font-semibold text-fg"}>{r}</dt>
                                                    <dd className="text-right font-bold tabular-nums text-fg">{v}</dd>
@@ -4081,6 +4105,9 @@ function FichasRunner() {
                                  <div className={`mt-3 rounded-xl border px-3.5 py-2.5 text-sm font-bold ${perda ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>
                                     {perda ? "Perda" : "Ganho"} no preparo: {qtd} ({perda ? "" : "+"}{pctDif.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%)
                                     {perda ? ` · ${fmtBRL(reais)} de ingredientes que somem` : " · água ou absorção no preparo"}
+                                    {/* A perda encarece o quilo pronto (dono, 28/11/2026: "se isso
+                                        ocorre logo o custo dele é maior"). */}
+                                    {custoTot > 0 && <span className="mt-1 block">1 {unM[1]} pronto custa {fmtBRL(custoTot / r)}{perda ? `, não ${fmtBRL(custoTot / somaKg)}` : ` (ingredientes: ${fmtBRL(custoTot / somaKg)})`}.</span>}
                                     <span className="block text-xs font-semibold opacity-80">Ingredientes somam {somaKg.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {unM[1]}; você informou {r.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {unM[1]}.</span>
                                  </div>
                               );
@@ -4128,7 +4155,7 @@ function FichasRunner() {
                                        </>
                                     ) : (
                                        <>
-                                          Rende <span className="font-black text-fg">{rendimento} {unR}</span>
+                                          Rende <span className="font-black text-fg">{(unR === "kg" || unR === "l") && rendimento < 1 ? `${(+(rendimento * 1000).toFixed(1)).toLocaleString("pt-BR")} ${unR === "l" ? "ml" : "g"}` : `${(+rendimento.toFixed(3)).toLocaleString("pt-BR")} ${unR === "l" ? "L" : unR}`}</span>
                                           {porcoesRendidas !== null && pesoPorcao > 0 && <> = <span className="font-black text-fg">{(+porcoesRendidas.toFixed(1)).toLocaleString("pt-BR")} porções de {pesoPorcao}g</span></>}
                                        </>
                                     )}

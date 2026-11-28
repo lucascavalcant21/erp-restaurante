@@ -189,7 +189,9 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
   // Cozinha e bar sem a escolha do motivo (pedido do dono, 28/10/2026: "retirar
   // por enquanto essa opção do motivo"): retirada = consumo, entrada =
   // recebimento. Os outros motivos seguem em "Mais opções".
-  const motivoSimples = !!estoque && ["cozinha", "bar"].includes(areaDoLocal(estoque));
+  // Vale para todas as áreas desde 28/11/2026 (dono, "mude também" na
+  // embalagem): o motivo fica em "Mais opções" em qualquer local.
+  const motivoSimples = !!estoque;
   const motivoEfetivo = form.motivo || (motivoSimples && tipo ? (tipo === "entrada" ? "recebimento" : "consumo") : "");
   const motivoSel = tipo ? MOTIVOS[tipo].find((m) => m.codigo === motivoEfetivo) : null;
   const ehTransferencia = tipo === "saida" && form.motivo === "transferencia_enviada";
@@ -426,7 +428,7 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
           {/* Quantidade com − e + e a unidade logo abaixo (pedido do dono, 28/10/2026:
               "melhore essas telas"). A embalagem vem primeiro; medida é alternativa. */}
           <div>
-            <label htmlFor="qtd-estoque" className="text-xs font-bold text-hf-text-2">Quanto vai {tipo === "entrada" ? "adicionar" : "retirar"}?{unidades.length === 1 ? <span className="font-semibold text-hf-muted"> Em {(() => { const d = dicaUnidade(produto, unidades[0]); return d === "unidade de medida" ? unidades[0] : `${unidades[0]}s ${d.replace(/^\S+ /, "")}`; })()}</span> : null}</label>
+            <label htmlFor="qtd-estoque" className="text-xs font-bold text-hf-text-2">Quanto vai {tipo === "entrada" ? "adicionar" : "retirar"}?{unidades.length === 1 ? <span className="font-semibold text-hf-muted"> Em {(() => { const d = dicaUnidade(produto, unidades[0]); if (d === "unidade de medida") return ({ un: "unidades", kg: "kg", g: "gramas", l: "litros", ml: "ml" })[String(unidades[0]).toLowerCase()] || unidades[0]; return `${unidades[0]}s ${d.replace(/^\S+ /, "")}`; })()}</span> : null}</label>
             <div className="mt-1 flex items-stretch gap-2">
               <button type="button" aria-label="Menos 1" onClick={() => setForm((f) => ({ ...f, qtd: String(Math.max(0, (Number(String(f.qtd).replace(",", ".")) || 0) - 1)).replace(".", ",") }))}
                 className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-hf-border bg-hf-surface text-hf-text shadow-xs active:scale-[0.97]"><Minus size={22} /></button>
@@ -471,9 +473,6 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
             </div>
           )}
 
-          {tipo === "entrada" && (
-            <p className="text-xs text-hf-text-2">Chegou de compra? Lance em <Link href="/dashboard/operacao/estoque/compras?aba=nova" className="font-bold text-hf-accent underline">Compras</Link>: entra no estoque e no financeiro de uma vez.</p>
-          )}
 
           {motivoSel?.admin && (
             <div className="space-y-2 rounded-xl border border-hf-warning/30 bg-hf-warning/10 p-3">
@@ -490,6 +489,9 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
             <div className="space-y-2">
               {motivoSimples && blocoMotivo}
               {!temPorcao && porcoesBloco}
+              {tipo === "entrada" && (
+                <p className="text-xs text-hf-text-2">Chegou de compra? Lance em <Link href="/dashboard/operacao/estoque/compras?aba=nova" className="font-bold text-hf-accent underline">Compras</Link>: entra no estoque e no financeiro de uma vez.</p>
+              )}
               {tipo === "entrada" && (
                 <label className="block text-xs font-bold text-hf-text-2">Validade
                   <input type="date" value={form.validade} onChange={(e) => setForm({ ...form, validade: e.target.value })} className="mt-1 h-11 w-full rounded-xl border border-hf-border bg-hf-surface px-3 font-bold text-hf-text" />

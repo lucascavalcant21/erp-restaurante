@@ -69,3 +69,15 @@ export function abaAtiva(pathname, inicio = "/dashboard") {
 export function abasVisiveis({ podeRota = () => true, podeInteligencia = false } = {}) {
   return ABAS.filter((a) => (!a.exigeInteligencia || podeInteligencia) && (!a.exigeRota || podeRota(a.exigeRota)));
 }
+
+/* iOS 26 com o app na tela inicial: o "fixed inset-0" termina antes do fim da
+ * tela (espaço fantasma da barra do Safari) e sobra uma faixa branca embaixo
+ * das abas (dono, 28/11/2026: "aqui nada mudou"). Mede quanto falta entre o
+ * fim do quadro e o fim da tela. Só vale para faltas pequenas: teclado aberto
+ * (falta grande) não conta. */
+export function faltaNoRodape({ ios, instalado, telaAltura, telaLargura, retrato, fimDoQuadro }) {
+  if (!ios || !instalado) return 0;
+  const alt = retrato ? Math.max(telaAltura, telaLargura) : Math.min(telaAltura, telaLargura);
+  const falta = Math.round(alt - fimDoQuadro);
+  return falta > 0 && falta <= 120 ? falta : 0;
+}

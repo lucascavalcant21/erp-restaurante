@@ -57,3 +57,22 @@ test("pagamento do evento", () => {
   assert.deepEqual(pagamentoDoEvento(ev("a", HOJE, "CONFIRMADO", 1000, [{ valor: 400 }])), { valor: 1000, recebido: 400, falta: 600, quitado: false });
   assert.equal(pagamentoDoEvento(ev("a", HOJE, "CONFIRMADO")).falta, null);
 });
+
+import { resultadoDosEventos } from "./eventos-inicio.mjs";
+
+test("resultado dos eventos: realizado quando lançado, senão o orçado", () => {
+  const eventos = [
+    { id: "a", nome: "Casamento", data_evento: "2026-11-20", funil_status: "FINALIZADO", operacao_detalhes: { resumo: { receita: 10000, lucro: 3000 }, resultado: { receita: 10000, lucro_real: 2500, lancadas: 2 } } },
+    { id: "b", nome: "Aniversário", data_evento: "2026-11-10", funil_status: "EVENTO", operacao_detalhes: { resumo: { receita: 2000, lucro: 3 } } },
+    { id: "c", nome: "Formatura", data_evento: "2026-03-01", funil_status: "FINALIZADO", operacao_detalhes: { resumo: { receita: 5000, lucro: -400 } } },
+    { id: "d", nome: "Futuro", data_evento: "2026-12-20", funil_status: "CONFIRMADO", operacao_detalhes: { resumo: { receita: 1, lucro: 1 } } },
+    { id: "e", nome: "Cancelado", data_evento: "2026-11-05", funil_status: "CANCELADO" },
+    { id: "f", nome: "Proposta", data_evento: "2026-11-06", funil_status: "PROPOSTA ENVIADA" },
+  ];
+  const r = resultadoDosEventos(eventos, "2026-11-28");
+  assert.deepEqual(r.lista.map((x) => [x.id, x.status, x.natureza]), [["a", "lucro", "REAL"], ["b", "empate", "ESTIMATIVA"], ["c", "prejuizo", "ESTIMATIVA"]]);
+  assert.equal(r.mes.eventos, 2);
+  assert.equal(r.mes.resultado, 2503);
+  assert.equal(r.ano.prejuizo, 1);
+  assert.equal(r.ano.resultado, 2103);
+});

@@ -40,7 +40,12 @@ const taxasDaVenda = (v) => pos(v.tributos) + pos(v.comissao) + pos(v.taxa_pagam
  * recibos: recibos de diária ({ data_trabalho, valor_total }).
  * fixosMes: contas fixas + equipe contratada do mês. diasOperacao: dias que abre.
  */
-export function resultadoDosDias({ vendas = [], custoPorFicha = new Map(), variaveisPorMarmita = 0, recibos = [], fixosMes = null, diasOperacao = 0 } = {}) {
+/*
+ * Para quem não tem venda item a item (restaurante com faturamento do dia):
+ * cmvPct = CMV estimado em % da receita (meta de CMV, ESTIMATIVA) e taxasPct =
+ * maquininha + imposto + outras despesas variáveis em % da receita.
+ */
+export function resultadoDosDias({ vendas = [], custoPorFicha = new Map(), variaveisPorMarmita = 0, recibos = [], fixosMes = null, diasOperacao = 0, cmvPct = null, taxasPct = 0 } = {}) {
   const dias = new Map();
   const doDia = (d) => {
     if (!dias.has(d)) dias.set(d, { data: d, marmitas: 0, receita: 0, taxas: 0, cmv: 0, variaveis: 0, extras: 0, semCusto: 0, recibos: 0 });
@@ -52,10 +57,14 @@ export function resultadoDosDias({ vendas = [], custoPorFicha = new Map(), varia
     const x = doDia(d);
     const q = pos(v.quantidade);
     x.marmitas += q;
-    x.receita += receitaDaVenda(v);
-    x.taxas += taxasDaVenda(v);
-    const c = custoPorFicha.get(v.ficha_id);
-    if (c != null && c > 0) x.cmv += q * c; else if (q > 0) x.semCusto += q;
+    const rec = receitaDaVenda(v);
+    x.receita += rec;
+    x.taxas += taxasDaVenda(v) + rec * (pos(taxasPct) / 100);
+    if (cmvPct !== null && cmvPct !== undefined) x.cmv += rec * (pos(cmvPct) / 100);
+    else {
+      const c = custoPorFicha.get(v.ficha_id);
+      if (c != null && c > 0) x.cmv += q * c; else if (q > 0) x.semCusto += q;
+    }
     x.variaveis += q * pos(variaveisPorMarmita);
   }
   for (const r of recibos || []) {
@@ -77,8 +86,11 @@ export function resultadoDosDias({ vendas = [], custoPorFicha = new Map(), varia
       fixos: r2(fixos), margem: r2(margem), resultado: r2(resultado),
       // Sem custo de ficha ou sem os custos fixos, a conta fica otimista: não
       // vira "lucro" (regra: nunca inventar número).
-      status: temFixos && x.semCusto === 0 ? statusDoResultado(resultado, x.receita) : "incompleto",
-      completo: temFixos && x.semCusto === 0,
+      // Dia só com recibo de extra e sem venda lançada: falta a venda, não é
+      // prejuízo de verdade (a venda costuma ser lançada no fim do dia).
+      status: temFixos && x.semCusto === 0 && x.receita > 0 ? statusDoResultado(resultado, x.receita) : "incompleto",
+      semVenda: !(x.receita > 0),
+      completo: temFixos && x.semCusto === 0 && x.receita > 0,
     };
   });
   return { dias: lista, fixosDia: fixosDia === null ? null : r2(fixosDia), temFixos };

@@ -67,7 +67,7 @@ export default function ResultadoDaOperacao({ doMes, versao = 0 }) {
             <p className="text-sm text-white/70">Hoje</p>
             <p className="mt-1 text-3xl font-bold tabular-nums">{dHoje ? brl(dHoje.resultado) : "Sem movimento"}</p>
           </div>
-          {dHoje && <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${COR[dHoje.status]}`}>{ROTULO[dHoje.status]}</span>}
+          {dHoje && <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${COR[dHoje.status]}`}>{dHoje.semVenda ? "Sem venda lançada" : ROTULO[dHoje.status]}</span>}
         </div>
         {dHoje ? (
           <div className="mt-3 space-y-0.5 border-t border-white/15 pt-3 text-xs">

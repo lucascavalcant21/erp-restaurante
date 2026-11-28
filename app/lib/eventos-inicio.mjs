@@ -82,3 +82,35 @@ export function pagamentoDoEvento(e) {
   const recebido = recebidoDe(e);
   return { valor, recebido, falta: valor > 0 ? Math.max(0, valor - recebido) : null, quitado: valor > 0 && recebido >= valor };
 }
+
+/* RESULTADO DOS EVENTOS (dono, 28/11/2026: "criei esse evento, precifiquei
+ * errado e só paguei as contas; esse outro deu lucro"). Eventos que já
+ * aconteceram (data até hoje, não cancelados): lucro do realizado quando o
+ * dono lançou algum gasto real; senão o do orçamento (ESTIMATIVA). Ponto de
+ * equilíbrio: até R$ 5 ou 1% da receita para mais ou para menos.
+ */
+export function resultadoDosEventos(eventos = [], hoje = "") {
+  const tol = (rec) => Math.max(5, Math.abs(Number(rec) || 0) * 0.01);
+  const lista = (Array.isArray(eventos) ? eventos : [])
+    .filter((e) => dia(e) && dia(e) <= hoje && normalizarEtapa(e?.funil_status) !== "CANCELADO")
+    .filter((e) => ["fechamento", "confirmados", "encerrados"].includes(faseDaEtapa(e?.funil_status).id))
+    .map((e) => {
+      const res = e?.operacao_detalhes?.resultado;
+      const resumo = e?.operacao_detalhes?.resumo;
+      const real = res && Number(res.lancadas) > 0;
+      const lucro = real ? Number(res.lucro_real) : resumo && Number.isFinite(Number(resumo.lucro)) ? Number(resumo.lucro) : null;
+      const receita = real ? Number(res.receita) : Number(resumo?.receita ?? e.valor_contratado) || 0;
+      const status = lucro === null ? "incompleto" : lucro > tol(receita) ? "lucro" : lucro < -tol(receita) ? "prejuizo" : "empate";
+      return { id: e.id, nome: e.nome || e.cliente_nome || "Evento", data: dia(e), receita, lucro, natureza: real ? "REAL" : "ESTIMATIVA", status };
+    })
+    .sort((a, b) => b.data.localeCompare(a.data));
+  const resumir = (xs) => {
+    const c = { lucro: 0, prejuizo: 0, empate: 0, incompleto: 0 };
+    for (const x of xs) c[x.status]++;
+    const ok = xs.filter((x) => x.lucro !== null);
+    return { eventos: xs.length, ...c, resultado: Math.round(ok.reduce((s, x) => s + x.lucro, 0) * 100) / 100, receita: Math.round(xs.reduce((s, x) => s + x.receita, 0) * 100) / 100 };
+  };
+  const mes = lista.filter((x) => x.data.slice(0, 7) === String(hoje).slice(0, 7));
+  const ano = lista.filter((x) => x.data.slice(0, 4) === String(hoje).slice(0, 4));
+  return { lista, mes: resumir(mes), ano: resumir(ano) };
+}

@@ -899,7 +899,7 @@ function IngredientesRunner() {
     }
     const { error } = await removerInsumo(insumo.id);
     if (error) {
-      mostrarToast(`Não foi possível remover: ${error}`, "erro");
+      mostrarToast(error, "erro");
       return;
     }
     await carregar();

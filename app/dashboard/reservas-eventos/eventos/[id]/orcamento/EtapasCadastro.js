@@ -151,50 +151,52 @@ export function EtapaExtras({ orc, setOrc, resumo }) {
     musica: "DJ, banda, som, iluminação de pista.",
     outros: "Fretes, limpeza extra, gelo, brindes, qualquer outro custo.",
   };
+  const atual = TIPOS_ESPACO.find((t) => t.id === tipo);
+  // Uma coisa por tela (dono, 28/11/2026): onde é o evento, o total e cada
+  // tipo de gasto recolhido com o valor ao lado.
   return (
-    <div className="space-y-5">
-      <Cartao titulo="Onde vai ser o evento?" descricao="Define se o aluguel do espaço é um custo seu ou um valor que você cobra do cliente.">
-        <div className="grid gap-2 sm:grid-cols-3">
+    <div className="space-y-3">
+      <section className="grid grid-cols-3 gap-2 text-center">
+        {[["Gastos", fmtReais(resumo.extras)], ["Por convidado", resumo.convidados > 0 ? fmtReais(resumo.extras / resumo.convidados) : "—"], ["Aluguel cobrado", resumo.aluguelCobrado > 0 ? fmtReais(resumo.aluguelCobrado) : "—"]].map(([rot, val]) => (
+          <div key={rot} className="min-w-0 rounded-xl border border-hf-border bg-hf-surface p-2"><p className="truncate text-[11px] font-semibold text-hf-muted">{rot}</p><p className="truncate text-sm font-black tabular-nums text-hf-text">{val}</p></div>
+        ))}
+      </section>
+      <section className="rounded-2xl border border-hf-border bg-hf-surface p-3">
+        <p className="mb-2 text-[15px] font-bold text-hf-text">Onde vai ser?</p>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-hf-elevated p-1" role="radiogroup" aria-label="Onde vai ser o evento">
           {TIPOS_ESPACO.map((t) => (
-            <button key={t.id} type="button" aria-pressed={tipo === t.id} onClick={() => mudarEspaco({ tipo: t.id })}
-              className={`min-h-[64px] rounded-xl border px-3 py-2 text-left ${tipo === t.id ? "border-hf-menu bg-hf-menu text-white" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}>
-              <span className="block text-sm font-black">{t.rotulo}</span>
-              <span className={`block text-xs font-medium ${tipo === t.id ? "text-white/80" : "text-slate-500"}`}>{t.ajuda}</span>
-            </button>
+            <button key={t.id} type="button" role="radio" aria-checked={tipo === t.id} onClick={() => mudarEspaco({ tipo: t.id })}
+              className={`min-h-[44px] rounded-lg px-1 text-[13px] font-semibold leading-tight ${tipo === t.id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>{t.rotulo}</button>
           ))}
         </div>
+        {atual?.ajuda && <p className="mt-2 text-xs text-hf-text-2">{atual.ajuda}</p>}
         {tipo === "proprio" && (
-          <div className="mt-4">
-            <Campo rotulo="Quanto vou cobrar do cliente pelo aluguel do espaço" ajuda="Entra na receita do evento e aparece no orçamento do cliente. Deixe vazio se o espaço já está incluso no valor por pessoa.">
+          <div className="mt-3">
+            <Campo rotulo="Cobrar do cliente pelo espaço" ajuda="Vazio = já incluso no valor por pessoa.">
               <Numero valor={orc.espaco?.valor_cobrado ?? ""} onChange={(v) => mudarEspaco({ valor_cobrado: v })} prefixo="R$" placeholder="0,00" />
             </Campo>
           </div>
         )}
-      </Cartao>
+      </section>
       {CATEGORIAS_EXTRAS.map((c) => {
         const itens = orc.extras.filter((x) => (x.categoria || "outros") === c.id);
         const total = resumo.extrasPorCategoria.find((x) => x.id === c.id)?.valor || 0;
         return (
-          <Cartao key={c.id} titulo={rotuloDaCategoria(c, orc)} acoes={total > 0 && <span className="text-sm font-black tabular-nums text-slate-900">{fmtReais(total)}</span>}
-            descricao={descricoes[c.id]}>
+          <Acordeao key={c.id} titulo={rotuloDaCategoria(c, orc)} valor={total > 0 ? fmtReais(total) : itens.length ? "R$ 0,00" : "—"} aberto={itens.length > 0 && !(total > 0)}>
+            <p className="mb-2 text-xs text-hf-text-2">{descricoes[c.id]}</p>
             <ul className="space-y-2">
               {itens.map((x) => (
-                <li key={x.id} className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
-                  <Campo rotulo="Descrição" className="min-w-0 flex-1 basis-full sm:basis-auto"><Texto valor={x.descricao} onChange={(v) => mudar(x.id, { descricao: v })} placeholder={c.id === "decoracao" ? "Ex.: arranjos de mesa, painel, balões" : rotuloDaCategoria(c, orc)} /></Campo>
-                  <Campo rotulo="Valor" className="w-40 flex-1 sm:flex-none"><Numero valor={x.valor} onChange={(v) => mudar(x.id, { valor: v })} prefixo="R$" placeholder="0,00" /></Campo>
+                <li key={x.id} className="flex items-end gap-2">
+                  <Campo rotulo="Descrição" className="min-w-0 flex-1"><Texto valor={x.descricao} onChange={(v) => mudar(x.id, { descricao: v })} placeholder={c.id === "decoracao" ? "Ex.: arranjos de mesa" : rotuloDaCategoria(c, orc)} /></Campo>
+                  <Campo rotulo="Valor" className="w-32 shrink-0"><Numero valor={x.valor} onChange={(v) => mudar(x.id, { valor: v })} prefixo="R$" placeholder="0,00" /></Campo>
                   <BotaoRemover rotulo={`Remover ${x.descricao || c.rotulo}`} onClick={() => setOrc((o) => ({ ...o, extras: o.extras.filter((y) => y.id !== x.id) }))} />
                 </li>
               ))}
             </ul>
             <div className={itens.length ? "mt-3" : ""}><BotaoAdicionar onClick={() => adicionar(c.id)}>{rotuloDaCategoria(c, orc)}</BotaoAdicionar></div>
-          </Cartao>
+          </Acordeao>
         );
       })}
-      <Cartao>
-        <LinhaValor forte rotulo="Total de gastos do evento (espaço, decoração, música e outros)" valor={fmtReais(resumo.extras)} />
-        {resumo.aluguelCobrado > 0 && <LinhaValor rotulo="Aluguel do meu espaço (cobrado do cliente)" valor={fmtReais(resumo.aluguelCobrado)} tom="text-emerald-700" />}
-        {resumo.convidados > 0 && <LinhaValor rotulo="Por convidado" valor={fmtReais(resumo.extras / resumo.convidados)} />}
-      </Cartao>
     </div>
   );
 }
@@ -242,16 +244,29 @@ export function EtapaCliente({ orc, setOrc, unidadeAtiva, historico = [] }) {
   const c = orc.cliente;
   const mudar = (m) => setOrc((o) => ({ ...o, cliente: { ...o.cliente, ...m } }));
   return (
-    <div className="space-y-5">
-      <Cartao titulo="Dados do cliente e do evento" descricao="Aparecem no orçamento que o cliente recebe.">
-        <div className="mb-4"><BuscaCliente unidadeAtiva={unidadeAtiva} onEscolher={(x) => mudar({ cliente_id: x.id, cliente_nome: x.nome || "", cliente_telefone: mascaraTelefone(x.telefone || "") })} /></div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Campo rotulo="Nome do cliente"><Texto valor={c.cliente_nome} onChange={(v) => mudar({ cliente_nome: v, cliente_id: null })} placeholder="Maria Souza" autoComplete="off" /></Campo>
-          <Campo rotulo="WhatsApp do cliente" ajuda="Com DDD. É para onde o orçamento vai."><Texto valor={c.cliente_telefone} onChange={(v) => mudar({ cliente_telefone: mascaraTelefone(v) })} placeholder="(81) 99999-9999" inputMode="tel" autoComplete="off" /></Campo>
-          <Campo rotulo="Nome do evento" className="sm:col-span-2"><Texto valor={c.nome_evento} onChange={(v) => mudar({ nome_evento: v })} placeholder="Aniversário de 30 anos" /></Campo>
-          {/* Categoria (dono, 21/11/2026): separa os eventos no calendário. Uso interno. */}
-          <div className="sm:col-span-2">
-            <p className="mb-1.5 text-xs font-bold text-slate-600">Categoria do evento</p>
+    <div className="space-y-3">
+      {/* Uma coisa por bloco (dono, 28/11/2026): quem, quando e quantos; o resto recolhido. */}
+      <section className="space-y-3 rounded-2xl border border-hf-border bg-hf-surface p-3">
+        <p className="text-[15px] font-bold text-hf-text">Cliente</p>
+        <BuscaCliente unidadeAtiva={unidadeAtiva} onEscolher={(x) => mudar({ cliente_id: x.id, cliente_nome: x.nome || "", cliente_telefone: mascaraTelefone(x.telefone || "") })} />
+        <Campo rotulo="Nome do cliente"><Texto valor={c.cliente_nome} onChange={(v) => mudar({ cliente_nome: v, cliente_id: null })} placeholder="Maria Souza" autoComplete="off" /></Campo>
+        <Campo rotulo="WhatsApp (com DDD)"><Texto valor={c.cliente_telefone} onChange={(v) => mudar({ cliente_telefone: mascaraTelefone(v) })} placeholder="(81) 99999-9999" inputMode="tel" autoComplete="off" /></Campo>
+        <Campo rotulo="Nome do evento"><Texto valor={c.nome_evento} onChange={(v) => mudar({ nome_evento: v })} placeholder="Aniversário de 30 anos" /></Campo>
+      </section>
+      <section className="space-y-3 rounded-2xl border border-hf-border bg-hf-surface p-3">
+        <p className="text-[15px] font-bold text-hf-text">Quando e quantos</p>
+        <Campo rotulo="Data"><input type="date" value={c.data_evento || ""} onChange={(e) => mudar({ data_evento: e.target.value })} className={`${inputData} min-w-0 appearance-none`} /></Campo>
+        <div className="grid grid-cols-2 gap-2">
+          <Campo rotulo="Pessoas"><Numero valor={c.convidados || ""} onChange={(v) => mudar({ convidados: v })} placeholder="100" /></Campo>
+          <Campo rotulo="Destas, crianças"><Numero valor={c.criancas || ""} onChange={(v) => mudar({ criancas: v })} placeholder="0" /></Campo>
+          <Campo rotulo="Início"><input type="time" value={c.hora_inicio || ""} onChange={(e) => mudar({ hora_inicio: e.target.value })} className={`${inputData} min-w-0 appearance-none`} /></Campo>
+          <Campo rotulo="Término"><input type="time" value={c.hora_fim || ""} onChange={(e) => mudar({ hora_fim: e.target.value })} className={`${inputData} min-w-0 appearance-none`} /></Campo>
+        </div>
+      </section>
+      <Acordeao titulo="Categoria, local e pagamento" valor={[c.categoria, c.forma_pagamento].filter(Boolean).join(" · ") || null}>
+        <div className="space-y-3">
+          <div>
+            <p className="mb-1.5 text-xs font-bold text-slate-600">Categoria (uso interno)</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Categoria do evento">
               {CATEGORIAS_EVENTO.map((cat) => (
                 <button key={cat} type="button" role="radio" aria-checked={c.categoria === cat} onClick={() => mudar({ categoria: c.categoria === cat ? "" : cat })}
@@ -259,21 +274,14 @@ export function EtapaCliente({ orc, setOrc, unidadeAtiva, historico = [] }) {
               ))}
             </div>
           </div>
-          <Campo rotulo="Data do evento"><input type="date" value={c.data_evento || ""} onChange={(e) => mudar({ data_evento: e.target.value })} className={inputData} /></Campo>
-          <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="Total de pessoas"><Numero valor={c.convidados || ""} onChange={(v) => mudar({ convidados: v })} placeholder="100" /></Campo>
-            <Campo rotulo="Destas, crianças" ajuda="Preço e consumo em Custos e preço."><Numero valor={c.criancas || ""} onChange={(v) => mudar({ criancas: v })} placeholder="0" /></Campo>
-          </div>
-          <Campo rotulo="Início"><input type="time" value={c.hora_inicio || ""} onChange={(e) => mudar({ hora_inicio: e.target.value })} className={inputData} /></Campo>
-          <Campo rotulo="Término"><input type="time" value={c.hora_fim || ""} onChange={(e) => mudar({ hora_fim: e.target.value })} className={inputData} /></Campo>
-          <Campo rotulo="Local do evento" className="sm:col-span-2"><Texto valor={c.local_evento} onChange={(v) => mudar({ local_evento: v })} placeholder="No restaurante, ou o endereço" /></Campo>
+          <Campo rotulo="Local"><Texto valor={c.local_evento} onChange={(v) => mudar({ local_evento: v })} placeholder="No restaurante, ou o endereço" /></Campo>
           <Campo rotulo="Forma de pagamento"><Selecao valor={c.forma_pagamento} onChange={(v) => mudar({ forma_pagamento: v })} opcoes={[["", "A combinar"], ...FORMAS_PAGAMENTO.map((f) => [f, f]), ["50% de sinal + 50% no dia", "50% de sinal + 50% no dia"]]} /></Campo>
-          <Campo rotulo="Observações para o cliente" className="sm:col-span-2">
-            <textarea value={c.observacoes || ""} onChange={(e) => mudar({ observacoes: e.target.value })} rows={3} placeholder="Ex.: inclui louça e toalhas."
-              className="w-full rounded-xl border border-slate-300 p-3 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500" />
-          </Campo>
         </div>
-      </Cartao>
+      </Acordeao>
+      <Acordeao titulo="Observações para o cliente" valor={c.observacoes ? "preenchido" : null}>
+        <textarea value={c.observacoes || ""} onChange={(e) => mudar({ observacoes: e.target.value })} rows={3} placeholder="Ex.: inclui louça e toalhas." aria-label="Observações para o cliente"
+          className="w-full rounded-xl border border-slate-300 p-3 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500" />
+      </Acordeao>
       {historico.length > 0 && (
         <Cartao titulo={<span className="flex items-center gap-2"><History size={18} className="text-emerald-600" /> Outros eventos deste cliente</span>}>
           <ul className="divide-y divide-slate-100">

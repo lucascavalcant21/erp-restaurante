@@ -397,10 +397,28 @@ export async function fetchHistoricoPrecos(unidadeId, insumoId = null) {
 }
 
 // Preserva vínculos, saldos e histórico; não remove dependências em cascata.
+// O registro de estoque vazio (saldo zero e nenhum movimento) não é histórico:
+// sai junto, senão a exclusão travava com um erro técnico (dono, 28/11/2026).
 export async function removerInsumo(id) {
   if (!isSupabaseReady()) return { error: "Offline" };
+  const contar = async (tabela) => {
+    const { count, error } = await supabase.from(tabela).select("id", { count: "exact", head: true }).eq("insumo_id", id);
+    return error ? null : count || 0;
+  };
+  const [movs, compras, contagens] = await Promise.all([contar("estoque_movimentacoes_multi"), contar("compras_itens"), contar("estoque_contagens_itens")]);
+  if (movs === null || compras === null || contagens === null) return { error: "Não consegui conferir o histórico. Tente de novo." };
+  if (movs + compras + contagens > 0) return { error: "Tem histórico de estoque ou de compras. Para não perder esse histórico, ele não pode ser excluído." };
+  const { data: itens, error: erroItens } = await supabase.from("estoque_itens").select("id, quantidade_atual").eq("insumo_id", id);
+  if (erroItens) return { error: "Não consegui conferir o estoque. Tente de novo." };
+  if ((itens || []).some((i) => Math.abs(Number(i.quantidade_atual) || 0) > 0.000001)) return { error: "Ainda tem saldo no estoque. Zere o saldo pelo estoque antes de excluir." };
+  if ((itens || []).length) {
+    const { error: e1 } = await supabase.from("estoque_itens").delete().eq("insumo_id", id).eq("quantidade_atual", 0);
+    if (e1) return { error: "Não consegui tirar o registro vazio do estoque." };
+  }
   const { error } = await supabase.from("insumos").delete().eq("id", id);
-  return { error: error ? "Não foi possível excluir. Preserve ingredientes com fichas, saldo ou histórico: " + error.message : null };
+  if (!error) return { error: null };
+  if (/fichas_ingredientes/.test(error.message || "")) return { error: "Está em uma ficha técnica. Tire das fichas antes de excluir." };
+  return { error: "Não foi possível excluir: ainda está ligado a outro registro (ficha, estoque ou compra)." };
 }
 
 export async function fetchFichas(unidadeId, dept) {

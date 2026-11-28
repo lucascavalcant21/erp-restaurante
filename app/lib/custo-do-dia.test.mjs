@@ -90,6 +90,18 @@ test("descontos do app: promoção da loja e taxas por pedido viram % do pedido 
   assert.equal(Number(d.pct.toFixed(2)), Number((30 + 9 + 8.9 + 3.2 + 5 + 25.2527).toFixed(2)));
 });
 
+test("descontos do app: com a taxa média, ela substitui as taxas separadas", () => {
+  const app = { nome: "99", taxaMediaPct: 25, descontoLojaPct: 5, regras: [
+    { nome: "Comissão", tipo: "percentual", valor: 8.9 },
+    { nome: "Taxa por pedido", tipo: "fixo_pedido", valor: 5.49 },
+  ] };
+  const d = descontosDaVenda(params, app, { ticketMedio: 45.5 });
+  assert.equal(d.pct, 30 + 9 + 25);
+  assert.equal(d.usaMedia, true);
+  assert.equal(d.fixosSemTicket, false);
+  assert.deepEqual(d.partes.map((p) => p.rotulo), ["CMV (meta)", "Imposto", "Taxa média do app (99)"]);
+});
+
 test("extras do dia: só os recibos com a data de hoje; o mês fica de referência", () => {
   const recibos = [
     { id: 1, colaborador_id: "c", valor_total: 130, data_trabalho: "2026-11-28", pagamento_realizado: false },

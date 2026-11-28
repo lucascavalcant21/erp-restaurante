@@ -23,6 +23,7 @@ import { fetchColaboradores, fetchRecibosPrestacaoUnidade } from "../../../lib/r
 import { custoDoDia, oQueAVendaPagou, extrasDoDia } from "../../../lib/custo-do-dia.mjs";
 import { regrasDoCanalDelivery } from "../../../lib/financeiro/motor/canais.mjs";
 import { supabase, isSupabaseReady } from "../../../lib/supabase";
+import { salvarTaxaMediaDoCanal } from "../../../lib/marmitaria/dados";
 
 const brl = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const brlC = (c) => brl((Number(c) || 0) / 100);
@@ -83,6 +84,11 @@ export default function CustoDoDiaPage() {
   const [equipe, setEquipe] = useState([]);
   const [recibos, setRecibos] = useState([]);
   const [ticket, setTicket] = useState("");
+  const [cfgUnidade, setCfgUnidade] = useState(null);
+  const [media, setMedia] = useState("");
+  const [salvandoMedia, setSalvandoMedia] = useState(false);
+  const [avisoMedia, setAvisoMedia] = useState("");
+  const [versaoApps, setVersaoApps] = useState(0);
   const [apps, setApps] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
@@ -115,14 +121,25 @@ export default function CustoDoDiaPage() {
       const linhas = (data || []).filter((l) => Array.isArray(l.canais) && l.canais.length);
       const cfg = linhas.find((l) => l.unidade_id === unidadeAtiva) || linhas[0];
       if (!cfg) return;
+      setCfgUnidade(cfg.unidade_id);
       setApps(cfg.canais
         .filter((c) => c && (c.ativo !== false || (c.comissao_pct !== null && c.comissao_pct !== undefined && c.comissao_pct !== "")))
         .map((c) => regrasDoCanalDelivery(c, Number(cfg.tributos_pct) || 0)));
     });
-  }, [unidadeAtiva]);
+  }, [unidadeAtiva, versaoApps]);
 
   const canal = canalId === "salao" ? null : apps.find((a) => String(a.id) === canalId) || null;
-  useEffect(() => { setTicket(lerTicket(canalId)); }, [canalId]);
+  useEffect(() => { setTicket(lerTicket(canalId)); setAvisoMedia(""); }, [canalId]);
+  useEffect(() => { setMedia(canal?.taxaMediaPct ? String(canal.taxaMediaPct) : ""); }, [canal?.id, canal?.taxaMediaPct]);
+  const gravarMedia = async () => {
+    if (!canal || !cfgUnidade) return;
+    setSalvandoMedia(true); setAvisoMedia("");
+    const r = await salvarTaxaMediaDoCanal(cfgUnidade, canal.id, media === "" ? null : Number(media));
+    setSalvandoMedia(false);
+    if (r.error) { setAvisoMedia(r.error); return; }
+    setAvisoMedia("Taxa média salva.");
+    setVersaoApps((v) => v + 1);
+  };
   const extras = useMemo(() => extrasDoDia(recibos, equipe, hojeISO()), [recibos, equipe]);
   const r = useMemo(() => custoDoDia({ params, colaboradores: equipe, extrasHoje: extras.total, canal, ticketMedio: Number(ticket) || 0 }),
     [params, equipe, extras.total, canal, ticket]);
@@ -159,7 +176,30 @@ export default function CustoDoDiaPage() {
               </button>
             ))}
           </div>
-          {canal && (r.descontos.fixosPorPedido > 0 || ticket) ? (
+          {canal ? (
+            <div className="rounded-xl border border-hf-border bg-hf-surface p-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0 text-sm text-hf-text">
+                  Taxa média do {canal.nome}
+                  <span className="block text-xs text-hf-muted">Tudo o que o app leva de cada venda, como no extrato: comissão, pagamento, entrega e promoção.</span>
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <CampoDecimal value={media} onChange={(e) => setMedia(e.target.value)} placeholder="0,0"
+                    className="min-h-[48px] w-20 rounded-xl border border-hf-border bg-hf-bg px-3 text-right text-base tabular-nums text-hf-text" />
+                  <span className="text-sm text-hf-muted">%</span>
+                </div>
+              </div>
+              {String(canal.taxaMediaPct || "") !== String(media) ? (
+                <button type="button" onClick={gravarMedia} disabled={salvandoMedia}
+                  className="mt-2 min-h-[44px] w-full rounded-xl bg-hf-menu text-sm font-semibold text-white disabled:opacity-60">
+                  {salvandoMedia ? "Salvando…" : "Salvar taxa média"}
+                </button>
+              ) : null}
+              {avisoMedia ? <p className="mt-2 text-xs text-hf-muted">{avisoMedia}</p> : null}
+              {!canal.taxaMediaPct ? <p className="mt-2 text-xs text-hf-muted">Sem taxa média, a conta usa as taxas separadas do cadastro do Delivery.</p> : null}
+            </div>
+          ) : null}
+          {canal && !r.descontos.usaMedia && (r.descontos.fixosPorPedido > 0 || ticket) ? (
             <label className="flex items-center justify-between gap-3 rounded-xl border border-hf-border bg-hf-surface p-3">
               <span className="min-w-0 text-sm text-hf-text">
                 Pedido médio no {canal.nome}

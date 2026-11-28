@@ -137,7 +137,10 @@ export const MODELOS_CANAL = [
 // As quatro formas de vender que o dono usa; o WhatsApp entra se ele quiser.
 export const PLATAFORMAS_PADRAO = ["ifood", "99food", "keeta", "balcao"];
 
-const CAMPOS_PCT = ["comissao_pct", "taxa_pagamento_pct", "promocao_pct", "desconto_entrega_pct"];
+// taxa_media_pct (dono, 28/11/2026): "no 99 eles me cobram em média 25%, no
+// Keeta 20%, no iFood 26%, então tem que ter sempre uma média". Tudo o que o
+// app leva de um pedido, em %, como o dono vê no extrato. Usada no Custo por dia.
+const CAMPOS_PCT = ["comissao_pct", "taxa_pagamento_pct", "promocao_pct", "desconto_entrega_pct", "taxa_media_pct"];
 const CAMPOS_RS = ["taxa_fixa_pedido", "entrega_subsidiada_pedido", "taxa_entrega_cliente"];
 
 /**
@@ -198,7 +201,7 @@ export function novoPlanoDoCanal(canal, usados = []) {
   while (ids.has(`${plataforma}_p${n}`)) n++;
   return {
     ...normalizarCanal({ id: `${plataforma}_p${n}`, nome: `${MODELOS_CANAL.find((m) => m.id === plataforma)?.nome || base.nome.split(" · ")[0]} · Plano ${n}`, plataforma, comissao_base: base.comissao_base }),
-    comissao_pct: "", taxa_pagamento_pct: "", taxa_fixa_pedido: "", entrega_subsidiada_pedido: "", taxa_entrega_cliente: "", desconto_entrega_pct: "", promocao_pct: "", itens_por_pedido: base.itens_por_pedido,
+    comissao_pct: "", taxa_pagamento_pct: "", taxa_fixa_pedido: "", entrega_subsidiada_pedido: "", taxa_entrega_cliente: "", desconto_entrega_pct: "", promocao_pct: "", taxa_media_pct: "", itens_por_pedido: base.itens_por_pedido,
   };
 }
 
@@ -220,7 +223,7 @@ export function validarCanal(c) {
 }
 
 function rotuloCampo(k) {
-  return ({ comissao_pct: "Comissão", taxa_pagamento_pct: "Taxa de pagamento", promocao_pct: "Promoção custeada" })[k] || k;
+  return ({ comissao_pct: "Comissão", taxa_pagamento_pct: "Taxa de pagamento", promocao_pct: "Promoção custeada", taxa_media_pct: "Taxa média do app" })[k] || k;
 }
 
 /**

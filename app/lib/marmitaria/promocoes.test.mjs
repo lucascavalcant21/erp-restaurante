@@ -92,3 +92,11 @@ test("custos variáveis por marmita (gás, talher…) saem do lucro do pedido", 
   assert.equal(com.extras, 1);
   assert.equal(Math.round((sem.lucro - com.lucro) * 100) / 100, 1);
 });
+
+test("combo: preço fixo por plataforma", async () => {
+  const { normalizarCombo, precoDoComboNoCanal } = await import("./promocoes.mjs");
+  const c = normalizarCombo({ modelo: "comida_bebida", preco: "30", precos_canal: { ifood: "36", keeta: "" } });
+  assert.deepEqual(c.precos_canal, { ifood: "36" });
+  assert.equal(precoDoComboNoCanal(c, "ifood"), "36");
+  assert.equal(precoDoComboNoCanal(c, "balcao"), "30");
+});

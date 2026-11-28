@@ -144,7 +144,15 @@ export function normalizarCombo(c = {}) {
     // Por posição: "só sobremesas" tem duas vagas do mesmo grupo.
     itens: modelo.grupos.map((g, i) => ({ grupo: g, id: (c.itens || [])[i]?.grupo === g ? c.itens[i].id : (c.itens || []).find((x) => x.grupo === g)?.id || "" })),
     preco: c.preco === "" || c.preco == null ? "" : String(c.preco),
+    // Preço fixo por plataforma (dono, 28/11/2026): vazio = o preço do combo.
+    precos_canal: Object.fromEntries(Object.entries(c.precos_canal || {}).filter(([k, v]) => k && String(v ?? "").trim() !== "").map(([k, v]) => [String(k), String(v)])),
   };
+}
+
+/** Preço do combo numa plataforma: o fixo dela, senão o preço do combo. */
+export function precoDoComboNoCanal(combo, canalId) {
+  const fixo = combo?.precos_canal?.[canalId];
+  return fixo != null && String(fixo).trim() !== "" ? String(fixo) : String(combo?.preco ?? "");
 }
 
 /** Itens do combo resolvidos no catálogo (null se algum espaço está vazio). */

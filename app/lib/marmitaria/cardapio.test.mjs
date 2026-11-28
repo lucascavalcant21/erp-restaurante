@@ -131,3 +131,8 @@ test("equipe: parte fixa e extras/diárias, só a fração da marmitaria", async
     { custoTotal: 500, extras: 0, marmitaria: 0 },         // só restaurante
   ]), [{ nome: "Equipe fixa", valor: 2500 }, { nome: "Extras e diárias", valor: 900 }]);
 });
+
+test("canais: desligado com taxa média entra como simulado", () => {
+  const lista = canaisDoCardapio({ canais: [{ id: "99", nome: "99", ativo: true }, { id: "ifood", nome: "iFood", ativo: false, taxa_media_pct: 26 }, { id: "x", nome: "X", ativo: false }] });
+  assert.deepEqual(lista.map((c) => [c.id, !!c.simulado]), [["99", false], ["ifood", true]]);
+});

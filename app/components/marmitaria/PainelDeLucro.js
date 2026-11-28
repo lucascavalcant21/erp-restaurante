@@ -15,9 +15,7 @@ import MetasDoNegocio from "./MetasDoNegocio";
 import { rotuloDoLucro } from "../../lib/marmitaria/cardapio.mjs";
 import { Abas, Aviso, Botao, Campo, Secao, Selo, brl, inputCls, lerNumero, markupPctTxt, pctTxt } from "./ui";
 import { fetchVendas } from "../../lib/marmitaria/dados";
-import { MODELOS_COMBO, normalizarCombo } from "../../lib/marmitaria/promocoes.mjs";
-import { compararPromocoes, painelDeLucro, sugerirCombos } from "../../lib/marmitaria/painel-lucro.mjs";
-import { salvarCombosMarmitaria } from "../../lib/parametros";
+import { compararPromocoes, painelDeLucro } from "../../lib/marmitaria/painel-lucro.mjs";
 import { somarDiasIso } from "../../lib/cmv-real.mjs";
 
 const chip = (ativo) => `min-h-[40px] rounded-xl border px-3 text-sm font-bold transition ${ativo ? "border-hf-accent bg-hf-accent text-hf-accent-fg" : "border-hf-border bg-hf-surface text-hf-text-2 hover:bg-hf-elevated"}`;
@@ -76,63 +74,6 @@ function MudancasDeCusto({ mudancas }) {
             );
           })}
         </ul>
-      )}
-    </Secao>
-  );
-}
-
-function Sugestoes({ catalogo, comum, alvoPct, combos, setCombos, unidadeId }) {
-  const [modeloId, setModeloId] = useState(MODELOS_COMBO[0].id);
-  const [desconto, setDesconto] = useState(10);
-  const [msg, setMsg] = useState(null);
-  const r = useMemo(() => sugerirCombos({ catalogo, modeloId, comum, descontoPct: desconto, alvoPct }), [catalogo, modeloId, comum, desconto, alvoPct]);
-  const nomes = (c) => c.itens.map((i) => i.nome).join(" + ");
-
-  async function usar(c) {
-    const novo = normalizarCombo({ nome: nomes(c), modelo: c.modelo, itens: c.itens.map((i) => ({ grupo: i.grupo, id: i.id })), preco: String(c.preco).replace(".", ",") });
-    const lista = [...combos, novo];
-    setMsg(null);
-    const res = await salvarCombosMarmitaria(unidadeId, lista);
-    if (res?.error) { setMsg({ tipo: "alerta", texto: `Não foi possível salvar: ${res.error}` }); return; }
-    setCombos(lista);
-    setMsg({ tipo: "info", texto: `${novo.nome} entrou no Cardápio.` });
-  }
-
-  return (
-    <Secao titulo="Sugestões de combos" subtitulo={alvoPct == null ? "Testa todas as combinações que têm preço e custo." : `Testa todas as combinações que têm preço e custo, para manter ${pctTxt(alvoPct)} de lucro.`}
-      direita={<Selo natureza="simulacao" />}>
-      <div className="flex flex-wrap gap-2">
-        {MODELOS_COMBO.map((m) => <button key={m.id} type="button" className={chip(m.id === modeloId)} onClick={() => setModeloId(m.id)}>{m.rotulo}</button>)}
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-bold text-hf-text-2">Desconto sobre a soma</span>
-        {[0, 5, 10, 15, 20].map((d) => <button key={d} type="button" className={chip(d === desconto)} onClick={() => setDesconto(d)}>{d}%</button>)}
-      </div>
-      {!r.total ? <p className="mt-3 text-sm text-hf-text-2">DADOS INSUFICIENTES: faltam itens com preço e custo para esse tipo de combo, ou as taxas da plataforma.</p> : (
-        <div className="mt-3 space-y-3">
-          <p className="text-xs font-black uppercase tracking-wide text-hf-muted">Melhores opções</p>
-          <ul className="space-y-2">
-            {r.melhores.map((c) => (
-              <li key={c.id} className="rounded-2xl border border-hf-border p-3">
-                <p className="text-sm font-bold text-hf-text">{nomes(c)}</p>
-                <p className="text-sm text-hf-text-2">Venda por <b className="tabular-nums text-hf-text">{brl(c.preco)}</b> (separado {brl(c.soma)}) e sobram <b className={`tabular-nums ${corLucro(c.lucro)}`}>{brl(c.lucro)}</b>, {pctTxt(c.lucroPct)}.</p>
-                {alvoPct != null && !c.noAlvo && c.precoParaAlvo != null && <p className="text-xs font-semibold text-hf-warning">Para manter {pctTxt(alvoPct)}, o preço seria {brl(c.precoParaAlvo)}.</p>}
-                <Botao variante="secundario" className="mt-2" type="button" onClick={() => usar(c)}>Colocar no Cardápio</Botao>
-              </li>
-            ))}
-          </ul>
-          {r.piores.length > 0 && <>
-            <p className="text-xs font-black uppercase tracking-wide text-hf-muted">Evite</p>
-            <ul className="space-y-2">
-              {r.piores.map((c) => (
-                <li key={c.id} className="rounded-2xl border-l-4 border-l-hf-danger bg-hf-elevated/60 p-3 text-sm text-hf-text-2">
-                  <b className="text-hf-text">{nomes(c)}</b>: por {brl(c.preco)} {c.lucro < 0 ? "dá prejuízo de" : "sobram só"} <b className={`tabular-nums ${corLucro(c.lucro)}`}>{brl(Math.abs(c.lucro))}</b>. Melhor fazer {nomes(r.melhores[0])}.
-                </li>
-              ))}
-            </ul>
-          </>}
-          {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
-        </div>
       )}
     </Secao>
   );
@@ -226,7 +167,10 @@ export default function PainelDeLucro({ abaInicial = "painel" }) {
           </> : <p className="text-sm text-hf-text-2">Faltam itens com preço e custo para comparar.</p>}
         </Secao>
 
-        <Sugestoes catalogo={catalogo} comum={comum} alvoPct={alvoPct} combos={combos} setCombos={setCombos} unidadeId={unidadeId} />
+        {/* As sugestões de combo foram para o módulo Combos (dono, 28/11/2026). */}
+        <a href="/dashboard/marmitaria/marmitas/combos?aba=sugestoes" className="flex min-h-[56px] items-center justify-between rounded-2xl border border-hf-border bg-hf-surface px-4 text-sm font-bold text-hf-text">
+          Sugestões de combos, com o lucro em cada plataforma <span aria-hidden="true">→</span>
+        </a>
       </>}
       </>}
     </div>

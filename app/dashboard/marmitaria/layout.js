@@ -19,13 +19,14 @@ import { Aviso } from "../../components/marmitaria/ui";
 import { MSG_MIGRACAO } from "../../lib/marmitaria/dados";
 import CabecalhoTela from "../../components/ui/CabecalhoTela";
 import { BarraDeAreas } from "../../components/gerencial/PainelGerencial";
-import { BadgeDollarSign, BarChart3, Boxes, Calculator, Droplets, Scale, Soup, Wheat, CheckCircle2, CupSoda, ChefHat, ClipboardList, Gauge, GraduationCap, Home, Layers, Package, Percent, Receipt, Settings, ShoppingCart, Smartphone, Store, TrendingUp, Users, Wallet, Warehouse } from "lucide-react";
+import { BadgeDollarSign, PiggyBank, BarChart3, Boxes, Calculator, Droplets, Scale, Soup, Wheat, CheckCircle2, CupSoda, ChefHat, ClipboardList, Gauge, GraduationCap, Home, Layers, Package, Percent, Receipt, Settings, ShoppingCart, Smartphone, Store, TrendingUp, Users, Wallet, Warehouse } from "lucide-react";
 
 const FICHA = "/dashboard/marmitaria/marmitas";
 const ESTOQUE = "/dashboard/marmitaria/estoque";
 // Dia a dia (depois da sequência concluída).
 const AREAS = [
   { href: "/dashboard/marmitaria", rotulo: "Início", exato: true, icone: Home },
+  { href: "/dashboard/marmitaria/custo-do-dia", rotulo: "Custo por dia", icone: PiggyBank },
   { href: `${FICHA}/simulador`, rotulo: "Simulador e apps", icone: Calculator },
   { href: `${FICHA}/lucro`, rotulo: "Vendas e faturamento", icone: TrendingUp },
   { href: `${ESTOQUE}/cozinha`, rotulo: "Produção do dia", tambem: [`${ESTOQUE}/producoes`], icone: ChefHat },
@@ -34,7 +35,7 @@ const AREAS = [
   { href: `${ESTOQUE}/bases`, rotulo: "Estoque de bases", icone: Layers },
   { href: FICHA, rotulo: "Ficha técnica", exceto: [`${FICHA}/cardapio`, `${FICHA}/combos`, `${FICHA}/bebidas`, `${FICHA}/embalagens`, `${FICHA}/lucro`, `${FICHA}/simulador`, `${FICHA}/processos`, `${FICHA}/produtos`, `${FICHA}/organizador`, `${FICHA}/salmouras`, `${FICHA}/empanados`, `${FICHA}/posicionamento`, `${FICHA}/molhos`], icone: ClipboardList },
   { href: `${FICHA}/cardapio`, rotulo: "Precificação", icone: BadgeDollarSign },
-  { href: `${FICHA}/combos`, rotulo: "Combos e descontos", icone: Percent },
+  { href: `${FICHA}/combos`, rotulo: "Combos", icone: Percent },
   { href: `${FICHA}/organizador`, rotulo: "Organizador de plataforma", icone: Smartphone },
   { href: "/dashboard/marmitaria/concorrentes", rotulo: "Concorrentes", icone: Store },
   { href: `${FICHA}/processos`, rotulo: "Guia de montagem", icone: Layers },
@@ -74,6 +75,7 @@ function areasDaJornada(jornada) {
     { href: ESTOQUE, rotulo: "Estoque", exceto: [`${ESTOQUE}/compras`, `${ESTOQUE}/producoes`, `${ESTOQUE}/cozinha`, `${ESTOQUE}/bases`], icone: Warehouse },
   { href: `${ESTOQUE}/bases`, rotulo: "Estoque de bases", icone: Layers },
     // ferramentas que valem desde o começo (dono, 17/11/2026: "onde está o simulador?")
+    { href: "/dashboard/marmitaria/custo-do-dia", rotulo: "Custo por dia", icone: PiggyBank },
     { href: `${FICHA}/simulador`, rotulo: "Simulador e apps", icone: Calculator },
     { href: "/dashboard/marmitaria/financeiro/gastos", rotulo: "Gastos e rendimento", icone: Receipt },
     { href: "/dashboard/marmitaria/concorrentes", rotulo: "Concorrentes", icone: Store },

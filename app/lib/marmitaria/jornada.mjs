@@ -39,7 +39,7 @@ export const PASSOS = Object.freeze([
   { id: "fichas", titulo: "Ficha técnica", texto: "O que vai em cada marmita e quanto." },
   { id: "preco", titulo: "Precificação", texto: "O preço de cada produto em cada app, com equipe e custos." },
   // opcional: não segura a implantação (dono, 17/11/2026)
-  { id: "combos", titulo: "Combos e descontos", texto: "Marmita com bebida e sobremesa, e descontos.", opcional: true },
+  { id: "combos", titulo: "Combos", texto: "Prato com bebida e sobremesa, descontos e o lucro em cada plataforma.", opcional: true },
   { id: "montagem", titulo: "Guia de montagem", texto: "O passo a passo de cada marmita, para imprimir." },
   { id: "dre", titulo: "DRE", texto: "Lance as vendas e veja o resultado do mês." },
 ]).map((p, i) => ({ ...p, numero: i + 1, rota: ROTAS[p.id] }));

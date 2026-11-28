@@ -167,8 +167,8 @@ export default function CadastroExtrasPage() {
                 ))}
               </div>
             </div>
-            <div className="mt-1 flex items-center justify-between gap-1">
-              <p className="text-base sm:text-lg font-black text-fg truncate">{fmtBRL(totalPago)}</p>
+            <div className="mt-1 flex flex-col gap-0.5">
+              <p className="text-base sm:text-lg font-black text-fg">{fmtBRL(totalPago)}</p>
               <div className="flex items-center gap-0.5 text-3xs font-bold text-fg shrink-0">
                 <button onClick={() => setRefPagamento(andarPeriodo(refPagamento, periodo, -1))} className="px-0.5 hover:text-fg">&lsaquo;</button>
                 <span className="capitalize text-3xs">{rotuloPeriodo(faixaPagamentos, periodo)}</span>
@@ -179,12 +179,12 @@ export default function CadastroExtrasPage() {
         </section>
 
         {/* CONTEÚDO PRINCIPAL: EXTRAS E FIXOS + SIDEBAR DE RECIBOS MAIS COMPACTA */}
-        <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-          <section className="space-y-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <section className="min-w-0 space-y-3">
             <div className="flex flex-col sm:flex-row gap-2">
               <div className="relative flex-1">
                 <Search className="absolute left-3.5 top-3 text-subtle" size={18} />
-                <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar funcionário (Extra ou Fixo) por nome, função ou telefone..." className="h-10 w-full rounded-xl border border-line bg-card pl-10 pr-4 text-sm font-semibold outline-none focus:border-emerald-500 shadow-sm" />
+                <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, função ou telefone" className="h-10 w-full rounded-xl border border-line bg-card pl-10 pr-4 text-sm font-semibold outline-none focus:border-emerald-500 shadow-sm" />
               </div>
               <div className="flex rounded-xl border border-line bg-card p-1 gap-1 shrink-0">
                 {[
@@ -214,7 +214,7 @@ export default function CadastroExtrasPage() {
                 <p className="mt-2 font-black text-fg-soft">Nenhum funcionário encontrado</p>
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
                 {filtrados.map((extra) => {
                   const ehFree = extra.tipo_contrato === "Freelancer";
                   const recibosPessoa = recibos.filter(r => String(r.colaborador_id) === String(extra.id));
@@ -225,7 +225,7 @@ export default function CadastroExtrasPage() {
                   const funcoesTexto = Array.from(funcoesExercidasSet).slice(0, 2).join(", ");
 
                   return (
-                    <article key={extra.id} className="rounded-3xl border border-line bg-card p-4 shadow-sm transition hover:border-emerald-300 hover:shadow-md flex flex-col justify-between">
+                    <article key={extra.id} className="min-w-0 rounded-3xl border border-line bg-card p-4 shadow-sm transition hover:border-emerald-300 hover:shadow-md flex flex-col justify-between">
                       <div>
                         {/* CABEÇALHO DO CARD */}
                         <div className="flex items-start justify-between gap-2 mb-3">
@@ -245,7 +245,7 @@ export default function CadastroExtrasPage() {
 
                         {/* DETALHES DE CONTATO E DIÁRIA/SALÁRIO */}
                         <div className="space-y-1.5 border-t border-line-soft pt-2.5 text-xs font-semibold text-slate-900">
-                          <div className="flex items-center justify-between">
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                             <span className="flex items-center gap-1.5 text-fg font-medium"><Phone size={13} className="text-success shrink-0" /> {fmtTel(extra.telefone)}</span>
                             <span className="font-black text-fg">{ehFree ? "Diária:" : "Salário:"} <strong className="text-accent font-black">{fmtBRL(extra.salario)}</strong></span>
                           </div>

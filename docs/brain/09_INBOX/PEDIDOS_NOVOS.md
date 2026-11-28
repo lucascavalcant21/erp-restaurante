@@ -275,3 +275,7 @@ Pedidos concretos (bug, ajuste, tela, relatório). O agente cria a missão, ou r
 | 28/11/2026 | Combos (prato + bebida) simulados e fixos, por canal, no restaurante, delivery e eventos | Planejar sobre o motor de canais | A FAZER |
 | 28/11/2026 | Mesma precificação no Delivery e nos Eventos | A FAZER |  |
 | 28/11/2026 | Compras do delivery (mensal) e por evento: o que chegou, custo total, o que sobrou no fim do mês/evento | A FAZER |  |
+| 28/11/2026 | Cadastro de embalagens separado + estoque de embalagens; Delivery e Eventos no menu do administrador; fichas com cards brancos sobre cinza | Feitos | FEITO (PR #332–#333) |
+| 28/11/2026 | "Não é um simulador, é a minha operação: hoje lucrei, prejuízo ou equilíbrio; diagnóstico do mês e do ano" (Delivery) | Resultado da operação no Início do Delivery | FEITO (PR #334) |
+| 28/11/2026 | O mesmo controle diário/semanal/mensal/anual para restaurante, eventos e qualquer negócio novo ("cadê o dinheiro?") | Levar resultado-diario para restaurante (vendas/caixa) e por evento | A FAZER |
+| 28/11/2026 | Módulo de comparação entre negócios (evento × delivery × restaurante) e estratégias para um puxar os outros | Planejar | A FAZER |

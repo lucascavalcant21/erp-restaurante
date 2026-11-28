@@ -241,7 +241,7 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
 
       {/* Abas: uma aberta por vez. */}
       <div className="mt-2 grid grid-cols-2 gap-1 rounded-full bg-hf-surface p-1">
-        {[["dinheiro", PieChart, "Para onde vai"], ["canais", BarChart3, "Canais"]].map(([id, Ic, rot]) => (
+        {[["dinheiro", PieChart, "Detalhado"], ["canais", BarChart3, "Canais de venda"]].map(([id, Ic, rot]) => (
           <button key={id} type="button" onClick={() => abrir(id)} aria-pressed={aba === id}
             className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-full text-xs font-bold ${aba === id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>
             <Ic size={14} /> {rot}
@@ -273,33 +273,47 @@ function ComparacaoCanais({ r, params, apps, precoAtual }) {
   const lista = compararCanais({ custoC, canais, margemPct: m });
   if (!custoC) return <p className="mt-2 rounded-xl bg-hf-elevated px-3 py-2 text-xs font-semibold text-hf-text-2">DADOS INSUFICIENTES: a ficha ainda não tem custo.</p>;
   const melhor = lista.filter((c) => c.margemAtualC !== null).sort((x, y) => y.margemAtualC - x.margemAtualC)[0];
+  const comp = r.composicao;
+  const operC = comp?.temPreco && comp.rateio?.ok ? comp.cmo.centavos + comp.operacionais.centavos + comp.proLabore.centavos : null;
   return (
     <div className="mt-2 space-y-2 rounded-xl bg-hf-elevated p-3">
-      <p className="text-xs text-hf-text-2">Vendendo a <b className="text-hf-text">{textoReais(centavos(precoAtual))}</b>, quanto sobra em cada canal depois do custo e das taxas.</p>
+      <p className="text-xs text-hf-text-2">Vendendo a <b className="text-hf-text">{textoReais(centavos(precoAtual))}</b>: o custo do produto, a plataforma, os custos operacionais e o que realmente sobra em cada canal.</p>
       <ul className="space-y-2">
         {lista.map((c) => {
           const desligado = /\(desligado no Delivery\)/.test(c.nome);
           const nome = c.nome.replace(" (desligado no Delivery)", "");
           const negativo = c.margemAtualC !== null && c.margemAtualC < 0;
+          // Lucro de verdade = sobra do canal − custos operacionais da casa
+          // (equipe, contas e pró-labore rateados), os mesmos do "Detalhado".
+          const lucroC = c.margemAtualC !== null && operC !== null ? c.margemAtualC - operC : null;
+          const prejuizo = lucroC !== null && lucroC < 0;
+          const linha = (rot, v, forte = false, cor = "") => (
+            <div className={`flex items-baseline justify-between gap-2 ${forte ? "border-t border-hf-border pt-1" : ""}`}>
+              <span className={forte ? "text-sm font-black text-hf-text" : "text-xs text-hf-text-2"}>{rot}</span>
+              <span className={`tabular-nums ${forte ? `text-base font-black ${cor}` : "text-xs font-semibold text-hf-text"}`}>{v}</span>
+            </div>
+          );
           return (
-            <li key={c.id} className={`rounded-xl border bg-hf-surface p-2.5 ${melhor && c.id === melhor.id ? "border-hf-success" : "border-hf-border"}`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-1.5 text-sm font-black text-hf-text">
-                    {nome}
-                    {melhor && c.id === melhor.id ? <span className="rounded-full bg-hf-success/15 px-2 py-0.5 text-[10px] font-bold text-hf-success">Sobra mais</span> : null}
-                    {desligado ? <span className="rounded-full bg-hf-elevated px-2 py-0.5 text-[10px] font-bold text-hf-muted">desligado</span> : null}
-                  </p>
-                  <p className="text-[11px] text-hf-muted">Taxas {c.taxasAtuaisC !== null ? textoReais(c.taxasAtuaisC) : "—"}{c.natureza === "HIPÓTESE" ? " (pela fatura)" : ""}</p>
+            <li key={c.id} className={`rounded-xl border bg-hf-surface p-2.5 ${melhor && c.id === melhor.id ? "border-hf-success" : prejuizo ? "border-hf-danger/40" : "border-hf-border"}`}>
+              <p className="flex flex-wrap items-center gap-1.5 text-sm font-black text-hf-text">
+                {nome}
+                {melhor && c.id === melhor.id ? <span className="rounded-full bg-hf-success/15 px-2 py-0.5 text-[10px] font-bold text-hf-success">Lucra mais</span> : null}
+                {desligado ? <span className="rounded-full bg-hf-elevated px-2 py-0.5 text-[10px] font-bold text-hf-muted">desligado</span> : null}
+              </p>
+              {c.margemAtualC === null ? <p className="text-xs text-hf-muted">Sem preço.</p> : (
+                <div className="mt-1 space-y-0.5">
+                  {linha("Preço de venda", textoReais(centavos(precoAtual)))}
+                  {linha("− Custo do produto", textoReais(custoC))}
+                  {linha(`− ${nome === "Salão" ? "Maquininha e imposto" : "Plataforma e imposto"}${c.natureza === "HIPÓTESE" ? " (pela fatura)" : ""}`, c.taxasAtuaisC !== null ? textoReais(c.taxasAtuaisC) : "—")}
+                  {linha("− Custos operacionais", operC !== null ? textoReais(operC) : "sem dado")}
+                  {lucroC !== null
+                    ? linha(prejuizo ? "Prejuízo" : "Lucro", `${textoReais(lucroC)} · ${pct((lucroC / Math.max(1, centavos(precoAtual))) * 100)}`, true, prejuizo ? "text-hf-danger" : "text-hf-success")
+                    : linha("Sobra antes dos custos operacionais", textoReais(c.margemAtualC), true)}
                 </div>
-                <div className="shrink-0 text-right">
-                  <p className={`text-base font-black tabular-nums ${negativo ? "text-hf-danger" : "text-hf-text"}`}>{c.margemAtualC !== null ? textoReais(c.margemAtualC) : "sem preço"}</p>
-                  <p className="text-[11px] tabular-nums text-hf-muted">{c.margemAtualC !== null ? `sobra ${pct(c.margemAtualPct)}` : ""}</p>
-                </div>
-              </div>
+              )}
               <p className="mt-1 border-t border-hf-border pt-1 text-[11px] text-hf-text-2">
                 {c.preco.status === "OK"
-                  ? <>{m ? `Para sobrar ${pct(m)}` : "Sem prejuízo"} a partir de <b>{textoReais(c.preco.minimoC)}</b> · preço redondo <b>{textoReais(c.preco.comercialC)}</b></>
+                  ? <>{m ? `Para sobrar ${pct(m)}` : "Paga o produto e a plataforma"} a partir de <b>{textoReais(c.preco.minimoC)}</b> · preço redondo <b>{textoReais(c.preco.comercialC)}</b></>
                   : c.preco.status === "INVIAVEL" ? "Com essa sobra não existe preço possível neste canal." : "Falta dado para o preço mínimo."}
                 {c.abaixoDoMinimo ? <span className="font-bold text-hf-danger"> · seu preço está abaixo</span> : null}
               </p>
@@ -313,7 +327,7 @@ function ComparacaoCanais({ r, params, apps, precoAtual }) {
           className="h-10 w-20 rounded-lg border border-hf-border bg-hf-surface px-2 text-right text-[16px] font-bold text-hf-text outline-none" />
       </label>
       <p className="text-[11px] text-hf-muted">
-        ESTIMATIVA: sobra = preço − custo − taxas, antes de equipe, aluguel e lucro.{apps.canais.length ? ` Taxas dos apps: as configuradas no Delivery${apps.origem ? ` (unidade ${apps.origem})` : ""}.` : " Nenhum app configurado no Delivery."}
+        ESTIMATIVA: custos operacionais = equipe, contas da casa e pró-labore rateados por prato, os mesmos do Detalhado.{apps.canais.length ? ` Taxas dos apps: as configuradas no Delivery${apps.origem ? ` (unidade ${apps.origem})` : ""}.` : " Nenhum app configurado no Delivery."}
       </p>
     </div>
   );

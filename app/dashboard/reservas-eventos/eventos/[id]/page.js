@@ -13,6 +13,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Calendar, Users, Check, Loader2, CloudOff, AlertTriangle, Copy, BookmarkPlus, X, LayoutGrid, PartyPopper, UtensilsCrossed, UserRound, Sparkles, Contact, Calculator, BarChart3, FileText, Wallet, ShoppingCart, ChevronRight } from "lucide-react";
 import ComprasTab from "./ComprasTab";
+import { contagemDoEvento, marcarCompra, preparativosDoEvento } from "../../../../lib/evento-preparativos.mjs";
 import { EtapaTipo, EtapaCardapio } from "./orcamento/EtapaCardapio";
 import { EtapaEquipe, EtapaExtras, EtapaCliente } from "./orcamento/EtapasCadastro";
 import { EtapaFinanceiro, EtapaDRE, EtapaPagamentos } from "./orcamento/EtapasFinanceiras";
@@ -21,7 +22,7 @@ import { supabase } from "../../../../lib/supabase";
 import { useERP } from "../../../../context/ERPContext";
 import { fetchFichas, fetchInsumos } from "../../../../lib/operacao";
 import { fetchParamsDaCasa, PARAMS_PADRAO, fetchModelosEvento, adicionarModeloEvento, removerModeloEvento, fetchBasesEvento, adicionarBaseEvento, removerBaseEvento } from "../../../../lib/parametros";
-import { FUNIL_ETAPAS, rotuloEtapa, normalizarEtapa } from "../../../../lib/evento-financeiro.mjs";
+import { FUNIL_ETAPAS, rotuloEtapa, normalizarEtapa, faseDaEtapa } from "../../../../lib/evento-financeiro.mjs";
 import {
   orcamentoDoEvento, resumoDoOrcamento, pendenciasDoOrcamento, listaDeComprasDoOrcamento, camposDoEventoParaGravar, CAMPOS_ESSENCIAIS, tipoDoEvento,
   historicoDoCliente, conflitosDeEquipe, sugestoesDeEquipe, modeloDoOrcamento, aplicarModelo, baseDoCardapio, aplicarBase, copiaDoOrcamento, resumoParaFunil,
@@ -244,6 +245,22 @@ export default function EventoPage() {
     router.push(`/dashboard/reservas-eventos/eventos/${data.id}`);
   };
 
+  // Preparativos e compras marcadas: só o pedaço de operacao_detalhes muda; a
+  // gravação automática do orçamento lê o evento atualizado e não apaga.
+  const gravarDetalhe = async (chave, valor) => {
+    const atual = eventoRef.current;
+    if (!atual) return;
+    const detalhes = { ...(atual.operacao_detalhes || {}), [chave]: valor };
+    setEvento((e) => ({ ...e, operacao_detalhes: detalhes }));
+    eventoRef.current = { ...atual, operacao_detalhes: detalhes };
+    const res = await gravarEvento(atual.id, { operacao_detalhes: detalhes });
+    if (!res.ok) setAviso(`Não salvou: ${mensagemErroEvento(res.erro)}`);
+  };
+  const marcarPreparativo = (idItem, feito) => gravarDetalhe("preparativos", { ...(eventoRef.current?.operacao_detalhes?.preparativos || {}), [idItem]: feito });
+  const marcarComprado = (chave, comprado, total) => gravarDetalhe("compras", marcarCompra(eventoRef.current?.operacao_detalhes?.compras || {}, chave, comprado, { total }));
+  const prep = useMemo(() => (evento ? preparativosDoEvento(evento) : null), [evento]);
+  const contagem = useMemo(() => (evento ? contagemDoEvento(evento, new Date().toLocaleDateString("sv-SE")) : null), [evento]);
+
   const mudarFunil = async (novo) => {
     const antes = evento.funil_status;
     setEvento((e) => ({ ...e, funil_status: novo }));
@@ -362,7 +379,8 @@ export default function EventoPage() {
         <div className="min-w-0">
           {etapa === "resumo" && (
             <ResumoDoEvento etapas={ETAPAS.slice(1)} feito={feito} linhas={linhasDoResumo({ orc, resumo, c, recebido, temCusto })}
-              pendencias={pendencias} onAbrir={setEtapa} painel={painel} setPainel={setPainel} />
+              pendencias={pendencias} onAbrir={setEtapa} painel={painel} setPainel={setPainel}
+              prep={["fechamento", "confirmados"].includes(faseDaEtapa(evento?.funil_status).id) ? prep : null} contagem={contagem} onMarcar={marcarPreparativo} />
           )}
           {etapa === "tipo" && <EtapaTipo {...props} modelos={modelos} onAplicarModelo={usarModelo} onRemoverModelo={apagarModelo} />}
           {etapa === "cardapio" && <EtapaCardapio {...props} bases={bases} onSalvarBase={salvarBase} onUsarBase={usarBase} onApagarBase={apagarBase} />}
@@ -373,7 +391,8 @@ export default function EventoPage() {
           {etapa === "dre" && <EtapaDRE {...props} recebido={recebido} />}
           {etapa === "proposta" && <EtapaProposta {...props} unidadeAtiva={unidadeAtiva} casa={unidadeInfo?.nome || ""} eventoId={id} telefoneCasa={unidadeInfo?.telefone || ""} criadoEm={evento?.created_at || null} />}
           {etapa === "pagamentos" && <EtapaPagamentos pagamentos={pagamentos} salvarPagamentos={salvarPagamentos} resumo={resumo} salvando={salvandoPag} orc={orc} setOrc={setOrc} unidadeAtiva={unidadeAtiva} />}
-          {etapa === "compras" && compras && <ComprasTab lista={compras} valor={resumo.receita} nItens={resumo.itens.length} cmvCardapio={resumo.cmv} />}
+          {etapa === "compras" && compras && <ComprasTab lista={compras} valor={resumo.receita} nItens={resumo.itens.length} cmvCardapio={resumo.cmv}
+            comprados={evento?.operacao_detalhes?.compras?.marcados || {}} onMarcar={marcarComprado} />}
 
           <div className="mt-6 flex items-center justify-between gap-3 print:hidden">
             {idx > 0 ? (
@@ -445,9 +464,10 @@ function linhasDoResumo({ orc, resumo, c, recebido, temCusto }) {
 }
 
 // Resumo do evento em cartões (modelo do Delivery): toque e vai para a etapa.
-function ResumoDoEvento({ etapas, feito, linhas, pendencias, onAbrir, painel, setPainel }) {
+function ResumoDoEvento({ etapas, feito, linhas, pendencias, onAbrir, painel, setPainel, prep = null, contagem = null, onMarcar }) {
   return (
     <div className="space-y-4">
+      {prep && <Preparativos prep={prep} contagem={contagem} onMarcar={onMarcar} onAbrir={onAbrir} />}
       {pendencias.length > 0 && (
         <div className="rounded-2xl border border-hf-warning/30 bg-hf-warning/5 p-4">
           <p className="mb-1 flex items-center gap-1.5 text-sm font-bold text-hf-text"><AlertTriangle size={15} className="text-hf-warning" /> Falta</p>
@@ -479,6 +499,44 @@ function ResumoDoEvento({ etapas, feito, linhas, pendencias, onAbrir, painel, se
         <button type="button" onClick={() => setPainel(painel === "duplicar" ? null : "duplicar")} className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-hf-border bg-hf-surface px-3 text-sm font-bold text-hf-text hover:bg-hf-elevated"><Copy size={16} /> Duplicar evento</button>
       </div>
     </div>
+  );
+}
+
+const COR_URGENCIA = { hoje: "bg-hf-danger", urgente: "bg-hf-danger", semana: "bg-hf-warning", tranquilo: "bg-hf-accent" };
+
+// Preparativos do evento fechado: contagem, o que já está pronto e o que falta.
+function Preparativos({ prep, contagem, onMarcar, onAbrir }) {
+  return (
+    <section className="rounded-2xl border border-hf-border bg-hf-surface p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-base font-bold text-hf-text">Preparativos</h2>
+        <span className="text-sm font-bold tabular-nums text-hf-text-2">{prep.feitos} de {prep.total} prontos</span>
+      </div>
+      {contagem && (
+        <div className="mt-2">
+          <div className="flex items-baseline justify-between text-xs font-semibold"><span className="text-hf-text">{contagem.texto}</span><span className="text-hf-muted">{contagem.pct}% do caminho</span></div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-hf-elevated" aria-hidden="true"><div className={`h-full rounded-full ${COR_URGENCIA[contagem.urgencia]}`} style={{ width: `${contagem.pct}%` }} /></div>
+        </div>
+      )}
+      <ul className="mt-3 divide-y divide-hf-border">
+        {prep.itens.map((i) => (
+          <li key={i.id} className="flex min-h-[48px] items-center gap-3 py-1.5">
+            {i.auto ? (
+              <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${i.feito ? "bg-hf-success text-white" : "border-2 border-hf-border"}`}>{i.feito ? <Check size={14} strokeWidth={3} /> : null}</span>
+            ) : (
+              <input type="checkbox" checked={i.feito} onChange={(e) => onMarcar(i.id, e.target.checked)} aria-label={i.rotulo} className="h-6 w-6 shrink-0 rounded accent-hf-success" />
+            )}
+            <span className="min-w-0 flex-1">
+              <span className={`block text-sm ${i.feito ? "text-hf-text-2" : "font-semibold text-hf-text"}`}>{i.rotulo}</span>
+              {i.auto && <span className="block text-xs text-hf-muted">{i.detalhe}</span>}
+            </span>
+            {i.auto && i.etapa && !i.feito && (
+              <button type="button" onClick={() => onAbrir(i.etapa)} className="min-h-[40px] shrink-0 rounded-xl border border-hf-border px-3 text-xs font-bold text-hf-text">Abrir</button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

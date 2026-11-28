@@ -17,6 +17,7 @@ import { faseDaEtapa, normalizarEtapa, rotuloEtapa } from "../../lib/evento-fina
 import { fmtReais } from "../../lib/valor-percentual.mjs";
 import { blocoDaData, inicioDosEventos, pagamentoDoEvento, quandoFalta } from "../../lib/eventos-inicio.mjs";
 import { NovoEventoModal } from "./eventos/EventosKanban";
+import { contagemDoEvento, eventosEmPreparo, preparativosDoEvento } from "../../lib/evento-preparativos.mjs";
 
 const BASE = "/dashboard/reservas-eventos";
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
@@ -45,6 +46,7 @@ export default function InicioEventos() {
   }, [unidadeAtiva]);
 
   const r = useMemo(() => (eventos ? inicioDosEventos(eventos, hoje) : null), [eventos, hoje]);
+  const emPreparo = useMemo(() => (eventos ? eventosEmPreparo(eventos, hoje).slice(0, 5) : []), [eventos, hoje]);
   const pode = (href) => !sessao?.gerenciado || canAccessRoute(sessao, href);
 
   const acoes = [
@@ -85,6 +87,15 @@ export default function InicioEventos() {
         <div className="rounded-2xl border border-hf-border bg-hf-surface p-6 text-sm text-hf-muted">Carregando os eventos…</div>
       ) : (
         <>
+          {/* Avisos de preparativos (dono, 28/11/2026): quanto falta e o que
+              ainda não foi feito em cada evento fechado. */}
+          {emPreparo.length > 0 && (
+            <section className="space-y-2">
+              <h2 className="text-base font-bold text-hf-text">Preparativos</h2>
+              {emPreparo.map((e) => <AvisoPreparo key={e.id} e={e} hoje={hoje} />)}
+            </section>
+          )}
+
           {/* Hoje, como no Delivery. */}
           <section className="rounded-2xl border border-hf-border bg-hf-surface p-4 sm:p-5">
             <div className="mb-3">
@@ -153,6 +164,33 @@ export default function InicioEventos() {
         <NovoEventoModal onClose={() => setNovo(false)} unidadeAtiva={unidadeAtiva} usuarioId={sessao?.id}
           onSuccess={(id) => { setNovo(false); if (id) router.push(`${BASE}/eventos/${id}`); }} />
       )}
+    </div>
+  );
+}
+
+const COR_URGENCIA = { hoje: "bg-hf-danger", urgente: "bg-hf-danger", semana: "bg-hf-warning", tranquilo: "bg-hf-accent" };
+
+function AvisoPreparo({ e, hoje }) {
+  const c = contagemDoEvento(e, hoje);
+  const p = preparativosDoEvento(e);
+  const href = `${BASE}/eventos/${e.id}`;
+  return (
+    <div className="rounded-2xl border border-hf-border bg-hf-surface p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-hf-text">{tituloDe(e)}</p>
+          <p className="text-xs text-hf-muted">{p.feitos} de {p.total} preparativos prontos</p>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${c?.urgencia === "tranquilo" ? "bg-hf-elevated text-hf-text" : "bg-hf-danger/10 text-hf-danger"}`}>{c?.texto}</span>
+      </div>
+      {c && <div className="mt-2 h-2 overflow-hidden rounded-full bg-hf-elevated" aria-hidden="true"><div className={`h-full rounded-full ${COR_URGENCIA[c.urgencia]}`} style={{ width: `${c.pct}%` }} /></div>}
+      {p.perguntas.length > 0 && (
+        <ul className="mt-2 space-y-1">{p.perguntas.slice(0, 2).map((q) => <li key={q} className="text-sm text-hf-text-2">{q}</li>)}</ul>
+      )}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Link href={`${href}?etapa=compras`} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-hf-border text-sm font-bold text-hf-text">Lista de compras</Link>
+        <Link href={`${href}?etapa=resumo`} className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-hf-menu text-sm font-bold text-white">Preparativos</Link>
+      </div>
     </div>
   );
 }

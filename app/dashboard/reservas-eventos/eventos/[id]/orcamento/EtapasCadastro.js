@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Search, History } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, Search, History } from "lucide-react";
 import { AREAS_EQUIPE, CATEGORIAS_EXTRAS, FORMAS_PAGAMENTO, TIPOS_ESPACO, tipoDoEspaco, rotuloDaCategoria, novoId, custoDaPessoa } from "../../../../../lib/evento-orcamento.mjs";
 import { rotuloEtapa, normalizarEtapa } from "../../../../../lib/evento-financeiro.mjs";
 import { CATEGORIAS_EVENTO } from "../../../../../lib/evento-calendario.mjs";
@@ -12,7 +12,7 @@ import { fmtReais } from "../../../../../lib/valor-percentual.mjs";
 import { parseNumero } from "../../../../../lib/ficha-calculos.mjs";
 import { mascaraTelefone } from "../../../../../lib/mascaras.mjs";
 import { supabase } from "../../../../../lib/supabase";
-import { Cartao, Campo, Texto, Numero, Selecao, BotaoRemover, BotaoAdicionar, LinhaValor } from "./ui";
+import { Cartao, Acordeao, Campo, Texto, Numero, Selecao, BotaoRemover, BotaoAdicionar, LinhaValor } from "./ui";
 
 const n = (v) => Math.max(0, parseNumero(v));
 const qtdDe = (p) => (p.quantidade === "" || p.quantidade === undefined ? 1 : n(p.quantidade));
@@ -30,8 +30,21 @@ export function EtapaEquipe({ orc, setOrc, resumo, sugestoesEquipe = [], conflit
     const lista = orc.equipe.filter((p) => (p.area || "Outros") === a);
     return { area: a, pessoas: lista.reduce((t, p) => t + qtdDe(p), 0), total: lista.reduce((t, p) => t + custoDaPessoa(p), 0) };
   }).filter((x) => x.pessoas > 0);
+  const [aberto, setAberto] = useState(null);
+  const adicionar = (area, funcao) => {
+    const id = novoId();
+    setOrc((o) => ({ ...o, equipe: [...o.equipe, { id, area, funcao, nome: "", quantidade: "1", modo: "diaria", horas: "", valor: "" }] }));
+    setAberto(id);
+  };
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
+      {/* Uma coisa por tela (dono, 28/11/2026): total no alto, pessoas em
+          linhas curtas; toque na linha para editar. */}
+      <section className="grid grid-cols-3 gap-2 text-center">
+        {[["Pessoas", String(resumo.pessoasEquipe || 0)], ["Custo", fmtReais(resumo.equipe)], ["Por convidado", resumo.convidados > 0 ? fmtReais(resumo.equipe / resumo.convidados) : "—"]].map(([rot, val]) => (
+          <div key={rot} className="min-w-0 rounded-xl border border-hf-border bg-hf-surface p-2"><p className="text-[11px] font-semibold text-hf-muted">{rot}</p><p className="truncate text-sm font-black tabular-nums text-hf-text">{val}</p></div>
+        ))}
+      </section>
       {conflitos.length > 0 && (
         <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" />
@@ -40,50 +53,48 @@ export function EtapaEquipe({ orc, setOrc, resumo, sugestoesEquipe = [], conflit
           ))}.</span>
         </div>
       )}
-      <Cartao titulo="Equipe do evento" descricao="Quem vai trabalhar, em qual área e quanto custa. Pague por diária ou por hora. Para várias pessoas com o mesmo valor (ex.: 4 garçons), use a quantidade.">
-        {/* Atalhos por função (pedido do dono, 28/10/2026: "melhore essa tela"). */}
-        <div className="mb-3">
-          <p className="mb-1.5 text-xs font-bold text-slate-600">{orc.equipe.length === 0 ? "Ninguém escalado ainda. Toque para adicionar:" : "Adicionar rápido:"}</p>
-          <div className="flex flex-wrap gap-2">
-            {FUNCOES_RAPIDAS.map(([area, funcao]) => (
-              <button key={funcao} type="button" onClick={() => setOrc((o) => ({ ...o, equipe: [...o.equipe, { id: novoId(), area, funcao, nome: "", quantidade: "1", modo: "diaria", horas: "", valor: "" }] }))}
-                className="h-10 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-sm font-black text-emerald-900 hover:bg-emerald-100">+ {funcao}</button>
-            ))}
-          </div>
-        </div>
-        <datalist id="sugestoes-equipe">{sugestoesEquipe.map((s) => <option key={s.nome} value={s.nome}>{[s.area, s.funcao].filter(Boolean).join(" · ")}</option>)}</datalist>
-        <ul className="space-y-3">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        {FUNCOES_RAPIDAS.map(([area, funcao]) => (
+          <button key={funcao} type="button" onClick={() => adicionar(area, funcao)}
+            className="min-h-[40px] shrink-0 rounded-full border border-hf-border bg-hf-surface px-3 text-sm font-semibold text-hf-text">+ {funcao}</button>
+        ))}
+      </div>
+      <datalist id="sugestoes-equipe">{sugestoesEquipe.map((s) => <option key={s.nome} value={s.nome}>{[s.area, s.funcao].filter(Boolean).join(" · ")}</option>)}</datalist>
+      {orc.equipe.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-hf-border bg-hf-surface/60 p-4 text-center text-sm text-hf-text-2">Ninguém escalado. Toque numa função acima.</p>
+      ) : (
+        <ul className="divide-y divide-hf-border rounded-2xl border border-hf-border bg-hf-surface">
           {orc.equipe.map((p) => (
-            <li key={p.id} className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 p-3 sm:grid-cols-12 sm:items-end">
-              <Campo rotulo="Nome" className="col-span-2 sm:col-span-4"><Texto valor={p.nome} onChange={(v) => mudarNome(p, v)} placeholder="Nome (opcional)" list="sugestoes-equipe" autoComplete="off" /></Campo>
-              <Campo rotulo="Área" className="sm:col-span-2"><Selecao valor={p.area} onChange={(v) => mudar(p.id, { area: v })} opcoes={AREAS_EQUIPE} /></Campo>
-              <Campo rotulo="Função" className="sm:col-span-3"><Texto valor={p.funcao} onChange={(v) => mudar(p.id, { funcao: v })} placeholder="Garçom" /></Campo>
-              <Campo rotulo="Qtd." className="sm:col-span-1"><Numero valor={p.quantidade} onChange={(v) => mudar(p.id, { quantidade: v })} /></Campo>
-              <Campo rotulo="Pago por" className="sm:col-span-2"><Selecao valor={p.modo || "diaria"} onChange={(v) => mudar(p.id, { modo: v })} opcoes={[["diaria", "Diária"], ["hora", "Hora"]]} /></Campo>
-              {p.modo === "hora" && <Campo rotulo="Horas" className="sm:col-span-2"><Numero valor={p.horas} onChange={(v) => mudar(p.id, { horas: v })} sufixo="h" /></Campo>}
-              <Campo rotulo={p.modo === "hora" ? "Valor da hora" : "Valor da diária"} className="sm:col-span-3"><Numero valor={p.valor} onChange={(v) => mudar(p.id, { valor: v })} prefixo="R$" placeholder="0,00" /></Campo>
-              <div className={`col-span-2 flex items-end justify-between gap-2 ${p.modo === "hora" ? "sm:col-span-7" : "sm:col-span-9"}`}>
-                <div>
-                  <span className="block text-xs font-bold uppercase tracking-wide text-slate-600">Total</span>
-                  <span className="block h-11 pt-2.5 text-sm font-black tabular-nums text-slate-900">{fmtReais(custoDaPessoa(p))}</span>
+            <li key={p.id}>
+              <button type="button" onClick={() => setAberto(aberto === p.id ? null : p.id)} aria-expanded={aberto === p.id} className="flex min-h-[56px] w-full items-center gap-3 px-3 py-2 text-left">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold text-hf-text">{qtdDe(p) > 1 ? `${qtdDe(p)} × ` : ""}{p.funcao || "Função"}{p.nome ? ` · ${p.nome}` : ""}</span>
+                  <span className={`block truncate text-xs ${parseNumero(p.valor) > 0 ? "text-hf-text-2" : "font-semibold text-hf-warning"}`}>{parseNumero(p.valor) > 0 ? `${p.area || "Outros"} · ${fmtReais(parseNumero(p.valor))} por ${p.modo === "hora" ? `hora × ${p.horas || 0} h` : "diária"}` : "Falta o valor"}</span>
+                </span>
+                <span className="shrink-0 text-sm font-bold tabular-nums text-hf-text">{fmtReais(custoDaPessoa(p))}</span>
+                {aberto === p.id ? <ChevronUp size={16} className="shrink-0 text-hf-muted" /> : <ChevronDown size={16} className="shrink-0 text-hf-muted" />}
+              </button>
+              {aberto === p.id && (
+                <div className="grid grid-cols-2 gap-2 bg-hf-elevated p-3 sm:grid-cols-4">
+                  <Campo rotulo="Função"><Texto valor={p.funcao} onChange={(v) => mudar(p.id, { funcao: v })} placeholder="Garçom" /></Campo>
+                  <Campo rotulo="Área"><Selecao valor={p.area} onChange={(v) => mudar(p.id, { area: v })} opcoes={AREAS_EQUIPE} /></Campo>
+                  <Campo rotulo="Nome" className="col-span-2"><Texto valor={p.nome} onChange={(v) => mudarNome(p, v)} placeholder="Opcional" list="sugestoes-equipe" autoComplete="off" /></Campo>
+                  <Campo rotulo="Quantidade"><Numero valor={p.quantidade} onChange={(v) => mudar(p.id, { quantidade: v })} /></Campo>
+                  <Campo rotulo="Pago por"><Selecao valor={p.modo || "diaria"} onChange={(v) => mudar(p.id, { modo: v })} opcoes={[["diaria", "Diária"], ["hora", "Hora"]]} /></Campo>
+                  {p.modo === "hora" && <Campo rotulo="Horas"><Numero valor={p.horas} onChange={(v) => mudar(p.id, { horas: v })} sufixo="h" /></Campo>}
+                  <Campo rotulo={p.modo === "hora" ? "Valor da hora" : "Valor da diária"}><Numero valor={p.valor} onChange={(v) => mudar(p.id, { valor: v })} prefixo="R$" placeholder="0,00" /></Campo>
+                  <div className="col-span-2 flex justify-end sm:col-span-4">
+                    <BotaoRemover rotulo={`Remover ${p.nome || p.funcao || "pessoa"}`} onClick={() => { setOrc((o) => ({ ...o, equipe: o.equipe.filter((x) => x.id !== p.id) })); setAberto(null); }} />
+                  </div>
                 </div>
-                <BotaoRemover rotulo={`Remover ${p.nome || p.funcao || "pessoa"}`} onClick={() => setOrc((o) => ({ ...o, equipe: o.equipe.filter((x) => x.id !== p.id) }))} />
-              </div>
+              )}
             </li>
           ))}
         </ul>
-        <div className="mt-3">
-          <BotaoAdicionar onClick={() => setOrc((o) => ({ ...o, equipe: [...o.equipe, { id: novoId(), area: "Salão", funcao: "", nome: "", quantidade: "1", modo: "diaria", horas: "", valor: "" }] }))}>Pessoa</BotaoAdicionar>
-        </div>
-      </Cartao>
-      {porArea.length > 0 && (
-        <Cartao titulo="Resumo da equipe">
-          <div className="divide-y divide-slate-100">
-            {porArea.map((a) => <LinhaValor key={a.area} rotulo={`${a.area} · ${a.pessoas} pessoa(s)`} valor={fmtReais(a.total)} />)}
-            <LinhaValor forte rotulo={`Total · ${resumo.pessoasEquipe} pessoa(s)`} valor={fmtReais(resumo.equipe)} />
-            {resumo.convidados > 0 && <LinhaValor rotulo="Por convidado" valor={fmtReais(resumo.equipe / resumo.convidados)} />}
-          </div>
-        </Cartao>
+      )}
+      <BotaoAdicionar onClick={() => adicionar("Salão", "")}>Outra função</BotaoAdicionar>
+      {porArea.length > 1 && (
+        <p className="px-1 text-xs text-hf-text-2">{porArea.map((a) => `${a.area} ${a.pessoas} · ${fmtReais(a.total)}`).join("  |  ")}</p>
       )}
       <ObservacoesEquipe orc={orc} setOrc={setOrc} />
     </div>
@@ -103,7 +114,7 @@ function ObservacoesEquipe({ orc, setOrc }) {
   const alternar = (campo, v) => { const l = d[campo] || []; mudar({ [campo]: l.includes(v) ? l.filter((x) => x !== v) : [...l, v] }); };
   const chip = (ativo) => `h-10 rounded-xl border px-3 text-sm font-bold ${ativo ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`;
   return (
-    <Cartao titulo="Observações para a equipe" descricao="Só uso interno. Toque no que vale para este evento.">
+    <Acordeao titulo="Observações para a equipe" valor={[d.chegada, (d.uniforme || []).length ? `${(d.uniforme || []).length} uniforme` : null].filter(Boolean).join(" · ") || null}>
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <Campo rotulo="Chegada da equipe"><input type="time" value={d.chegada || ""} onChange={(e) => mudar({ chegada: e.target.value })} className={inputData} /></Campo>
@@ -123,7 +134,7 @@ function ObservacoesEquipe({ orc, setOrc }) {
             className="w-full rounded-xl border border-slate-300 p-3 text-sm font-medium text-slate-900 outline-none focus:border-emerald-500" />
         </Campo>
       </div>
-    </Cartao>
+    </Acordeao>
   );
 }
 

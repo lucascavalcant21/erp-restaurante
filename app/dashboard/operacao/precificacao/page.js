@@ -29,7 +29,7 @@ import { salvarPrecoDaFicha } from "../../../lib/preco-da-ficha";
 import { casaBusca } from "../../../lib/busca.mjs";
 import { tipoNoBar, ROTULO_NO_BAR } from "../../../lib/ficha-calculos.mjs";
 import { supabase, isSupabaseReady } from "../../../lib/supabase";
-import { centavos, compararCanais, regrasDoCanalDelivery, regrasDoSalao, textoReais } from "../../../lib/financeiro/motor/index.mjs";
+import { centavos, compararCanais, precoParaMesmaSobra, regrasDoCanalDelivery, regrasDoSalao, textoReais } from "../../../lib/financeiro/motor/index.mjs";
 
 const pct = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? "—" : `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
 const num = (t) => { const n = Number(String(t ?? "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
@@ -73,6 +73,18 @@ function Precificacao() {
       setApps({ canais: escolhida.canais.filter((c) => c.ativo !== false || c.comissao_pct !== null && c.comissao_pct !== undefined && c.comissao_pct !== ""), tributosPct: Number(escolhida.tributos_pct) || 0, origem: escolhida.unidade_id === unidadeAtiva ? null : escolhida.unidade_id });
     });
   }, [unidadeAtiva]);
+
+  // Preço fixo de um prato num canal (params.precos_canal). null volta ao do salão.
+  const salvarPrecoCanal = async (fichaId, canalId, valor) => {
+    const todos = { ...(params.precos_canal || {}) };
+    const daFicha = { ...(todos[fichaId] || {}) };
+    if (Number(valor) > 0) daFicha[canalId] = Math.round(Number(valor) * 100) / 100; else delete daFicha[canalId];
+    if (Object.keys(daFicha).length) todos[fichaId] = daFicha; else delete todos[fichaId];
+    const res = await salvarParams(unidadeAtiva, { precos_canal: todos });
+    if (res?.error) { window.alert(`Não salvou o preço: ${res.error}`); return; }
+    setParams((p) => ({ ...p, precos_canal: todos }));
+  };
+
 
   useEffect(() => {
     if (!unidadeAtiva || unidadeAtiva === "todas") return;
@@ -145,7 +157,8 @@ function Precificacao() {
         <ul className="space-y-2">
           {visiveis.map(({ f, r }) => (
             <LinhaPreco key={f.id} ficha={f} r={r} podeEditar={podeEditar} unidadeId={unidadeAtiva} params={params} apps={apps} fichas={fichas} produtos={produtos} pesosEquipe={pesosEquipe}
-              onSalvo={(preco, produtoId) => setProdutos((lista) => produtosComPrecoSalvo(lista, { produtoId, fichaId: f.id, nome: f.nome_receita, preco }))} />
+              onSalvo={(preco, produtoId) => setProdutos((lista) => produtosComPrecoSalvo(lista, { produtoId, fichaId: f.id, nome: f.nome_receita, preco }))}
+              onSalvarPrecoCanal={salvarPrecoCanal} />
           ))}
         </ul>
       )}
@@ -153,7 +166,7 @@ function Precificacao() {
   );
 }
 
-function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, apps, fichas, produtos, pesosEquipe }) {
+function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, apps, fichas, produtos, pesosEquipe, onSalvarPrecoCanal }) {
   const [comparar, setComparar] = useState(false);
   const [composicao, setComposicao] = useState(false);
   const [valor, setValor] = useState(rSalvo.preco > 0 ? String(rSalvo.preco.toFixed(2)).replace(".", ",") : "");
@@ -255,26 +268,44 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
           <CustoNoTempo ficha={ficha} fichas={fichas} produtos={produtos} params={params} unidadeId={unidadeId} precoVenda={r.preco} metaCmv={r.meta || 30} />
         </div>
       )}
-      {comparar && <ComparacaoCanais r={r} params={params} apps={apps} precoAtual={num(valor) || r.preco} />}
+      {comparar && <ComparacaoCanais r={r} params={params} apps={apps} precoAtual={num(valor) || r.preco}
+        fichaId={ficha.id} podeEditar={podeEditar} onSalvarPrecoCanal={onSalvarPrecoCanal} />}
     </li>
   );
 }
 
 // Quanto sobra e qual o preço mínimo em cada canal ao mesmo tempo (item 10 do
 // documento da expansão). Contas do motor central (lib/financeiro/motor).
-function ComparacaoCanais({ r, params, apps, precoAtual }) {
+// Preço fixo de cada canal (dono, 28/11/2026: "o mesmo produto vai ter
+// diferentes preços em cada plataforma e sugestões"): params.precos_canal
+// [ficha][canal]. Sem preço fixo, o canal usa o preço do salão.
+function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, onSalvarPrecoCanal }) {
   const [margem, setMargem] = useState("");
+  const [editando, setEditando] = useState({});
+  const [salvandoCanal, setSalvandoCanal] = useState("");
   const custoC = r.cmvValor > 0 ? centavos(r.cmvValor) : null;
+  const fixos = (params.precos_canal && params.precos_canal[fichaId]) || {};
+  const precoDoCanal = (id) => (Number(fixos[id]) > 0 ? Number(fixos[id]) : precoAtual);
   const canais = [
     { ...regrasDoSalao({ taxaCartaoPct: params.taxa_cartao_pct, impostoPct: params.imposto_pct }), precoAtualC: centavos(precoAtual) },
-    ...apps.canais.map((c) => { const rc = regrasDoCanalDelivery(c, apps.tributosPct); return { ...rc, nome: c.ativo === false ? `${rc.nome} (desligado no Delivery)` : rc.nome, precoAtualC: centavos(precoAtual) }; }),
+    ...apps.canais.map((c) => { const rc = regrasDoCanalDelivery(c, apps.tributosPct); return { ...rc, nome: c.ativo === false ? `${rc.nome} (desligado no Delivery)` : rc.nome, precoAtualC: centavos(precoDoCanal(rc.id)) }; }),
   ];
+  const porId = Object.fromEntries(canais.map((c) => [c.id, c]));
+  const gravarPreco = async (id, valor) => {
+    setSalvandoCanal(id);
+    await onSalvarPrecoCanal(fichaId, id, valor);
+    setSalvandoCanal("");
+    setEditando((e) => { const n = { ...e }; delete n[id]; return n; });
+  };
   const m = num(margem);
   const lista = compararCanais({ custoC, canais, margemPct: m });
   if (!custoC) return <p className="mt-2 rounded-xl bg-hf-elevated px-3 py-2 text-xs font-semibold text-hf-text-2">DADOS INSUFICIENTES: a ficha ainda não tem custo.</p>;
   const melhor = lista.filter((c) => c.margemAtualC !== null).sort((x, y) => y.margemAtualC - x.margemAtualC)[0];
   const comp = r.composicao;
   const operC = comp?.temPreco && comp.rateio?.ok ? comp.cmo.centavos + comp.operacionais.centavos + comp.proLabore.centavos : null;
+  const salao = lista.find((c) => c.id === "salao");
+  const sobraSalaoC = salao ? salao.margemAtualC : null;
+  const lucroSalaoC = sobraSalaoC !== null && operC !== null ? sobraSalaoC - operC : null;
   return (
     <div className="mt-2 space-y-2 rounded-xl bg-hf-elevated p-3">
       <p className="text-xs text-hf-text-2">Vendendo a <b className="text-hf-text">{textoReais(centavos(precoAtual))}</b>: o custo do produto, a plataforma, os custos operacionais e o que realmente sobra em cada canal.</p>
@@ -300,17 +331,48 @@ function ComparacaoCanais({ r, params, apps, precoAtual }) {
                 {melhor && c.id === melhor.id ? <span className="rounded-full bg-hf-success/15 px-2 py-0.5 text-[10px] font-bold text-hf-success">Lucra mais</span> : null}
                 {desligado ? <span className="rounded-full bg-hf-elevated px-2 py-0.5 text-[10px] font-bold text-hf-muted">desligado</span> : null}
               </p>
+              {c.id !== "salao" && (
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-hf-text-2">{Number(fixos[c.id]) > 0 ? "Preço fixo aqui" : "Mesmo preço do salão"}</span>
+                  {podeEditar && (editando[c.id] !== undefined ? (
+                    <>
+                      <input autoFocus value={editando[c.id]} inputMode="decimal" onChange={(e) => setEditando((x) => ({ ...x, [c.id]: e.target.value.replace(/[^0-9.,]/g, "") }))}
+                        placeholder="0,00" aria-label={`Preço no ${nome}`} className="h-9 w-20 rounded-lg border border-hf-border bg-hf-bg px-2 text-right text-[16px] font-bold tabular-nums text-hf-text outline-none" />
+                      <button type="button" disabled={salvandoCanal === c.id} onClick={() => gravarPreco(c.id, num(editando[c.id]))} className="h-9 rounded-lg bg-hf-menu px-3 font-bold text-white">{salvandoCanal === c.id ? "…" : "Salvar"}</button>
+                      {Number(fixos[c.id]) > 0 && <button type="button" onClick={() => gravarPreco(c.id, null)} className="h-9 px-1 font-semibold text-hf-text-2 underline">usar o do salão</button>}
+                    </>
+                  ) : (
+                    <button type="button" onClick={() => setEditando((x) => ({ ...x, [c.id]: Number(fixos[c.id]) > 0 ? String(fixos[c.id]).replace(".", ",") : "" }))} className="font-semibold text-hf-text underline">
+                      {Number(fixos[c.id]) > 0 ? "mudar" : "fixar outro preço"}
+                    </button>
+                  ))}
+                </div>
+              )}
               {c.margemAtualC === null ? <p className="text-xs text-hf-muted">Sem preço.</p> : (
                 <div className="mt-1 space-y-0.5">
-                  {linha("Preço de venda", textoReais(centavos(precoAtual)))}
+                  {linha("Preço de venda", textoReais(c.precoAtualC ?? centavos(precoAtual)))}
                   {linha("− Custo do produto", textoReais(custoC))}
-                  {linha(`− ${nome === "Salão" ? "Maquininha e imposto" : "Plataforma e imposto"}${c.natureza === "HIPÓTESE" ? " (pela fatura)" : ""}`, c.taxasAtuaisC !== null ? textoReais(c.taxasAtuaisC) : "—")}
+                  {linha(`− ${nome === "Salão" ? "Maquininha e imposto" : "Plataforma e imposto"}${c.natureza === "HIPÓTESE" ? " (pela fatura)" : c.natureza === "INFORMADO" ? " (taxa média)" : ""}`, c.taxasAtuaisC !== null ? textoReais(c.taxasAtuaisC) : "—")}
                   {linha("− Custos operacionais", operC !== null ? textoReais(operC) : "sem dado")}
                   {lucroC !== null
                     ? linha(prejuizo ? "Prejuízo" : "Lucro", `${textoReais(lucroC)} · ${pct((lucroC / Math.max(1, centavos(precoAtual))) * 100)}`, true, prejuizo ? "text-hf-danger" : "text-hf-success")
                     : linha("Sobra antes dos custos operacionais", textoReais(c.margemAtualC), true)}
                 </div>
               )}
+              {c.id !== "salao" && sobraSalaoC !== null && c.margemAtualC !== null && (() => {
+                // Mesmo lucro do salão = mesma sobra (os custos operacionais por prato são os mesmos).
+                const dif = c.margemAtualC - sobraSalaoC;
+                const mesmo = precoParaMesmaSobra({ alvoC: sobraSalaoC, custoC, regras: porId[c.id]?.regras || [], descontoLojaPct: porId[c.id]?.descontoLojaPct || 0, itensPorPedido: porId[c.id]?.itensPorPedido || 1 });
+                return (
+                  <div className="mt-1 rounded-lg bg-hf-elevated px-2 py-1.5 text-[11px] text-hf-text-2">
+                    <p>{lucroSalaoC !== null ? `No salão o lucro é ${textoReais(lucroSalaoC)}` : `No salão sobra ${textoReais(sobraSalaoC)}`}. Aqui {Math.abs(dif) < 1 ? "dá o mesmo" : <b className={dif < 0 ? "text-hf-danger" : "text-hf-success"}>{textoReais(Math.abs(dif))} {dif < 0 ? "a menos" : "a mais"}</b>} por venda.</p>
+                    {mesmo.status === "OK" && Math.abs(dif) >= 1 && (
+                      <p className="mt-0.5">Para lucrar o mesmo que no salão: vender a <b className="text-hf-text">{textoReais(mesmo.minimoC)}</b> (redondo {textoReais(mesmo.comercialC)})
+                        {podeEditar && <> · <button type="button" disabled={salvandoCanal === c.id} onClick={() => gravarPreco(c.id, mesmo.comercialC / 100)} className="font-bold text-hf-text underline">fixar {textoReais(mesmo.comercialC)}</button></>}</p>
+                    )}
+                  </div>
+                );
+              })()}
               <p className="mt-1 border-t border-hf-border pt-1 text-[11px] text-hf-text-2">
                 {c.preco.status === "OK"
                   ? <>{m ? `Para sobrar ${pct(m)}` : "Paga o produto e a plataforma"} a partir de <b>{textoReais(c.preco.minimoC)}</b> · preço redondo <b>{textoReais(c.preco.comercialC)}</b></>

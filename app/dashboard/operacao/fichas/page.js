@@ -319,6 +319,101 @@ function detalheIngrediente(ing) {
   return { pesoG, liquido, custo, precoSuspeito };
 }
 
+// Linhas de ingrediente de uma ficha (nome, quantidade, custo), usadas na
+// ficha aberta e no pop-up da receita de uma base.
+function linhasDaFicha(f, fichas) {
+  return (f.fichas_ingredientes || []).map(fi => {
+            const base = fi.subficha_id ? fichas.find(x => x.id === fi.subficha_id) : null;
+            const nome = fi.insumos?.nome || base?.nome_receita || "Item";
+            // Unidade da LINHA (500 ml), não a do cadastro (L): antes a linha
+            // multiplicava 500 × R$ 2,00/L e mostrava R$ 1.000,00 num drink de
+            // R$ 2,00 (dono, 24/11/2026). O custo da linha agora sai da mesma
+            // conta da ficha (custoTotalDaFicha com só esta linha).
+            const un = (fi.unidade || fi.insumos?.unidade_medida || base?.rendimento_unidade || "un").toUpperCase();
+            // O custo unitário é por unidade-BASE (R$/L, R$/kg): ingrediente
+            // cadastrado em ml mostrava "R$ 4,00/ml" (dono, 28/11/2026: "isso está
+            // muito confuso").
+            const unCad = String(fi.insumos?.unidade_medida || base?.rendimento_unidade || "un").toLowerCase();
+            const unCusto = ({ ml: "L", l: "L", g: "kg", kg: "kg" })[unCad] || unCad.toUpperCase();
+            const liquida = Number(fi.quantidade) || 0;
+            const fc = fi.insumos ? fatorCorrecaoDoItem(fi.insumos, fi.fator_correcao) : (Number(fi.fator_correcao) || 0);
+            const bruta = liquida * (1 + fc / 100);
+            const custoUnit = fi.insumos ? custoUnitEfetivo(fi.insumos) : (base ? custoUnitBase(base, fichas) : 0);
+            const custoTot = custoTotalDaFicha({ id: `__linha-${f.id}-${fi.id || nome}`, fichas_ingredientes: [fi] }, fichas);
+            return { nome, un, unCusto, liquida, fc, bruta, custoUnit, custoTot, base: !!base, baseId: base?.id || null };
+         });
+}
+
+const nfReceita = (n) => (+Number(n || 0).toFixed(3)).toLocaleString("pt-BR");
+const qtdMiudaReceita = (n, un) => { const u = String(un || "").toLowerCase(); const [uu, fa] = u === "kg" ? ["g", 1000] : u === "l" ? ["ml", 1000] : [u, 1]; return `${nfReceita(Number(n || 0) * fa)} ${uu}`; };
+
+/* Receita de uma base num pop-up (dono, 28/11/2026: "clicaria no arroz cozido
+ * e ele abriu um pop-up para mim ver a receita dele… pra mim não ter que abrir
+ * uma outra tela"). Base dentro de base também abre, por cima. */
+function ReceitaDaBase({ base, fichas, podeVerCustos, onAbrirBase, onVoltar, onFechar, profundidade }) {
+  const linhas = linhasDaFicha(base, fichas);
+  const ordenadas = [...linhas.filter((l) => l.base), ...linhas.filter((l) => !l.base)];
+  const custo = custoTotalDaFicha(base, fichas);
+  const rend = rendimentoPadronizado(base);
+  const labelUn = rend.unidade === "l" ? "L" : "kg";
+  const passos = String(base.modo_preparo || base.padrao_montagem || "").split(/\n+/).map((x) => x.trim()).filter(Boolean);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4" onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
+      <div role="dialog" aria-modal="true" aria-label={`Receita de ${base.nome_receita}`} style={estiloDoTipo(configDaFicha(base))}
+        className="max-h-[88vh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-3xl bg-card px-4 pb-6 pt-3 shadow-2xl sm:rounded-3xl">
+        <div className="flex items-center gap-1">
+          {profundidade > 0 && <button type="button" onClick={onVoltar} aria-label="Voltar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg hover:bg-slate-100"><ArrowLeft size={19} /></button>}
+          <p className="min-w-0 flex-1 text-3xs font-bold uppercase tracking-[0.14em] text-[color:var(--tipo)]">Receita da base</p>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-fg hover:bg-slate-100"><X size={19} /></button>
+        </div>
+        <h3 className="font-serif text-2xl font-bold leading-tight text-fg">{base.nome_receita}</h3>
+        <p className="mt-1 text-sm font-semibold text-fg-soft">
+          Rende {rend.valor ? `${nfReceita(rend.valor)} ${labelUn}` : "—"}
+          {podeVerCustos && <> · custa {fmtBRL(custo)}{rend.valor > 0 ? ` · ${fmtBRL(custo / rend.valor)}/${labelUn}` : ""}</>}
+        </p>
+        <h4 className="mt-4 rounded-lg bg-[color:var(--tipo)] px-3 py-1.5 text-3xs font-black uppercase tracking-[0.14em] text-[color:var(--tipo-fg)]">Ingredientes</h4>
+        {ordenadas.length === 0 ? <p className="px-2 py-3 text-sm font-semibold text-fg">Sem ingredientes cadastrados.</p> : (
+          <ul className="mt-1">
+            {ordenadas.map((l, i) => {
+              const conteudo = (
+                <>
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold text-fg">{l.nome}</span>
+                    {l.base ? <span className="ml-2 rounded border border-[color:var(--ficha-preparo)] px-1.5 text-3xs font-bold uppercase tracking-wider text-[color:var(--ficha-preparo)]">base</span> : null}
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-black text-fg">{qtdMiudaReceita(l.bruta, l.un)}</span>
+                    {podeVerCustos && <span className="block text-xs font-bold tabular-nums text-fg-soft">{fmtBRL(l.custoTot)}</span>}
+                  </span>
+                  {l.base ? <ChevronRight size={16} className="shrink-0 text-fg-soft" /> : null}
+                </>
+              );
+              return (
+                <li key={`${l.nome}-${i}`} className="border-b border-line-soft even:bg-[color:var(--tipo-soft)]">
+                  {l.baseId
+                    ? <button type="button" onClick={() => onAbrirBase(l.baseId)} className="flex w-full items-center gap-2 px-2 py-2 text-left text-[15px]">{conteudo}</button>
+                    : <div className="flex items-center gap-2 px-2 py-2 text-[15px]">{conteudo}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <h4 className="mt-4 border-b-2 border-[color:var(--tipo)] pb-1 text-3xs font-black uppercase tracking-[0.14em] text-[color:var(--tipo)]">Modo de preparo</h4>
+        {passos.length ? (
+          <ol className="mt-2 space-y-2">
+            {passos.map((p, i) => (
+              <li key={i} className="flex gap-2.5">
+                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[color:var(--tipo-soft)] text-xs font-black text-fg">{i + 1}</span>
+                <span className="pt-0.5 text-sm font-medium leading-relaxed text-fg">{p.replace(/^\d+[.)\-\s]+/, "")}</span>
+              </li>
+            ))}
+          </ol>
+        ) : <p className="mt-2 text-sm font-semibold text-fg-soft">Sem modo de preparo cadastrado.</p>}
+      </div>
+    </div>
+  );
+}
+
 function FichasRunner() {
   const router = useRouter();
   const { abrirMenu } = useERP();
@@ -366,6 +461,7 @@ function FichasRunner() {
   const [titulosLote, setTitulosLote] = useState("");
   const [salvandoTitulosLote, setSalvandoTitulosLote] = useState(false);
   const [fichaView, setFichaView] = useState(null); // ficha aberta em modo visualização (igual à foto)
+  const [basesAbertas, setBasesAbertas] = useState([]); // pilha de bases abertas em pop-up na ficha
   const abrirFicha = (f) => { setSimPesoView(""); setViewTab("ficha"); setMaisFicha(false); setFichaView(f); };
   // A ficha aberta fica no endereço (?ver=id): recarregar volta nela (dono, 24/11/2026).
   // Só mexe no endereço depois da primeira carga: antes, este efeito apagava o
@@ -3215,33 +3311,14 @@ function FichasRunner() {
          const simN = Number(String(simPesoView).replace(",", ".")) || 0;
          const simPorcoes = pesoPorcaoG > 0 ? Math.floor(simN / pesoPorcaoG) : 0;
          const simSobra = pesoPorcaoG > 0 ? simN - simPorcoes * pesoPorcaoG : 0;
-         const linhas = (f.fichas_ingredientes || []).map(fi => {
-            const base = fi.subficha_id ? fichas.find(x => x.id === fi.subficha_id) : null;
-            const nome = fi.insumos?.nome || base?.nome_receita || "Item";
-            // Unidade da LINHA (500 ml), não a do cadastro (L): antes a linha
-            // multiplicava 500 × R$ 2,00/L e mostrava R$ 1.000,00 num drink de
-            // R$ 2,00 (dono, 24/11/2026). O custo da linha agora sai da mesma
-            // conta da ficha (custoTotalDaFicha com só esta linha).
-            const un = (fi.unidade || fi.insumos?.unidade_medida || base?.rendimento_unidade || "un").toUpperCase();
-            // O custo unitário é por unidade-BASE (R$/L, R$/kg): ingrediente
-            // cadastrado em ml mostrava "R$ 4,00/ml" (dono, 28/11/2026: "isso está
-            // muito confuso").
-            const unCad = String(fi.insumos?.unidade_medida || base?.rendimento_unidade || "un").toLowerCase();
-            const unCusto = ({ ml: "L", l: "L", g: "kg", kg: "kg" })[unCad] || unCad.toUpperCase();
-            const liquida = Number(fi.quantidade) || 0;
-            const fc = fi.insumos ? fatorCorrecaoDoItem(fi.insumos, fi.fator_correcao) : (Number(fi.fator_correcao) || 0);
-            const bruta = liquida * (1 + fc / 100);
-            const custoUnit = fi.insumos ? custoUnitEfetivo(fi.insumos) : (base ? custoUnitBase(base, fichas) : 0);
-            const custoTot = custoTotalDaFicha({ id: `__linha-${f.id}-${fi.id || nome}`, fichas_ingredientes: [fi] }, fichas);
-            return { nome, un, unCusto, liquida, fc, bruta, custoUnit, custoTot, base: !!base };
-         });
+         const linhas = linhasDaFicha(f, fichas);
          const nf = (n) => (+Number(n || 0).toFixed(3)).toLocaleString("pt-BR");
          // Quantidade da receita em g e ml, nunca em kg ou L (dono, 27/11/2026:
          // "tudo que estiver em kg aparecer em g"). O preço continua por kg/L.
          const emMiudo = (un) => { const u = String(un || "").toLowerCase(); return u === "kg" ? ["g", 1000] : u === "l" ? ["ml", 1000] : [u, 1]; };
          const qtdMiuda = (n, un) => { const [u, f] = emMiudo(un); return `${nf(Number(n || 0) * f)} ${u}`; };
          const setorTxt = f.departamento === "bar" ? "Bar" : "Cozinha";
-         const fechar = () => setFichaView(null);
+         const fechar = () => { setBasesAbertas([]); setFichaView(null); };
          return (
             <div className="fixed inset-0 z-[55] bg-slate-900/50 backdrop-blur-sm flex items-start justify-center p-0 sm:p-4 overflow-y-auto overscroll-contain">
                <div className="erp-ficha erp-ficha-ver bg-slate-50 w-full max-w-6xl min-h-full sm:min-h-0 sm:rounded-[28px] shadow-2xl flex flex-col animate-in fade-in zoom-in-95 sm:my-8 overflow-hidden">
@@ -3331,10 +3408,12 @@ function FichasRunner() {
                                                 {ordenadas.map((l, i) => {
                                                    const pct = custoTotal > 0 ? (l.custoTot / custoTotal) * 100 : 0;
                                                    return (
-                                                      <tr key={`${l.nome}-${i}`} className="border-b border-line-soft even:bg-[color:var(--tipo-soft)]">
+                                                      <tr key={`${l.nome}-${i}`} onClick={l.baseId ? () => setBasesAbertas([l.baseId]) : undefined}
+                                                         className={`border-b border-line-soft even:bg-[color:var(--tipo-soft)] ${l.baseId ? "cursor-pointer active:bg-[color:var(--tipo-soft)]" : ""}`}>
                                                          <td className="px-2 py-2 align-top">
-                                                            <span className="font-semibold text-fg">{l.nome}</span>
-                                                            {l.base ? <span className="ml-2 rounded border border-[color:var(--ficha-preparo)] px-1.5 text-3xs font-bold uppercase tracking-wider text-[color:var(--ficha-preparo)]">base</span> : null}
+                                                            {/* Base: toque abre a receita dela num pop-up. */}
+                                                            <span className={`font-semibold text-fg ${l.baseId ? "underline decoration-dotted underline-offset-4" : ""}`}>{l.nome}</span>
+                                                            {l.base ? <span className="ml-2 inline-flex items-center gap-0.5 rounded border border-[color:var(--ficha-preparo)] px-1.5 text-3xs font-bold uppercase tracking-wider text-[color:var(--ficha-preparo)]">base · ver receita <ChevronRight size={11} /></span> : null}
                                                             {podeVerCustos && (
                                                                <span className="mt-1 block">
                                                                   <span className="block text-xs font-semibold text-fg-soft">{fmtBRL(l.custoUnit)}/{l.unCusto === "L" ? "L" : String(l.unCusto || "").toLowerCase()}{l.fc ? ` · FC ${nf(l.fc)}%` : ""}</span>
@@ -3510,6 +3589,17 @@ function FichasRunner() {
                   </div>
                </div>
             </div>
+         );
+      })()}
+
+      {fichaView && basesAbertas.length > 0 && (() => {
+         const b = fichas.find((x) => x.id === basesAbertas[basesAbertas.length - 1]);
+         if (!b) return null;
+         return (
+            <ReceitaDaBase key={b.id} base={b} fichas={fichas} podeVerCustos={podeVerCustos} profundidade={basesAbertas.length - 1}
+               onAbrirBase={(id) => setBasesAbertas((p) => [...p, id])}
+               onVoltar={() => setBasesAbertas((p) => p.slice(0, -1))}
+               onFechar={() => setBasesAbertas([])} />
          );
       })()}
 

@@ -368,7 +368,7 @@ function ReceitaDaBase({ base, fichas, podeVerCustos, onAbrirBase, onVoltar, onF
         </div>
         <h3 className="font-serif text-2xl font-bold leading-tight text-fg">{base.nome_receita}</h3>
         <p className="mt-1 text-sm font-semibold text-fg-soft">
-          Rende {rend.valor ? `${nfReceita(rend.valor)} ${labelUn}` : "—"}
+          Rende {rend.valor ? (labelUn === "L" ? qtdMiudaReceita(rend.valor, "l") : `${nfReceita(rend.valor)} ${labelUn}`) : "—"}
           {podeVerCustos && <> · custa {fmtBRL(custo)}{rend.valor > 0 ? ` · ${fmtBRL(custo / rend.valor)}/${labelUn}` : ""}</>}
         </p>
         <h4 className="mt-4 rounded-lg bg-[color:var(--tipo)] px-3 py-1.5 text-3xs font-black uppercase tracking-[0.14em] text-[color:var(--tipo-fg)]">Ingredientes</h4>
@@ -1069,6 +1069,7 @@ function FichasRunner() {
 
   const abrirNova = () => {
     if (!podeEditarFichas) return;
+    setRendMiudo(deptUrl === "bar"); // bar digita o rendimento em ml
     const criandoPreparo = modoFicha === "preparos";
     const categoriaInicial = criandoPreparo
       ? (deptUrl === "bar" ? CATEGORIAS_PREPARO_BAR[0] : CATEGORIAS_PREPARO_COZINHA[0])
@@ -1156,6 +1157,7 @@ function FichasRunner() {
 
   const abrirEditar = (ficha) => {
     if (!podeEditarFichas) return;
+    setRendMiudo(ficha.departamento === "bar"); // bar digita o rendimento em ml
     setAutoSoma(false);
     const produtoFicha = produtos.find(x => x.ficha_id === ficha.id || String(x.nome_produto || "").toLowerCase() === String(ficha.nome_receita || "").toLowerCase());
     setForm({
@@ -3325,6 +3327,8 @@ function FichasRunner() {
          const emMiudo = (un) => { const u = String(un || "").toLowerCase(); return u === "kg" ? ["g", 1000] : u === "l" ? ["ml", 1000] : [u, 1]; };
          const qtdMiuda = (n, un) => { const [u, f] = emMiudo(un); return `${nf(Number(n || 0) * f)} ${u}`; };
          const setorTxt = f.departamento === "bar" ? "Bar" : "Cozinha";
+         // Bar: rendimento sempre em ml (dono, 28/11/2026: "0,162 L" → "162 ml").
+         const rendTxt = labelUn === "L" ? qtdMiuda(rend, "l") : `${nf(rend)} ${labelUn}`;
          const fechar = () => { setBasesAbertas([]); setFichaView(null); };
          return (
             <div className="fixed inset-0 z-[55] bg-slate-900/50 backdrop-blur-sm flex items-start justify-center p-0 sm:p-4 overflow-y-auto overscroll-contain">
@@ -3384,7 +3388,7 @@ function FichasRunner() {
                            try { alerg = dadosDaFicha(f, { todasFichas: fichas }).alergenicos || null; } catch { alerg = null; }
                            const ident = [
                               ["Categoria", tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : (f.categoria || (f.eh_base ? "Base" : "Prato"))],
-                              [tipoNoBar(f) === "produto" ? "Quantidade" : "Rendimento", rend ? `${nf(rend)} ${labelUn}` : "—"],
+                              [tipoNoBar(f) === "produto" ? "Quantidade" : "Rendimento", rend ? rendTxt : "—"],
                               ...(pesoPorcaoG > 0 ? [["Porção", `${nf(pesoPorcaoG)} g`]] : []),
                               ["Setor", setorTxt],
                            ];
@@ -3466,7 +3470,7 @@ function FichasRunner() {
                                                 const temPerda = perdaKg > somaKg * 0.005;
                                                 const linhasCusto = [["Custo total da receita", fmtBRL(custoTotal), true],
                                                    ...(custoKg !== null ? [[`1 ${labelUn} pronto custa`, fmtBRL(custoKg), true]] : []),
-                                                   [tipoNoBar(f) === "produto" ? "Quantidade" : "Rende", `${nf(rend)} ${labelUn}`, false],
+                                                   [tipoNoBar(f) === "produto" ? "Quantidade" : "Rende", rendTxt, false],
                                                    ...(temPerda ? [
                                                       ["Ingredientes somam", `${nf(somaKg)} ${labelUn}`, false],
                                                       ["Perda no preparo", `${qtdMiuda(perdaKg, labelUn)} (${((perdaKg / somaKg) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%)`, false],

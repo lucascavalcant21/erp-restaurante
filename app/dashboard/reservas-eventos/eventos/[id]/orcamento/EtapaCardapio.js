@@ -496,7 +496,7 @@ export function EtapaCardapio({ orc, setOrc, resumo, fichas, insumos = [], bases
             {[
               ["Custo", fmtReais(custoPP), "por pessoa"],
               ["CMV", preco > 0 && custoPP > 0 ? `${((custoPP / preco) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—", "do preço"],
-              ["Markup", preco > 0 && custoPP > 0 ? `${(preco / custoPP).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}×` : "—", "sobre o custo"],
+              ["Markup", preco > 0 && custoPP > 0 ? `${((preco / custoPP - 1) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%` : "—", "sobre o custo"],
               ["Lucro bruto", preco > 0 ? fmtReais(preco - custoPP) : "—", "por pessoa"],
             ].map(([rot, val, sub]) => (
               <div key={rot} className="min-w-0 rounded-xl bg-hf-surface p-2 text-center">

@@ -39,7 +39,7 @@ function Grupo({ id, rotulo, valor, pctPreco, itens, nota, aberto, alternar, des
         {temItens ? <ChevronDown size={16} className={`shrink-0 text-hf-muted transition ${aberto ? "rotate-180" : ""}`} /> : <span className="w-4 shrink-0" />}
       </button>
       {aberto && temItens ? (
-        <ul className="mb-1 ml-5 space-y-1 border-l border-hf-border pl-3">
+        <ul className="mb-1 ml-5 mr-6 space-y-1 border-l border-hf-border pl-3">
           {itens.map((i, k) => (
             <li key={k} className="flex items-baseline justify-between gap-2 text-xs">
               <span className="min-w-0 truncate text-hf-text-2">{i.rotulo}{i.sub ? <span className="text-hf-muted"> · {i.sub}</span> : null}</span>
@@ -48,7 +48,7 @@ function Grupo({ id, rotulo, valor, pctPreco, itens, nota, aberto, alternar, des
           ))}
         </ul>
       ) : null}
-      {nota ? <p className="ml-5 text-xs text-hf-muted">{nota}</p> : null}
+      {nota ? <p className="ml-5 mr-6 text-xs text-hf-muted">{nota}</p> : null}
     </li>
   );
 }
@@ -76,7 +76,14 @@ export default function ComposicaoDoPreco({ c, pesosEquipe = [] }) {
         nota: outrasVar.length ? null : "Nenhum (maquininha, comissão…) cadastrado." },
       { id: "cmo", rotulo: "CMO (equipe)", valor: c.cmo.valor, pctPreco: c.cmo.pct,
         itens: porPessoa.length
-          ? porPessoa.map((x) => ({ rotulo: x.nome, sub: x.extra ? "extra" : x.cargo || "contratado", valor: x.centavos / 100, pct: p(x.centavos / 100) }))
+          // Fixos um por um; extras somados numa linha (dono, 28/11/2026).
+          ? [...porPessoa.filter((x) => !x.extra).map((x) => ({ rotulo: x.nome, sub: x.cargo || "contratado", valor: x.centavos / 100, pct: p(x.centavos / 100) })),
+             ...(() => {
+               const ex = porPessoa.filter((x) => x.extra);
+               if (!ex.length) return [];
+               const v = ex.reduce((t, x) => t + x.centavos, 0) / 100;
+               return [{ rotulo: "Extras", sub: `${ex.length} ${ex.length === 1 ? "pessoa" : "pessoas"}`, valor: v, pct: p(v) }];
+             })()]
           : c.cmo.partes.map((x) => ({ rotulo: x.rotulo, valor: x.valor, pct: x.pct })),
         nota: c.cmo.motivo || (porPessoa.length ? "Cada pessoa pelo peso no mês: salário, vale e taxa de serviço; extra pelas diárias pagas (ESTIMATIVA)." : null) },
       { id: "fixos", rotulo: "Custos fixos", valor: c.operacionais.valor, pctPreco: c.operacionais.pct,
@@ -92,7 +99,7 @@ export default function ComposicaoDoPreco({ c, pesosEquipe = [] }) {
   const positivos = grupos.filter((g) => g.valor > 0);
   const totalBarra = positivos.reduce((s, g) => s + g.valor, 0);
   return (
-    <div className="mt-2 rounded-xl border border-hf-border bg-hf-bg p-3">
+    <div className="mt-2 rounded-xl border border-hf-border bg-hf-bg px-4 py-3">
       <div className="flex items-baseline justify-between">
         <p className="text-sm font-bold text-hf-text">Preço de venda</p>
         <p className="text-sm tabular-nums"><b className="text-hf-text">{brl(c.preco)}</b> <span className="text-hf-muted">(100%)</span></p>

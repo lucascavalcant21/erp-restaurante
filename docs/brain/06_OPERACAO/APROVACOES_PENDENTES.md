@@ -466,3 +466,15 @@ Status: PENDENTE → APROVADO / REJEITADO → EXECUTADO. Não apague seções: �
 - **Status:** APLICADA em 28/11/2026 (dono: "Pode aplicar"). TESTADO NO SUPABASE REAL
 - **Criado em:** 2026-11-28
 - **Chave:** migracao:db/PARC_1_PARCERIAS.sql
+
+### APR-033 · PENDENTE
+
+- **Missão:** Parcerias fase 2 (dono, 28/11/2026): perfil do parceiro, login e senha do aplicativo, vagas para reserva
+- **Ação:** Aplicar db/PARC_2_PERFIL_LOGIN_E_VAGAS.sql no banco do restaurante (sezccspqxgklicfndwxx) e, depois, criar logins de parceiros pela tela (rota /api/parcerias/acesso, usa SUPABASE_SERVICE_ROLE_KEY no servidor)
+- **Ambiente:** supabase (produção) + Auth (contas novas no domínio parceiros.hefisto.app)
+- **Risco:** LOW na migração (só aditiva: colunas de perfil, tabela parcerias_vagas com RLS da unidade, funções parc_portal_*). MÉDIO nos logins: cada parceiro vira um usuário autenticado; ele só passa pelas funções do portal (testado), mas, como os pacientes, lê o que qualquer logado lê (hoje: nomes de fin_categorias e fin_centros_custo)
+- **Rollback:** no cabeçalho do arquivo (não rodar sem o dono)
+- **Evidências:** PGlite 33/33 (`app/lib/parcerias-portal-banco.test.mjs`): parceiro não lê nem grava tabelas, vê só o próprio cadastro (sem documentos), vagas só da unidade dele, reserva não passa do total (trava da vaga), esgotado recusa, data passada recusa, cancelar devolve as vagas, outro parceiro não vê nem cancela, desativado perde o acesso, anon sem execução. Impressão digital PGlite 76c08d9f93321085ce4b607e671568a1
+- **Status:** PENDENTE: aguarda o OK do dono. NÃO VALIDADO no banco real
+- **Criado em:** 2026-11-28
+- **Chave:** migracao:db/PARC_2_PERFIL_LOGIN_E_VAGAS.sql

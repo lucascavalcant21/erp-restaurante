@@ -20,7 +20,7 @@ const hojeIso = () => new Date().toLocaleDateString("sv-SE");
 const proximoMes = (mes) => { const [a, m] = mes.split("-").map(Number); return m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, "0")}-01`; };
 
 /** Carrega e calcula o DRE da marmitaria de um mês (reusado pela Visão geral). */
-export function useDreMarmitaria(mes) {
+export function useDreMarmitaria(mes, versao = 0) {
   const { base, unidadeId, custos } = useMarmitaria();
   const [dados, setDados] = useState(null);
   const estoqueIds = useMemo(() => (base?.estoques || []).filter((e) => e.slug === ESTOQUE_MARMITARIA || e.slug === ESTOQUE_EMBALAGENS).map((e) => e.id), [base]);
@@ -32,7 +32,7 @@ export function useDreMarmitaria(mes) {
     Promise.all([carregarFinanceiro(unidadeId, estoqueIds), fetchVendas(unidadeId, de, ate), carregarEquipe(unidadeId)])
       .then(([fin, vendas, equipe]) => { if (vivo) setDados({ fin, vendas: vendas.data || [], equipe, erro: [fin.error, vendas.error, equipe.error].filter(Boolean).join(" · ") || null }); });
     return () => { vivo = false; };
-  }, [unidadeId, base, mes, estoqueIds]);
+  }, [unidadeId, base, mes, estoqueIds, versao]);
 
   return useMemo(() => {
     if (!dados || !base) return null;
@@ -58,7 +58,12 @@ export function useDreMarmitaria(mes) {
     const fixosCfg = (cfg?.rateio?.custos_fixos || []).reduce((t, c) => t + (Number(c.valor) || 0), 0);
     const cmoMes = cmo?.linhas?.length ? cmo.total : Number(cfg?.rateio?.cmo_mes) || 0;
     const fixosPrevistosMes = fixosCfg + cmoMes;
-    return { dre, cmvReal, cmvPrev, cmo, vendas, conferencia, fixosPrevistosMes, metaPorMarmita: cfg?.rateio?.meta_lucro_reais, erro: dados.erro };
+    // Resultado de cada dia (dono, 28/11/2026): equipe CONTRATADA do mês (sem
+    // os extras, que entram pelo recibo de cada dia) + contas fixas.
+    const contratadosMes = (cmo?.linhas || []).reduce((t, l) => t + (l.salario + l.encargos + l.provisoes + l.beneficios) * (l.fracaoPct / 100), 0);
+    const variaveisPorMarmita = (cfg?.rateio?.custos_variaveis || []).reduce((t, c) => t + (Number(c.valor) || 0), 0);
+    return { dre, cmvReal, cmvPrev, cmo, vendas, conferencia, fixosPrevistosMes, metaPorMarmita: cfg?.rateio?.meta_lucro_reais, erro: dados.erro,
+      recibos: equipe.recibos || [], contratadosMes, fixosContasMes: fixosCfg, variaveisPorMarmita, diasOperacao: Number(cfg?.rateio?.dias_operacao_mes) || 0 };
   }, [dados, base, custos, mes, estoqueIds]);
 }
 

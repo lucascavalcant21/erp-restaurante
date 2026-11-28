@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useMarmitaria } from "../../components/marmitaria/contexto";
 import { useDreMarmitaria } from "../../components/marmitaria/Dre";
 import DiaDaMarmitaria from "../../components/marmitaria/DiaDaMarmitaria";
+import ResultadoDaOperacao from "../../components/marmitaria/ResultadoDaOperacao";
 import JornadaDaMarmitaria from "../../components/marmitaria/Jornada";
 import { useJornada } from "../../components/marmitaria/useJornada";
 import { Abas, Aviso, Campo, Indicador, Secao, Selo, brl, inputCls, pctTxt, num } from "../../components/marmitaria/ui";
@@ -26,9 +27,11 @@ export default function VisaoGeralPage() {
   const [pers, setPers] = useState({ de: `${hojeIso().slice(0, 7)}-01`, ate: hojeIso() });
   const p = periodo(filtro, hojeIso(), pers);
   const mes = p.ate.slice(0, 7);
-  const doMes = useDreMarmitaria(mes);
-  const [vendas, setVendas] = useState(null);
   const [versao, setVersao] = useState(0); // venda lançada no painel Hoje atualiza os números do período
+  const doMes = useDreMarmitaria(mes);
+  // O resultado da operação é sempre do mês corrente, qualquer que seja o filtro.
+  const doMesAtual = useDreMarmitaria(hojeIso().slice(0, 7), versao);
+  const [vendas, setVendas] = useState(null);
 
   useEffect(() => {
     if (!unidadeId) return;
@@ -83,6 +86,7 @@ export default function VisaoGeralPage() {
     <div className="space-y-4">
       {jornada && !jornada.concluida && <JornadaDaMarmitaria />}
       <DiaDaMarmitaria aoMudar={() => setVersao((v) => v + 1)} />
+      <ResultadoDaOperacao doMes={doMesAtual} versao={versao} />
       {jornada?.concluida && <JornadaDaMarmitaria />}
 
       <div className="flex flex-wrap items-end gap-3">

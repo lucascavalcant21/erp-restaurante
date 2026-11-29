@@ -298,7 +298,7 @@ export default function TelaEstoque({ inicial = {} }) {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={(e) => { if (e.target === e.currentTarget) setMov(null); }}>
           <div role="dialog" aria-modal="true" aria-label="Movimentar produto" className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl bg-hf-bg pt-3 shadow-xl sm:rounded-3xl">
             <div className="flex items-center justify-between px-4 pb-1">
-              <p className="text-sm font-black text-hf-text">{mov.livre ? "Lançar outro produto" : "Retirar ou adicionar"}</p>
+              <p className="text-sm font-black text-hf-text">{mov.livre ? "Lançar outro produto" : mov.tipo === "entrada" ? "Adicionar" : mov.tipo === "saida" ? "Retirar" : mov.tipo === "transferencia" ? "Transferir" : "Retirar ou adicionar"}</p>
               <button type="button" onClick={() => setMov(null)} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-full text-hf-text-2 hover:bg-hf-elevated"><X size={20} /></button>
             </div>
             <MovimentarEstoque key={JSON.stringify(mov)} unidade={unidadeAtiva} sessao={sessao} fixo={!mov.livre}

@@ -94,6 +94,9 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
   const [erro, setErro] = useState("");
   // "" = produto escolhido, mas ainda sem dizer se retira ou adiciona.
   const [tipo, setTipo] = useState(inicial.tipo === "saida" || inicial.tipo === "transferencia" ? "saida" : inicial.tipo === "entrada" ? "entrada" : "");
+  // Veio do − ou do + do cartão: vai direto à quantidade, sem perguntar de novo
+  // "retirar ou adicionar" (dono, 28/11/2026: "tem que ir direto").
+  const tipoTravado = fixo && ["entrada", "saida", "transferencia"].includes(inicial.tipo);
   const [area, setArea] = useState("");
   const [estoqueId, setEstoqueId] = useState("");
   const [busca, setBusca] = useState("");
@@ -415,14 +418,14 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
           {temPorcao && porcoesBloco}
 
           {/* Retirar ou adicionar: escolhido no produto */}
-          <div role="radiogroup" aria-label="Retirar ou adicionar" className={`grid gap-2 ${soRetira ? "grid-cols-1" : "grid-cols-2"}`}>
+          {!tipoTravado && <div role="radiogroup" aria-label="Retirar ou adicionar" className={`grid gap-2 ${soRetira ? "grid-cols-1" : "grid-cols-2"}`}>
             {[["saida", ehTransferencia ? "Transferir" : "Retirar", ehTransferencia ? ArrowLeftRight : Minus], ["entrada", "Adicionar", Plus]].filter(([t]) => t !== "entrada" || !soRetira).map(([t, rot, Icone]) => (
               <button key={t} role="radio" aria-checked={tipo === t} onClick={() => trocarTipo(t)}
                 className={`flex h-12 items-center justify-center gap-2 rounded-2xl border text-base font-black transition-all active:scale-[0.98] ${tipo === t ? (t === "entrada" ? "border-hf-accent bg-hf-accent text-hf-accent-fg shadow-sm" : "border-hf-text bg-hf-text text-hf-surface shadow-sm") : "border-hf-border bg-hf-surface text-hf-text hover:bg-hf-elevated"}`}>
                 <Icone size={20} /> {rot}
               </button>
             ))}
-          </div>
+          </div>}
           {!tipo && <p className="text-center text-sm font-bold text-hf-text-2">Vai retirar ou adicionar?</p>}
 
           {tipo && <>

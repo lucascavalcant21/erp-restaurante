@@ -129,6 +129,11 @@ export async function fetchParams(unidadeId) {
     merged.custos_proprios = Array.isArray(salvos.custos_proprios)
       ? salvos.custos_proprios.filter((c) => c && c.id).map((c) => ({ id: String(c.id), nome: String(c.nome || "").slice(0, 60), valor: Math.max(0, Number(c.valor) || 0) }))
       : [];
+    // Preço fixo por canal (Precificação) e produtos de revenda do bar: sem
+    // isto voltavam vazios e a próxima gravação apagava os outros.
+    merged.precos_canal = salvos.precos_canal && typeof salvos.precos_canal === "object" ? salvos.precos_canal : {};
+    const rv = salvos.revenda_bar && typeof salvos.revenda_bar === "object" ? salvos.revenda_bar : {};
+    merged.revenda_bar = { incluir: Array.isArray(rv.incluir) ? rv.incluir.map(String) : [], excluir: Array.isArray(rv.excluir) ? rv.excluir.map(String) : [] };
     return { data: merged };
   } catch {
     return { data: { ...PARAMS_PADRAO, pro_labore: [] } };

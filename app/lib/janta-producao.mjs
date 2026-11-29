@@ -113,6 +113,10 @@ export function normalizarProducao(p = {}) {
     rendimento: p.rendimento ?? "",
     rendimento_unidade: unidadeValida(p.rendimento_unidade || "kg"),
     preparo: String(p.preparo || ""),
+    // Quanto cada pessoa come desta receita, pronta (dono, 28/11/2026: "rende
+    // 2,5 kg, cada pessoa come 100 g"; proteína por unidade).
+    porcao: p.porcao ?? "",
+    porcao_modo: ["g", "un", "ml"].includes(p.porcao_modo) ? p.porcao_modo : (unidadeValida(p.rendimento_unidade || "kg") === "un" ? "un" : ["ml", "L"].includes(unidadeValida(p.rendimento_unidade || "kg")) ? "ml" : "g"),
   };
 }
 

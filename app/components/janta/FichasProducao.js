@@ -199,6 +199,25 @@ function EditorProducao({ p, usos, onMudar, onApagar, insumos = [], mapaInsumos 
             <button type="button" onClick={() => mudar((x) => { x.ingredientes.push(normalizarIngrediente({ principal: !x.ingredientes.length })); })} className="mt-1 inline-flex min-h-[44px] items-center gap-1 text-sm font-bold text-hf-accent"><Plus size={15} /> Ingrediente</button>
           </div>
 
+          {/* Porção por pessoa no fim da receita (dono, 28/11/2026: "rende 2,5 kg,
+              cada pessoa vai comer 100 g"; proteína por unidade). */}
+          <div className="rounded-2xl border-2 border-hf-accent/40 p-3">
+            <p className="text-xs font-black uppercase tracking-wider text-hf-muted">Cada pessoa come</p>
+            <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
+              <input inputMode="decimal" aria-label="Porção por pessoa" value={p.porcao} onChange={(e) => mudar((x) => { x.porcao = e.target.value; })} placeholder={p.porcao_modo === "un" ? "1" : "100"} className={inputCls} />
+              <select aria-label="Medida da porção" value={p.porcao_modo} onChange={(e) => mudar((x) => { x.porcao_modo = e.target.value; })} className="h-11 rounded-full border border-hf-border bg-hf-surface px-3 text-sm font-semibold">
+                <option value="g">g pronto</option><option value="un">unidade(s)</option><option value="ml">ml</option>
+              </select>
+            </div>
+            {(() => {
+              const por = Number(String(p.porcao).replace(",", "."));
+              if (!(por > 0) || rend.valor == null) return null;
+              const mesma = (p.porcao_modo === "un") === (rend.base === "un");
+              return mesma ? <p className="mt-1 text-[12px] font-semibold text-hf-text-2">A receita inteira dá para {fmt(Math.floor(rend.valor / por))} pessoa(s).</p>
+                : <p className="mt-1 text-[12px] font-semibold text-hf-warning">A porção é {p.porcao_modo === "un" ? "em unidades e a receita rende em peso" : "em peso e a receita rende em unidades"}: ponha o rendimento na mesma medida.</p>;
+            })()}
+          </div>
+
           <div className="rounded-2xl bg-hf-elevated p-3">
             <p className="text-xs font-black uppercase tracking-wider text-hf-muted">Quanto rende pronto</p>
             <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">

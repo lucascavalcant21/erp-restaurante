@@ -18,13 +18,14 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, Copy, ExternalLink, Loader2, Minus, Plus, Printer, Save, Trash2, UtensilsCrossed, Pin } from "lucide-react";
 import FichasProducao, { ReceitaRefeita } from "../../../components/janta/FichasProducao";
+import Combinacoes from "../../../components/janta/Combinacoes";
 import HistoricoJanta from "../../../components/janta/HistoricoJanta";
 import { registrarNoHistorico, registroDoDia, tirarDoHistorico } from "../../../lib/janta-historico.mjs";
 import { mapaDeInsumos } from "../../../lib/janta-producao.mjs";
 import { useERP } from "../../../context/ERPContext";
 import { fetchInsumos, fetchFichas } from "../../../lib/operacao";
 import { alterarHistoricoJanta, fetchHistoricoJanta, fetchJantaFuncionarios, salvarJantaFuncionarios } from "../../../lib/parametros";
-import { DIAS_SEMANA, MODOS_PORCAO, normalizarJanta, cardapioDoDia, novoIdJanta, pessoasDoDia, normalizarItem, pratoDaPessoa, repetirDia } from "../../../lib/janta-funcionarios.mjs";
+import { DIAS_SEMANA, MODOS_PORCAO, TURNOS, normalizarJanta, cardapioDoDia, cardapioDaCombinacao, combinacaoDoTurno, novoIdJanta, pessoasDoDia, pessoasDoTurno, normalizarItem, pratoDaPessoa, repetirDia } from "../../../lib/janta-funcionarios.mjs";
 import { casaBusca } from "../../../lib/busca.mjs";
 import { hasPermission } from "../../../lib/permissions-catalog.mjs";
 
@@ -148,6 +149,7 @@ export default function JantaFuncionarios() {
   const [dia, setDia] = useState(diaDeHoje());
   // "montar": o cardápio da semana; "producao": as fichas de produção da janta
   const [modo, setModo] = useState("montar");
+  const [turno, setTurno] = useState(() => (new Date().getHours() < 14 && diaDeHoje() === "dom" ? "manha" : "noite"));
   const [historico, setHistorico] = useState([]);
   const [carregandoHist, setCarregandoHist] = useState(true);
   const [dataRegistro, setDataRegistro] = useState(() => new Date().toLocaleDateString("sv-SE"));
@@ -182,9 +184,19 @@ export default function JantaFuncionarios() {
   const mapaInsumos = useMemo(() => mapaDeInsumos(insumos), [insumos]);
   const mapaFichas = useMemo(() => new Map(fichas.map((f) => [f.id, f])), [fichas]);
   // Pessoas de cada dia: o número que o dono informa (sem número no dia, o padrão)
-  const semana = useMemo(() => DIAS_SEMANA.map((d) => ({ ...d, pessoas: pessoasDoDia(janta, d.id), r: cardapioDoDia(janta, d.id, { insumos: mapaInsumos, fichas: mapaFichas }) })), [janta, mapaInsumos, mapaFichas]);
+  // Combinação do dia+turno (dono, 28/11/2026); sem combinação, o cardápio
+  // antigo do dia (só à noite).
+  const calcular = (diaId, t) => {
+    const comb = combinacaoDoTurno(janta, diaId, t);
+    if (comb) return { comb, r: cardapioDaCombinacao(janta, comb, { pessoas: pessoasDoTurno(janta, diaId, t), insumos: mapaInsumos, fichas: mapaFichas }) };
+    if (t === "manha") return { comb: null, r: { pessoas: pessoasDoTurno(janta, diaId, t), pratos: [], custo: 0, semCusto: 0, custoPorPessoa: null } };
+    return { comb: null, r: cardapioDoDia(janta, diaId, { insumos: mapaInsumos, fichas: mapaFichas }) };
+  };
+  const semana = useMemo(() => DIAS_SEMANA.map((d) => { const c = calcular(d.id, turno); return { ...d, pessoas: pessoasDoTurno(janta, d.id, turno), comb: c.comb, r: c.r }; }), [janta, mapaInsumos, mapaFichas, turno]); // eslint-disable-line react-hooks/exhaustive-deps
   const doSel = semana.find((x) => x.id === dia);
   const doDia = doSel.r;
+  const combDia = doSel.comb;
+  const legado = turno === "noite" && ((janta.fixos || []).length > 0 || (janta.dias[dia]?.pratos || []).length > 0);
 
   const alterar = (fn) => { setJanta((j) => fn(structuredClone(j))); setMudou(true); };
   const alterarDia = (fn) => alterar((j) => { fn(j.dias[dia]); return j; });
@@ -220,7 +232,9 @@ export default function JantaFuncionarios() {
   const d = janta.dias[dia];
   const rotDia = DIAS_SEMANA.find((x) => x.id === dia)?.rotulo;
 
-  const mudarPessoas = (delta) => alterarDia((x) => { const atual = Number(x.pessoas) || Number(janta.pessoas_padrao) || 0; x.pessoas = String(Math.max(0, atual + delta)); });
+  const campoPessoas = turno === "manha" ? "pessoas_manha" : "pessoas";
+  const mudarPessoas = (delta) => alterarDia((x) => { const atual = Number(x[campoPessoas]) || Number(janta.pessoas_padrao) || 0; x[campoPessoas] = String(Math.max(0, atual + delta)); });
+  const rotTurno = turno === "manha" ? " de manhã" : "";
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-5 sm:px-6">
@@ -238,16 +252,18 @@ export default function JantaFuncionarios() {
       {aviso && <p role="status" className="rounded-full bg-hf-elevated px-4 py-2 text-sm font-bold text-hf-text">{aviso}</p>}
 
       {/* Semana: cada dia com quantas pessoas jantam e o prato */}
-      <div className={`grid ${podeVerCusto ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-full bg-hf-elevated p-1 sm:inline-grid sm:w-auto`}>
-        {[["montar", "Montar a semana"], ["producao", "Fichas de produção"], ...(podeVerCusto ? [["historico", "Histórico"]] : [])].map(([id, rot]) => (
+      <div className={`grid grid-cols-2 gap-1 rounded-3xl bg-hf-elevated p-1 sm:inline-grid sm:w-auto ${podeVerCusto ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+        {[["montar", "Do dia"], ["combinacoes", "Combinações"], ["producao", "Receitas"], ...(podeVerCusto ? [["historico", "Histórico"]] : [])].map(([id, rot]) => (
           <button key={id} onClick={() => setModo(id)} aria-pressed={modo === id}
-            className={`min-h-[44px] rounded-full px-5 text-sm font-black transition ${modo === id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>{rot}</button>
+            className={`min-h-[44px] rounded-full px-2 text-[13px] font-black transition sm:px-5 ${modo === id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>{rot}</button>
         ))}
       </div>
 
       {modo === "historico" && podeVerCusto ? (
         <HistoricoJanta historico={historico} carregando={carregandoHist}
           onRemover={async (data) => { const r = await alterarHistoricoJanta(unidadeAtiva, (l) => tirarDoHistorico(l, data)); if (r.error) setAviso(`Não tirou: ${r.error}`); else setHistorico(r.data); }} />
+      ) : modo === "combinacoes" ? (
+        <Combinacoes janta={janta} alterar={alterar} onIrReceitas={() => setModo("producao")} />
       ) : modo === "producao" ? (
         <FichasProducao janta={janta} alterar={alterar} unidades={unidades} unidadeAtiva={unidadeAtiva} insumos={insumos} mostrarCusto={podeVerCusto}
           avisar={(t) => { setAviso(t); setTimeout(() => setAviso(""), 4000); }} />
@@ -258,24 +274,30 @@ export default function JantaFuncionarios() {
             className={`shrink-0 rounded-2xl border px-4 py-2 text-left transition ${dia === x.id ? "border-hf-text bg-hf-text text-white" : "border-hf-border bg-hf-surface text-hf-text"}`}>
             <span className="block text-sm font-black">{x.rotulo}{x.id === diaDeHoje() ? " · hoje" : ""}</span>
             <span className={`block text-[11px] font-semibold ${dia === x.id ? "text-white/75" : "text-hf-muted"}`}>
-              {x.pessoas ? `${x.pessoas} pessoa(s)` : "quantas pessoas?"} · {x.r.pratos.length ? x.r.pratos.map((p) => p.nome || "Prato").join(", ").slice(0, 22) : "sem prato"}
+              {x.pessoas ? `${x.pessoas} pessoa(s)` : "quantas pessoas?"} · {x.comb ? (x.comb.nome || "Combinação").slice(0, 22) : x.r.pratos.length ? x.r.pratos.map((p) => p.nome || "Prato").join(", ").slice(0, 22) : "sem prato"}
             </span>
           </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-hf-elevated p-1 sm:inline-grid sm:w-64">
+        {TURNOS.map((t) => (
+          <button key={t.id} type="button" onClick={() => setTurno(t.id)} aria-pressed={turno === t.id}
+            className={`min-h-[40px] rounded-full text-sm font-bold ${turno === t.id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>{t.rotulo}</button>
         ))}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(300px,380px)_1fr]">
         {/* QUANTAS PESSOAS JANTAM (o dono informa) */}
         <section className="rounded-3xl border border-hf-border bg-hf-surface p-5">
-          <p className="text-[11px] font-black uppercase tracking-wider text-hf-muted">Quantas pessoas jantam · {rotDia}</p>
+          <p className="text-[11px] font-black uppercase tracking-wider text-hf-muted">Quantas pessoas comem · {rotDia}{rotTurno}</p>
           <div className="mt-3 flex items-center gap-3">
             <button onClick={() => mudarPessoas(-1)} aria-label="Uma pessoa a menos" className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-hf-border bg-hf-surface text-hf-text"><Minus size={20} /></button>
-            <input inputMode="numeric" aria-label={`Pessoas que jantam na ${rotDia}`} value={d.pessoas} onChange={(e) => alterarDia((x) => { x.pessoas = e.target.value.replace(/\D/g, ""); })}
+            <input inputMode="numeric" aria-label={`Pessoas que comem na ${rotDia}${rotTurno}`} value={d[campoPessoas]} onChange={(e) => alterarDia((x) => { x[campoPessoas] = e.target.value.replace(/\D/g, ""); })}
               placeholder={janta.pessoas_padrao ? String(janta.pessoas_padrao) : "0"}
               className="h-14 min-w-0 flex-1 rounded-full border border-hf-border bg-hf-surface text-center text-3xl font-black tabular-nums text-hf-text outline-none focus:border-hf-accent" />
             <button onClick={() => mudarPessoas(1)} aria-label="Uma pessoa a mais" className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-hf-border bg-hf-surface text-hf-text"><Plus size={20} /></button>
           </div>
-          <p className="mt-2 text-xs text-hf-muted">{d.pessoas ? "A ficha da janta já está calculada para esse número." : janta.pessoas_padrao ? `Sem número neste dia: usando o padrão de ${janta.pessoas_padrao}.` : "Diga quantas pessoas jantam: as quantidades da ficha saem desse número."}</p>
+          <p className="mt-2 text-xs text-hf-muted">{d[campoPessoas] ? "As quantidades já estão calculadas para esse número." : janta.pessoas_padrao ? `Sem número neste dia: usando o padrão de ${janta.pessoas_padrao}.` : "Diga quantas pessoas jantam: as quantidades da ficha saem desse número."}</p>
           <details className="mt-3 text-xs text-hf-text-2">
             <summary className="flex cursor-pointer items-center gap-1 font-bold"><ChevronDown size={14} /> Número padrão (quando o dia fica em branco)</summary>
             <input inputMode="numeric" value={janta.pessoas_padrao} onChange={(e) => alterar((j) => { j.pessoas_padrao = e.target.value.replace(/\D/g, ""); return j; })} placeholder="Ex.: 12" className={`${inputCls} mt-2`} />
@@ -285,7 +307,7 @@ export default function JantaFuncionarios() {
         {/* FICHA DA JANTA */}
         <section className="space-y-3">
           <div className="rounded-3xl border border-hf-border bg-hf-surface p-5">
-            <p className="text-[11px] font-black uppercase tracking-wider text-hf-muted">Ficha da janta · {rotDia}</p>
+            <p className="text-[11px] font-black uppercase tracking-wider text-hf-muted">{combDia ? (combDia.nome || "Combinação") : "Ficha da janta"} · {rotDia}{rotTurno}</p>
             <div className="mt-3 grid grid-cols-3 gap-3">
               <div><p className="text-xs text-hf-text-2">Pessoas</p><p className="text-xl font-black tabular-nums text-hf-text">{doDia.pessoas || "—"}</p></div>
               {podeVerCusto && <><div><p className="text-xs text-hf-text-2">Custo da janta</p><p className="text-xl font-black tabular-nums text-hf-text">{doDia.custo > 0 ? brl(doDia.custo) : "—"}</p></div>
@@ -329,7 +351,32 @@ export default function JantaFuncionarios() {
           </ul>
         </article>
       )}
-      <>
+      {combDia ? (
+        <article className="rounded-3xl border border-hf-border bg-hf-surface p-5">
+          <h2 className="text-lg font-black text-hf-text">O que fazer para {doDia.pessoas || "?"} pessoa(s)</h2>
+          {doDia.semPorcao?.length > 0 && <p className="mt-1 text-[13px] font-semibold text-hf-warning">DADOS INSUFICIENTES: sem porção por pessoa em {doDia.semPorcao.join(", ")}. Ponha em Receitas.</p>}
+          <ul className="mt-2 divide-y divide-hf-border">
+            {(doDia.pratos[0]?.itens || []).map((i) => (
+              <li key={i.id} className="py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 text-[15px] font-black text-hf-text">{i.nome}</span>
+                  <b className="shrink-0 text-[15px] tabular-nums text-hf-text">{i.rotulo}</b>
+                </div>
+                <p className="text-[12px] text-hf-muted">{porcaoTexto(i) || "sem porção"}{podeVerCusto && i.custo != null ? ` · ${brl(i.custo)}` : ""}</p>
+                <ReceitaRefeita r={i.receita} />
+              </li>
+            ))}
+          </ul>
+          <button type="button" onClick={() => setModo("combinacoes")} className="mt-2 text-sm font-bold text-hf-accent underline">Mudar a combinação</button>
+        </article>
+      ) : (
+        <article className="rounded-3xl border-2 border-dashed border-hf-border p-5 text-center">
+          <p className="text-sm font-bold text-hf-text">Nenhuma combinação para {rotDia}{rotTurno}.</p>
+          <button type="button" onClick={() => setModo("combinacoes")} className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-hf-menu px-5 text-sm font-black text-white"><Plus size={16} /> Montar combinação</button>
+        </article>
+      )}
+      {!combDia && legado && <>
+      <p className="px-1 text-[12px] font-bold uppercase tracking-wider text-hf-muted">Cardápio antigo deste dia</p>
       <datalist id="produtos-janta">{insumos.map((i) => <option key={i.id} value={i.nome} />)}</datalist>
       <div className="space-y-3">
         <article className="rounded-3xl border-2 border-hf-accent/40 bg-hf-surface p-5">
@@ -371,7 +418,7 @@ export default function JantaFuncionarios() {
         <RepetirDia dia={dia} rotDia={rotDia} janta={janta}
           onRepetir={(para) => { const r = repetirDia(janta, dia, para); setJanta(r.janta); setMudou(true); setAviso(`Cardápio da ${rotDia} repetido. Toque em Salvar.`); setTimeout(() => setAviso(""), 4000); }} />
       </div>
-      </>
+      </>}
         </section>
       </div>
       </>)}

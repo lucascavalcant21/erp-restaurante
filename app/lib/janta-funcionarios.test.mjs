@@ -159,3 +159,37 @@ test("repetir o dia: copia os pratos, mantém as pessoas e avisa o que substitui
   assert.equal(j.dias.ter.pessoas, "6");                          // pessoas do dia ficam
   assert.equal(j.dias.seg.pratos[0].id, "p1");                    // o dia de origem não muda
 });
+
+import { normalizarCombinacao, marcarDia, mudarTurno, combinacaoDoTurno, cardapioDaCombinacao, pessoasDoTurno } from "./janta-funcionarios.mjs";
+
+test("combinações: um dia+turno é de uma combinação só", () => {
+  let cs = [normalizarCombinacao({ id: "a", dias: ["seg", "qua", "sex"] }), normalizarCombinacao({ id: "b", dias: ["qui", "sab"] }), normalizarCombinacao({ id: "m", turno: "manha", dias: ["dom"] })];
+  cs = marcarDia(cs, "b", "seg");
+  assert.deepEqual(cs.map((c) => c.dias), [["qua", "sex"], ["qui", "sab", "seg"], ["dom"]]);
+  cs = marcarDia(cs, "a", "dom"); // noite de domingo não mexe na manhã
+  assert.deepEqual(cs.find((c) => c.id === "m").dias, ["dom"]);
+  cs = mudarTurno(cs, "m", "noite"); // dom passa a ser da m à noite: sai da a
+  assert.deepEqual(cs.find((c) => c.id === "a").dias, ["qua", "sex"]);
+  const j = { combinacoes: cs };
+  assert.equal(combinacaoDoTurno(j, "dom", "noite").id, "m");
+  assert.equal(combinacaoDoTurno(j, "dom", "manha"), null);
+});
+
+test("combinações: a porção vem da receita e dobra com as pessoas", () => {
+  const janta = normalizarJanta({
+    pessoas_padrao: "10",
+    producao: [
+      { id: "fe", nome: "Feijão", rendimento: "2.5", rendimento_unidade: "kg", porcao: "100", porcao_modo: "g", ingredientes: [{ nome: "Feijão cru", quantidade: "1", unidade: "kg", principal: true }] },
+      { id: "bi", nome: "Bife", rendimento: "20", rendimento_unidade: "un", porcao: "1", porcao_modo: "un", ingredientes: [{ nome: "Patinho", quantidade: "2", unidade: "kg" }] },
+    ],
+    combinacoes: [{ id: "c1", nome: "Feijão e bife", dias: ["seg"], receitas: ["fe", "bi"] }],
+  });
+  const um = cardapioDaCombinacao(janta, janta.combinacoes[0], { pessoas: 1 });
+  const dois = cardapioDaCombinacao(janta, janta.combinacoes[0], { pessoas: 2 });
+  const itens = (r) => r.pratos[0].itens;
+  assert.deepEqual(itens(um).map((i) => [i.nome, i.total]), [["Feijão", 100], ["Bife", 1]]);
+  assert.deepEqual(itens(dois).map((i) => i.total), [200, 2]);
+  assert.equal(itens(dois)[0].receita.fator, 0.08, "200 g de 2,5 kg");
+  assert.equal(itens(dois)[1].receita.ingredientes[0].quantidade.replace(/\s/g, ""), "200g", "2 bifes de 20: 10% de 2 kg");
+  assert.equal(pessoasDoTurno(janta, "seg", "manha"), 10, "sem número da manhã, o padrão");
+});

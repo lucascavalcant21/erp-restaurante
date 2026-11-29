@@ -69,7 +69,63 @@ export function normalizarItem(i = {}) {
 }
 
 export function jantaVazia() {
-  return { pessoas_padrao: "", fixos: [], producao: [], dias: Object.fromEntries(DIAS_SEMANA.map((d) => [d.id, { pessoas: "", pratos: [] }])) };
+  return { pessoas_padrao: "", fixos: [], producao: [], combinacoes: [], dias: Object.fromEntries(DIAS_SEMANA.map((d) => [d.id, { pessoas: "", pessoas_manha: "", pratos: [] }])) };
+}
+
+// ── Combinações (dono, 28/11/2026) ──────────────────────────────────────────
+// "Faço as combinações: essa eu uso na segunda, quarta e sexta; outra na
+// quinta e no sábado; outra no domingo de manhã; outra no domingo à noite."
+// Cada combinação junta receitas (as fichas de produção da janta, cada uma com
+// a porção por pessoa) e vale em dias de um turno. Um dia+turno é de uma
+// combinação só: pôr o dia numa tira das outras.
+export const TURNOS = Object.freeze([{ id: "noite", rotulo: "Noite" }, { id: "manha", rotulo: "Manhã" }]);
+const turnoValido = (t) => (t === "manha" ? "manha" : "noite");
+
+export function normalizarCombinacao(c = {}) {
+  const dias = (Array.isArray(c.dias) ? c.dias : []).filter((d) => DIAS_SEMANA.some((x) => x.id === d));
+  return { id: c.id || novoIdJanta("c"), nome: String(c.nome || ""), turno: turnoValido(c.turno), dias: [...new Set(dias)], receitas: (Array.isArray(c.receitas) ? c.receitas : []).map(String) };
+}
+
+/** Marca (ou desmarca) um dia numa combinação, tirando-o das outras do mesmo turno. */
+export function marcarDia(combinacoes = [], combId, diaId) {
+  const alvo = combinacoes.find((c) => c.id === combId);
+  if (!alvo) return combinacoes;
+  const tem = alvo.dias.includes(diaId);
+  return combinacoes.map((c) => {
+    if (c.id === combId) return { ...c, dias: tem ? c.dias.filter((d) => d !== diaId) : [...c.dias, diaId] };
+    if (!tem && c.turno === alvo.turno) return { ...c, dias: c.dias.filter((d) => d !== diaId) };
+    return c;
+  });
+}
+
+/** Troca o turno de uma combinação, tirando os dias dela das outras do turno novo. */
+export function mudarTurno(combinacoes = [], combId, turno) {
+  const alvo = combinacoes.find((c) => c.id === combId);
+  if (!alvo) return combinacoes;
+  const t = turnoValido(turno);
+  return combinacoes.map((c) => (c.id === combId ? { ...c, turno: t } : c.turno === t ? { ...c, dias: c.dias.filter((d) => !alvo.dias.includes(d)) } : c));
+}
+
+export const combinacaoDoTurno = (janta, diaId, turno = "noite") => (janta?.combinacoes || []).find((c) => c.turno === turnoValido(turno) && c.dias.includes(diaId)) || null;
+
+export const pessoasDoTurno = (janta, diaId, turno = "noite") => (turnoValido(turno) === "manha"
+  ? n(janta?.dias?.[diaId]?.pessoas_manha) || n(janta?.pessoas_padrao)
+  : pessoasDoDia(janta, diaId));
+
+/**
+ * O cardápio de uma combinação para N pessoas: cada receita entra como item
+ * com a porção da própria receita; a receita se refaz para o total
+ * (producaoParaTotal), igual aos itens do dia.
+ */
+export function cardapioDaCombinacao(janta, comb, { pessoas = 0, insumos = new Map(), fichas = new Map() } = {}) {
+  const c = normalizarCombinacao(comb || {});
+  const producoes = new Map((janta?.producao || []).map((x) => [x.id, normalizarProducao(x)]));
+  const itens = c.receitas.map((rid) => producoes.get(rid)).filter(Boolean)
+    .map((p) => normalizarItem({ id: `cr-${p.id}`, nome: p.nome, producao_id: p.id, modo: p.porcao_modo, porcao: p.porcao }));
+  const sintetica = { pessoas_padrao: "", fixos: [], producao: janta?.producao || [], dias: { x: { pessoas: String(n(pessoas) || ""), pratos: [{ id: c.id, nome: c.nome || "Combinação", preparo: "", itens }] } } };
+  const r = cardapioDoDia(sintetica, "x", { pessoas, insumos, fichas });
+  const semPorcao = itens.filter((i) => !(n(i.porcao) > 0)).map((i) => i.nome || "Receita");
+  return { ...r, combinacao: c, semPorcao };
 }
 
 /** Lê o que veio do banco sem quebrar com dado velho ou incompleto. */
@@ -81,6 +137,7 @@ export function normalizarJanta(salvo) {
     const x = salvo.dias?.[d.id] || {};
     dias[d.id] = {
       pessoas: x.pessoas ?? "",
+      pessoas_manha: x.pessoas_manha ?? "",
       pratos: (Array.isArray(x.pratos) ? x.pratos : []).map((p) => ({
         id: p.id || novoIdJanta("p"), nome: String(p.nome || ""), preparo: String(p.preparo || ""),
         itens: (Array.isArray(p.itens) ? p.itens : []).map(normalizarItem),
@@ -89,7 +146,8 @@ export function normalizarJanta(salvo) {
   }
   const fixos = (Array.isArray(salvo.fixos) ? salvo.fixos : []).map(normalizarItem);
   const producao = (Array.isArray(salvo.producao) ? salvo.producao : []).map(normalizarProducao);
-  return { pessoas_padrao: salvo.pessoas_padrao ?? "", fixos, producao, dias };
+  const combinacoes = (Array.isArray(salvo.combinacoes) ? salvo.combinacoes : []).map(normalizarCombinacao);
+  return { pessoas_padrao: salvo.pessoas_padrao ?? "", fixos, producao, combinacoes, dias };
 }
 
 export const pessoasDoDia = (janta, diaId) => n(janta?.dias?.[diaId]?.pessoas) || n(janta?.pessoas_padrao);

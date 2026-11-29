@@ -544,3 +544,10 @@ export async function salvarListaCompras(unidadeId, setor, ids) {
   const limpa = [...new Set((ids || []).filter(Boolean).map(String))].slice(0, 400);
   return salvarParams(unidadeId, { lista_compras: { ...atual, [setor]: limpa } });
 }
+/** Quantas embalagens comprar de cada item da lista: { [insumoId]: qtd }. */
+export async function salvarQtdListaCompras(unidadeId, setor, qtds) {
+  if (!unidadeId || unidadeId === "todas") return { error: "Selecione uma unidade" };
+  const { data: atual } = await fetchListaCompras(unidadeId);
+  const limpo = Object.fromEntries(Object.entries(qtds || {}).filter(([k, v]) => k && Number(v) > 0).slice(0, 400).map(([k, v]) => [String(k), Math.round(Number(v) * 1000) / 1000]));
+  return salvarParams(unidadeId, { lista_compras: { ...atual, [`${setor}_qtd`]: limpo } });
+}

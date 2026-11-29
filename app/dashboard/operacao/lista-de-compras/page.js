@@ -13,15 +13,15 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, ChevronDown, Loader2, Plus, Search, ShoppingCart, Store, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, Minus, Plus, Search, ShoppingCart, Store, Trophy, X } from "lucide-react";
 import CabecalhoTela from "../../../components/ui/CabecalhoTela";
 import CampoDecimal from "../../../components/CampoDecimal";
 import { useERP } from "../../../context/ERPContext";
 import { fetchInsumos } from "../../../lib/operacao";
 import { fetchFornecedores } from "../../../lib/fornecedores";
-import { fetchListaCompras, salvarListaCompras } from "../../../lib/parametros";
+import { fetchListaCompras, salvarListaCompras, salvarQtdListaCompras } from "../../../lib/parametros";
 import { fetchCotacoes, registrarCotacao, escolherCotacao, criarLocal } from "../../../lib/cotacoes-dados";
-import { compararLocais, ingredientesDaLista, montarCotacao, seriesPorLocal, unidadesDaPesquisa, unidadeDoCadastro } from "../../../lib/cotacoes.mjs";
+import { compararLocais, ingredientesDaLista, montarCotacao, seriesPorLocal, totaisDaLista, unidadesDaPesquisa, unidadeDoCadastro } from "../../../lib/cotacoes.mjs";
 import { casaBusca } from "../../../lib/busca.mjs";
 
 const brl = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
@@ -68,7 +68,12 @@ function Grafico({ series }) {
   );
 }
 
-function Detalhe({ insumo, cotacoes, local, semTabela, podeEditar, aoRegistrar, aoEscolher }) {
+// Fluxo do dono (28/11/2026): "aperto no produto, seleciono o supermercado,
+// aperto no supermercado e coloco o preço; o sistema vai comparando".
+function Detalhe({ insumo, cotacoes, locais = [], localInicial, semTabela, podeEditar, aoRegistrar, aoEscolher, aoNovoLocal, aoUsarLocal }) {
+  const [localId, setLocalId] = useState(localInicial || "");
+  const [criando, setCriando] = useState(null);
+  const local = locais.find((l) => l.id === localId) || null;
   const unidades = unidadesDaPesquisa(insumo.unidade_medida);
   const [preco, setPreco] = useState("");
   const [tamanho, setTamanho] = useState(String(insumo.tamanho_embalagem || 1));
@@ -80,6 +85,14 @@ function Detalhe({ insumo, cotacoes, local, semTabela, podeEditar, aoRegistrar, 
   const series = useMemo(() => seriesPorLocal(insumo, cotacoes), [insumo, cotacoes]);
   const historico = useMemo(() => cotacoes.filter((c) => c.insumo_id === insumo.id).slice().reverse().slice(0, 12), [cotacoes, insumo.id]);
 
+  const ultimaNoLocal = (id) => cotacoes.filter((c) => c.insumo_id === insumo.id && c.fornecedor_id === id).slice(-1)[0] || null;
+  const escolherLocal = (id) => {
+    setLocalId(id); setMsg(""); aoUsarLocal?.(id);
+    const u = ultimaNoLocal(id);
+    setTamanho(String(u ? Number(u.tamanho_embalagem) : insumo.tamanho_embalagem || 1));
+    if (u?.unidade_embalagem && unidades.includes(u.unidade_embalagem)) setUnidade(u.unidade_embalagem);
+    setPreco("");
+  };
   const registrar = async () => {
     setMsg("");
     const m = montarCotacao({ insumo, preco, tamanho, unidade, marca, fornecedorId: local?.id, localNome: local?.nome });
@@ -101,9 +114,37 @@ function Detalhe({ insumo, cotacoes, local, semTabela, podeEditar, aoRegistrar, 
   return (
     <div className="space-y-3 border-t border-hf-border p-3">
       {podeEditar && !semTabela ? (
+        <div>
+          <p className="mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-hf-muted"><Store size={14} /> Em qual lugar?</p>
+          <div className="flex flex-wrap gap-2">
+            {locais.map((l) => {
+              const u = ultimaNoLocal(l.id);
+              const on = l.id === localId;
+              return (
+                <button key={l.id} type="button" onClick={() => escolherLocal(l.id)} aria-pressed={on}
+                  className={`min-h-[44px] rounded-xl border px-3 text-left text-sm font-semibold ${on ? "border-hf-menu bg-hf-menu text-white" : "border-hf-border bg-hf-surface text-hf-text"}`}>
+                  {l.nome}
+                  {u ? <span className={`block text-[11px] font-normal tabular-nums ${on ? "text-white/80" : "text-hf-muted"}`}>{brl(u.preco)}</span> : null}
+                </button>
+              );
+            })}
+            {criando === null ? (
+              <button type="button" onClick={() => setCriando("")} className="flex min-h-[44px] items-center gap-1 rounded-xl border border-dashed border-hf-border px-3 text-sm font-semibold text-hf-text-2"><Plus size={15} /> Lugar</button>
+            ) : (
+              <span className="flex w-full gap-2">
+                <input autoFocus value={criando} onChange={(e) => setCriando(e.target.value)} placeholder="Ex.: Atacadão" maxLength={120}
+                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-hf-border bg-hf-bg px-3 text-base text-hf-text" />
+                <button type="button" onClick={async () => { const r = await aoNovoLocal(criando); if (r?.id) { setCriando(null); escolherLocal(r.id); } }} className="min-h-[44px] rounded-xl bg-hf-menu px-3 text-sm font-semibold text-white">Salvar</button>
+                <button type="button" onClick={() => setCriando(null)} aria-label="Cancelar" className="min-h-[44px] rounded-xl border border-hf-border px-3 text-hf-muted"><X size={16} /></button>
+              </span>
+            )}
+          </div>
+        </div>
+      ) : null}
+      {podeEditar && !semTabela ? (
         local ? (
           <div className="space-y-2 rounded-xl bg-hf-elevated p-3">
-            <p className="text-xs font-medium text-hf-muted">Preço visto no <span className="font-semibold text-hf-text">{local.nome}</span></p>
+            <p className="text-xs font-medium text-hf-muted">Preço no <span className="font-semibold text-hf-text">{local.nome}</span> · embalagem de</p>
             <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
               <CampoDecimal value={preco} onChange={(e) => setPreco(e.target.value)} placeholder="R$ 0,00" aria-label="Preço"
                 className="min-h-[48px] w-full rounded-xl border border-hf-border bg-hf-bg px-3 text-base tabular-nums text-hf-text" />
@@ -121,7 +162,7 @@ function Detalhe({ insumo, cotacoes, local, semTabela, podeEditar, aoRegistrar, 
               {ocupado ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />} Guardar preço
             </button>
           </div>
-        ) : <p className="rounded-xl bg-hf-elevated p-3 text-xs text-hf-muted">Escolha no topo em que lugar você está para digitar o preço.</p>
+        ) : null
       ) : null}
       {msg ? <p className="text-xs font-medium text-hf-text">{msg}</p> : null}
 
@@ -194,7 +235,7 @@ function ListaDeCompras() {
   const [busca, setBusca] = useState("");
   const [aberto, setAberto] = useState(null);
   const [localId, setLocalId] = useState("");
-  const [novoLocal, setNovoLocal] = useState(null);
+  const [qtds, setQtds] = useState({});
 
   useEffect(() => {
     try { const s = localStorage.getItem(`hf_compras_local_${unidadeAtiva}`); if (s) setLocalId(s); } catch { /* sem armazenamento */ }
@@ -216,13 +257,13 @@ function ListaDeCompras() {
         setCotacoes(rC.data || []);
         setSemTabela(!!rC.semTabela);
         setLista(Array.isArray(rL.data?.[setor]) ? rL.data[setor] : []);
+        setQtds(rL.data?.[`${setor}_qtd`] && typeof rL.data[`${setor}_qtd`] === "object" ? rL.data[`${setor}_qtd`] : {});
         setErro(rI.error && rI.error !== "Offline" ? rI.error : rC.error || "");
       })
       .finally(() => vivo && setCarregando(false));
     return () => { vivo = false; };
   }, [unidadeAtiva, setor]);
 
-  const local = locais.find((l) => l.id === localId) || null;
   const naLista = useMemo(() => new Set(lista), [lista]);
   const mostrados = useMemo(() => {
     const base = aba === "lista" ? insumos.filter((i) => naLista.has(String(i.id))) : insumos;
@@ -249,13 +290,23 @@ function ListaDeCompras() {
     setInsumos(ingredientesDaLista(rI.data || [], setor).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR")));
     return r;
   };
-  const salvarNovoLocal = async () => {
-    const r = await criarLocal(unidadeAtiva, novoLocal);
-    if (r.error) return setErro(r.error);
+  const salvarNovoLocal = async (nome) => {
+    const r = await criarLocal(unidadeAtiva, nome);
+    if (r.error) { setErro(r.error); return null; }
     setLocais((l) => [...l, r.data].sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR")));
     mudarLocal(r.data.id);
-    setNovoLocal(null);
+    return r.data;
   };
+  // Quantas embalagens comprar (grava um instante depois de parar de tocar).
+  const mudarQtd = (id, v) => {
+    const nova = { ...qtds, [String(id)]: Math.max(0, Math.round((Number(v) || 0) * 1000) / 1000) };
+    setQtds(nova);
+    clearTimeout(mudarQtd.t);
+    mudarQtd.t = setTimeout(async () => { const r = await salvarQtdListaCompras(unidadeAtiva, setor, nova); if (r?.error) setErro(`A quantidade não foi salva: ${r.error}`); }, 700);
+  };
+  const qtdDe = (id) => Number(qtds[String(id)]) || 1;
+  const itensDaLista = insumos.filter((i) => naLista.has(String(i.id)));
+  const totais = useMemo(() => totaisDaLista(itensDaLista.map((i) => ({ insumo: i, qtd: qtdDe(i.id) })), cotacoes), [itensDaLista, cotacoes, qtds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const titulo = setor === "bar" ? "Lista de compras do bar" : "Lista de compras da cozinha";
   if (!unidadeAtiva || unidadeAtiva === "todas") {
@@ -264,7 +315,7 @@ function ListaDeCompras() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-3 px-4 pb-28 pt-4 sm:px-6">
-      <CabecalhoTela titulo={titulo} subtitulo="Pesquise o preço em cada lugar e escolha onde comprar." />
+      <CabecalhoTela titulo={titulo} subtitulo="Monte a lista, ponha o preço de cada lugar e veja onde sai mais barato." />
 
       {semTabela ? (
         <p className="rounded-xl border border-hf-warning/40 bg-hf-warning/10 p-3 text-sm text-hf-text">
@@ -273,29 +324,27 @@ function ListaDeCompras() {
       ) : null}
       {erro ? <p className="rounded-xl border border-hf-danger/40 bg-hf-danger/10 p-3 text-sm text-hf-text">{erro}</p> : null}
 
-      {/* Onde estou comprando agora. */}
-      <div className="rounded-2xl border border-hf-border bg-hf-surface p-3">
-        <label className="flex items-center gap-2 text-xs font-medium text-hf-muted"><Store size={14} /> Onde você está</label>
-        {novoLocal === null ? (
-          <div className="mt-1 flex gap-2">
-            <select value={localId} onChange={(e) => mudarLocal(e.target.value)}
-              className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-hf-border bg-hf-bg px-3 text-base text-hf-text">
-              <option value="">Escolha o lugar…</option>
-              {locais.map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}
-            </select>
-            <button type="button" onClick={() => setNovoLocal("")} className="flex min-h-[48px] shrink-0 items-center gap-1 rounded-xl border border-hf-border px-3 text-sm font-semibold text-hf-text">
-              <Plus size={16} /> Novo
-            </button>
-          </div>
-        ) : (
-          <div className="mt-1 flex gap-2">
-            <input autoFocus value={novoLocal} onChange={(e) => setNovoLocal(e.target.value)} placeholder="Ex.: Atacadão, Mercado do Zé" maxLength={120}
-              className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-hf-border bg-hf-bg px-3 text-base text-hf-text" />
-            <button type="button" onClick={salvarNovoLocal} className="min-h-[48px] shrink-0 rounded-xl bg-hf-menu px-4 text-sm font-semibold text-white">Salvar</button>
-            <button type="button" onClick={() => setNovoLocal(null)} aria-label="Cancelar" className="min-h-[48px] shrink-0 rounded-xl border border-hf-border px-3 text-hf-muted"><X size={16} /></button>
-          </div>
-        )}
-      </div>
+      {/* Quanto sai a lista: o melhor de cada item e cada lugar com tudo. */}
+      {aba === "lista" && totais.itens > 0 && (
+        <div className="rounded-2xl border border-hf-border bg-hf-surface p-3">
+          <p className="flex items-center gap-1.5 text-xs font-medium text-hf-muted"><Trophy size={14} /> Quanto sai a lista ({totais.itens} {totais.itens === 1 ? "item" : "itens"})</p>
+          <p className="mt-1 flex items-baseline justify-between gap-2">
+            <span className="text-sm font-semibold text-hf-text">Comprando cada um no mais barato</span>
+            <span className="text-lg font-black tabular-nums text-hf-text">{totais.melhorDeCada.comPreco ? brl(totais.melhorDeCada.total) : "—"}</span>
+          </p>
+          {totais.melhorDeCada.faltam > 0 && <p className="text-xs text-hf-warning">DADOS INSUFICIENTES: {totais.melhorDeCada.faltam} {totais.melhorDeCada.faltam === 1 ? "item" : "itens"} sem preço pesquisado.</p>}
+          {totais.locais.length > 0 && (
+            <ul className="mt-2 divide-y divide-hf-border border-t border-hf-border">
+              {totais.locais.map((l, k) => (
+                <li key={l.fornecedorId} className="flex items-baseline justify-between gap-2 py-1.5 text-sm">
+                  <span className="min-w-0 truncate text-hf-text">{k === 0 && l.faltam === 0 ? "🏆 " : ""}Tudo no {l.local}{l.faltam ? <span className="text-xs text-hf-muted"> · falta pesquisar {l.faltam}</span> : null}</span>
+                  <span className="shrink-0 font-semibold tabular-nums text-hf-text">{brl(l.total)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="flex gap-2">
         {[["lista", `Minha lista (${insumos.filter((i) => naLista.has(String(i.id))).length})`], ["todos", "Todos os ingredientes"]].map(([id, rot]) => (
@@ -327,12 +376,23 @@ function ListaDeCompras() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-hf-text">{i.nome}</p>
                       <p className="truncate text-xs text-hf-muted">{i.marca ? `${i.marca} · ` : ""}{Number(i.custo_compra) > 0 ? `${brl(i.custo_compra)} por ${emb(i)}` : "sem preço no cadastro"}</p>
-                      {comp.melhor ? <p className="truncate text-xs text-hf-success">Melhor: {comp.melhor.local} · {brl(comp.melhor.precoEquivalente)}</p> : null}
+                      {comp.melhor ? <p className="truncate text-xs text-hf-success">Melhor: {comp.melhor.local} · {brl(comp.melhor.precoEquivalente)}{estaNaLista && qtdDe(i.id) !== 1 ? ` × ${qtdDe(i.id).toLocaleString("pt-BR")} = ${brl(comp.melhor.precoEquivalente * qtdDe(i.id))}` : ""}</p> : estaNaLista ? <p className="truncate text-xs text-hf-muted">Toque para pôr o preço de cada lugar</p> : null}
                     </div>
                     <ChevronDown size={18} className={`shrink-0 text-hf-muted transition ${abre ? "rotate-180" : ""}`} />
                   </button>
                 </div>
-                {abre ? <Detalhe insumo={i} cotacoes={cotacoes} local={local} semTabela={semTabela} podeEditar aoRegistrar={aoRegistrar} aoEscolher={aoEscolher} /> : null}
+                {estaNaLista && (
+                  <div className="flex items-center gap-2 border-t border-hf-border px-2.5 py-2">
+                    <span className="min-w-0 flex-1 text-xs text-hf-muted">Comprar (embalagens de {emb(i)})</span>
+                    <button type="button" aria-label="Uma a menos" onClick={() => mudarQtd(i.id, Math.max(1, qtdDe(i.id) - 1))} className="grid h-10 w-10 place-items-center rounded-xl border border-hf-border text-hf-text"><Minus size={16} /></button>
+                    <input inputMode="decimal" aria-label={`Quantas embalagens de ${i.nome}`} value={qtds[String(i.id)] ?? 1}
+                      onChange={(e) => mudarQtd(i.id, e.target.value.replace(",", "."))}
+                      className="h-10 w-14 rounded-xl border border-hf-border bg-hf-bg text-center text-base font-bold tabular-nums text-hf-text" />
+                    <button type="button" aria-label="Uma a mais" onClick={() => mudarQtd(i.id, qtdDe(i.id) + 1)} className="grid h-10 w-10 place-items-center rounded-xl border border-hf-border text-hf-text"><Plus size={16} /></button>
+                  </div>
+                )}
+                {abre ? <Detalhe insumo={i} cotacoes={cotacoes} locais={locais} localInicial={localId} semTabela={semTabela} podeEditar aoRegistrar={aoRegistrar} aoEscolher={aoEscolher}
+                  aoNovoLocal={salvarNovoLocal} aoUsarLocal={mudarLocal} /> : null}
               </li>
             );
           })}

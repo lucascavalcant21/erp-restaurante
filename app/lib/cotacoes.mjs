@@ -195,3 +195,29 @@ export function ingredientesDaLista(insumos = [], setor = "cozinha") {
     return deps.includes(s);
   });
 }
+
+/* Quanto sai a lista inteira (dono, 28/11/2026: "o sistema vai comparando…
+ * vai vendo qual é o melhor"). itens: [{ insumo, qtd }] com qtd em embalagens
+ * do cadastro. Para cada lugar: a soma do que tem preço lá e quantos itens
+ * faltam pesquisar. "Melhor de cada" soma o mais barato de cada item. Sem
+ * pesquisa nenhuma num item, ele fica de fora (faltam) — nunca vira zero. */
+export function totaisDaLista(itens = [], cotacoes = []) {
+  const lugares = new Map();
+  let melhorTotal = 0; let melhorFaltam = 0; let comPreco = 0;
+  const porItem = (itens || []).filter((x) => x?.insumo).map(({ insumo, qtd }) => {
+    const q = num(qtd) > 0 ? num(qtd) : 1;
+    const comp = compararLocais(insumo, cotacoes);
+    for (const l of comp.locais) {
+      const t = lugares.get(l.fornecedorId) || { fornecedorId: l.fornecedorId, local: l.local, total: 0, itens: 0 };
+      t.total += l.precoEquivalente * q; t.itens += 1;
+      lugares.set(l.fornecedorId, t);
+    }
+    if (comp.melhor) { melhorTotal += comp.melhor.precoEquivalente * q; comPreco += 1; } else melhorFaltam += 1;
+    return { insumoId: insumo.id, qtd: q, melhor: comp.melhor };
+  });
+  const n = porItem.length;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const locais = [...lugares.values()].map((t) => ({ ...t, total: r2(t.total), faltam: n - t.itens }))
+    .sort((a, b) => a.faltam - b.faltam || a.total - b.total);
+  return { itens: n, melhorDeCada: { total: r2(melhorTotal), faltam: melhorFaltam, comPreco }, locais, porItem };
+}

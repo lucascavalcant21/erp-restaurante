@@ -96,3 +96,15 @@ test("lista do setor: cozinha e bar, sem arquivados", () => {
   ], "bar");
   assert.deepEqual(lista.map((i) => i.id), [2, 3]);
 });
+
+import { totaisDaLista } from "./cotacoes.mjs";
+test("totaisDaLista: soma por lugar, melhor de cada e o que falta pesquisar", () => {
+  const arroz = { id: "a", nome: "Arroz", unidade_medida: "kg", tamanho_embalagem: 5, custo_compra: 30, preco_normalizado: 6 };
+  const oleo = { id: "o", nome: "Óleo", unidade_medida: "l", tamanho_embalagem: 1, custo_compra: 8, preco_normalizado: 8 };
+  const c = (id, insumo_id, fornecedor_id, local_nome, preco_normalizado, dia) => ({ id, insumo_id, fornecedor_id, local_nome, preco_normalizado, preco: preco_normalizado, tamanho_embalagem: 1, unidade_embalagem: "kg", registrada_em: `2026-11-${dia}T10:00:00Z` });
+  const cot = [c(1, "a", "X", "Mercado X", 5, 20), c(2, "a", "Y", "Mercado Y", 6, 20), c(3, "o", "Y", "Mercado Y", 7, 21)];
+  const r = totaisDaLista([{ insumo: arroz, qtd: 2 }, { insumo: oleo, qtd: 3 }, { insumo: { id: "s", nome: "Sal", unidade_medida: "kg" }, qtd: 1 }], cot);
+  // arroz: 2 pacotes de 5 kg → X 50, Y 60; óleo: 3 × 7 = 21 só no Y
+  assert.deepEqual(r.locais.map((l) => [l.local, l.total, l.faltam]), [["Mercado Y", 81, 1], ["Mercado X", 50, 2]]);
+  assert.deepEqual(r.melhorDeCada, { total: 71, faltam: 1, comPreco: 2 });
+});

@@ -177,29 +177,7 @@ export default function TelaEstoque({ inicial = {} }) {
           <button onClick={() => setMov({ livre: true })} aria-label="Lançar outro produto" title="Lançar outro produto" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-hf-accent text-white"><Plus size={20} /></button>
           {podeMinMax && <button onClick={() => setVerRegras((v) => !v)} aria-label="Mínimo e máximo" aria-pressed={verRegras} title="Mínimo e máximo" className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border ${verRegras ? "border-hf-text bg-hf-elevated" : "border-hf-border bg-hf-surface"} text-hf-text`}><Settings2 size={18} /></button>}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {!areaTravada && (
-            <select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Área" className="h-10 min-w-0 rounded-xl border border-hf-border bg-hf-surface px-2 text-sm font-bold text-hf-text">
-              {AREAS.map(([id, rot]) => <option key={id} value={id}>{id === "todas" ? "Todas as áreas" : rot}</option>)}
-            </select>
-          )}
-          <select value={situacao} onChange={(e) => setSituacao(e.target.value)} aria-label="Situação" className={`h-10 min-w-0 rounded-xl border px-2 text-sm font-bold ${situacao !== "todas" ? "border-hf-text text-hf-text" : "border-hf-border text-hf-text"} bg-hf-surface`}>
-            <option value="todas">Todos ({resumo.total})</option>
-            <option value="zerado">Acabou ({resumo.zerado})</option>
-            <option value="baixo">Abaixo do mínimo ({resumo.baixo})</option>
-            {podeMinMax && <option value="sugestao">Com sugestão nova ({resumo.comSugestao})</option>}
-          </select>
-          {["todas", "cozinha", "bar"].includes(area) && (
-            <select value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Fechado ou aberto" className="h-10 min-w-0 rounded-xl border border-hf-border bg-hf-surface px-2 text-sm font-bold text-hf-text">
-              {[["todos", "Fechado/aberto"], ...ESTADOS.filter((e) => area !== "cozinha" || e.id !== "gelada").map((e) => [e.id, e.rotulo])].map(([id, rot]) => <option key={id} value={id}>{rot}</option>)}
-            </select>
-          )}
-          {temGrupos && (
-            <select value={grupo} onChange={(e) => setGrupo(e.target.value)} aria-label="Categoria" className="h-10 min-w-0 rounded-xl border border-hf-border bg-hf-surface px-2 text-sm font-bold text-hf-text">
-              {[["todos", "Todas as categorias", Object.values(contagemGrupos).reduce((a, b) => a + b, 0)], ...GRUPOS_ESTOQUE[area].filter((g) => contagemGrupos[g.id]).map((g) => [g.id, g.rotulo, contagemGrupos[g.id]])].map(([id, rot, n]) => <option key={id} value={id}>{rot} ({n})</option>)}
-            </select>
-          )}
-        </div>
+        {/* Sem filtros (dono, 28/11/2026: "tire do estoque"): só a busca. */}
 
         {verRegras ? (
           <div className="rounded-2xl border border-hf-border bg-hf-surface p-4">
@@ -225,7 +203,7 @@ export default function TelaEstoque({ inicial = {} }) {
           </div>
         ) : null}
 
-        {aviso ? <p role="status" className="rounded-xl bg-hf-elevated px-3 py-2 text-sm font-bold text-hf-text">{aviso}</p> : null}
+        {aviso ? <p role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-md rounded-xl bg-hf-menu px-4 py-3 text-sm font-bold text-white shadow-xl">{aviso}</p> : null}
 
         {filtradas.some((l) => l.sugestao.ok && (l.sugestao.minimo !== l.minimo || l.sugestao.maximo !== l.maximo)) ? (
           podeMinMax && <button onClick={aplicarTodas} disabled={!!salvando} className="inline-flex h-11 items-center gap-2 rounded-xl bg-hf-accent px-4 text-sm font-black text-white disabled:opacity-60">
@@ -325,7 +303,7 @@ export default function TelaEstoque({ inicial = {} }) {
             </div>
             <MovimentarEstoque key={JSON.stringify(mov)} unidade={unidadeAtiva} sessao={sessao} fixo={!mov.livre}
               inicial={mov.livre ? { area: area === "todas" ? "" : area } : { estoque: mov.estoque, insumo: mov.insumo, tipo: mov.tipo, destino: mov.destino }}
-              onFeito={() => carregar()} />
+              onFeito={(texto) => { setMov(null); if (texto) avisar(texto); carregar(); }} />
           </div>
         </div>
       ) : null}

@@ -248,14 +248,15 @@ export default function MovimentarEstoque({ unidade, sessao, inicial = {}, fixo 
       }
     }
     const destinoNome = ehTransferencia ? base.estoques.find((e) => e.id === form.destino)?.nome : "";
-    setAviso({ tipo: "ok", texto: ehTransferencia
+    const textoOk = ehTransferencia
       ? `Transferência de ${lanc.texto} de ${produto.nome}: ${estoque?.nome} → ${destinoNome}. Saldo em ${estoque?.nome}: ${saldoOperacional(produto, saldoNovo)}.`
-      : `${tipo === "entrada" ? "Entrada" : "Retirada"} de ${lanc.texto} de ${produto.nome} registrada. Saldo em ${estoque?.nome}: ${saldoOperacional(produto, saldoNovo)}.${textoPacote}` });
+      : `${tipo === "entrada" ? "Entrada" : "Retirada"} de ${lanc.texto} de ${produto.nome} registrada. Saldo em ${estoque?.nome}: ${saldoOperacional(produto, saldoNovo)}.${textoPacote}`;
+    setAviso({ tipo: "ok", texto: textoOk });
     if (fixo) {
-      // Continua no produto, pronto para outro lançamento.
+      // A janela de fora fecha sozinha e mostra o aviso (dono, 28/11/2026:
+      // "depois que adicionei ou retirei já some esse card").
       setForm(FORM_VAZIO); setTipo(""); chave.current = novaChave();
-      await carregarBase();
-      onFeito?.();
+      onFeito?.(textoOk);
       return;
     }
     limpar();

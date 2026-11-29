@@ -19,7 +19,8 @@ import { fetchColaboradores, fetchRecibosPrestacaoUnidade } from "../../../lib/r
 import { pesosDaEquipeNoMes } from "../../../lib/custo-do-dia.mjs";
 import CabecalhoTela from "../../../components/ui/CabecalhoTela";
 import { useERP } from "../../../context/ERPContext";
-import { fetchFichas } from "../../../lib/operacao";
+import { fetchFichas, fetchInsumos } from "../../../lib/operacao";
+import { produtosDeRevenda, fichaDeRevenda, revendaPorPadrao } from "../../../lib/revenda-bar.mjs";
 import { fetchProdutos } from "../../../lib/vendas";
 import { fetchParams, salvarParams, PARAMS_PADRAO } from "../../../lib/parametros";
 import { resumoFinanceiroDaFicha, produtosComPrecoSalvo } from "../../../lib/ficha-financeiro.mjs";
@@ -42,6 +43,9 @@ function Precificacao() {
   const podeEditar = podeEditarFicha(sessao, dept);
   const [fichas, setFichas] = useState([]);
   const [produtos, setProdutos] = useState([]);
+  // Bar: produtos vendidos como vêm (cerveja, refri, água), sem ficha.
+  const [insumosBar, setInsumosBar] = useState([]);
+  const [addRevenda, setAddRevenda] = useState("");
   const [params, setParams] = useState(PARAMS_PADRAO);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
@@ -90,8 +94,10 @@ function Precificacao() {
     if (!unidadeAtiva || unidadeAtiva === "todas") return;
     let vivo = true;
     setCarregando(true);
-    Promise.all([fetchFichas(unidadeAtiva, dept), fetchProdutos(unidadeAtiva, dept), fetchParams(unidadeAtiva)]).then(([f, p, pr]) => {
+    Promise.all([fetchFichas(unidadeAtiva, dept), fetchProdutos(unidadeAtiva, dept), fetchParams(unidadeAtiva),
+      dept === "bar" ? fetchInsumos(unidadeAtiva, "bar") : Promise.resolve({ data: [] })]).then(([f, p, pr, ins]) => {
       if (!vivo) return;
+      setInsumosBar((ins?.data || []).filter((i) => String(i.departamento || "").toLowerCase() === "bar"));
       setErro(f.error && f.error !== "Offline" ? `Não consegui carregar as fichas: ${f.error}` : "");
       setFichas(f.data || []);
       setProdutos(p.data || []);
@@ -101,10 +107,27 @@ function Precificacao() {
     return () => { vivo = false; };
   }, [unidadeAtiva, dept]);
 
-  const linhas = useMemo(() => fichas
-    .filter((f) => !f.eh_base && f.ativo !== false && f.status !== "arquivada")
+  const fichasAtivas = useMemo(() => fichas.filter((f) => !f.eh_base && f.ativo !== false && f.status !== "arquivada"), [fichas]);
+  const revendas = useMemo(() => (dept === "bar" ? produtosDeRevenda(insumosBar, params.revenda_bar || {}, fichasAtivas).map(fichaDeRevenda) : []), [dept, insumosBar, params.revenda_bar, fichasAtivas]);
+  const linhas = useMemo(() => [...fichasAtivas, ...revendas]
     .map((f) => ({ f, r: resumoFinanceiroDaFicha(f, { fichas, produtos, params }) }))
-    .sort((a, b) => String(a.f.nome_receita).localeCompare(String(b.f.nome_receita), "pt-BR")), [fichas, produtos, params]);
+    .sort((a, b) => String(a.f.nome_receita).localeCompare(String(b.f.nome_receita), "pt-BR")), [fichasAtivas, revendas, fichas, produtos, params]);
+  // Pôr ou tirar um produto da revenda (params.revenda_bar).
+  const mudarRevenda = async (insumoId, entra) => {
+    const atual = params.revenda_bar || { incluir: [], excluir: [] };
+    const id = String(insumoId);
+    const ins = insumosBar.find((i) => String(i.id) === id);
+    const padrao = ins ? revendaPorPadrao(ins) : false;
+    const novo = {
+      incluir: atual.incluir.filter((x) => x !== id).concat(entra && !padrao ? [id] : []),
+      excluir: atual.excluir.filter((x) => x !== id).concat(!entra && padrao ? [id] : []),
+    };
+    const res = await salvarParams(unidadeAtiva, { revenda_bar: novo });
+    if (res?.error) { window.alert(`Não salvou: ${res.error}`); return; }
+    setParams((p) => ({ ...p, revenda_bar: novo }));
+  };
+  const naRevenda = new Set(revendas.map((f) => String(f.insumo_id)));
+  const podeEntrar = insumosBar.filter((i) => !naRevenda.has(String(i.id))).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 
   const contagem = {
     todos: linhas.length,
@@ -157,16 +180,33 @@ function Precificacao() {
         <ul className="space-y-2">
           {visiveis.map(({ f, r }) => (
             <LinhaPreco key={f.id} ficha={f} r={r} podeEditar={podeEditar} unidadeId={unidadeAtiva} params={params} apps={apps} fichas={fichas} produtos={produtos} pesosEquipe={pesosEquipe}
+              onTirarRevenda={f.revenda && podeEditar ? () => { if (window.confirm(`Tirar ${f.nome_receita} da precificação? Dá para pôr de volta embaixo.`)) mudarRevenda(f.insumo_id, false); } : null}
               onSalvo={(preco, produtoId) => setProdutos((lista) => produtosComPrecoSalvo(lista, { produtoId, fichaId: f.id, nome: f.nome_receita, preco }))}
               onSalvarPrecoCanal={salvarPrecoCanal} />
           ))}
         </ul>
       )}
+
+      {dept === "bar" && podeEditar && !carregando && podeEntrar.length > 0 && (
+        <div className="rounded-2xl border border-dashed border-hf-border px-4 py-3">
+          <p className="text-sm font-bold text-hf-text">Produto vendido como vem, sem ficha</p>
+          <p className="text-xs text-hf-muted">Cerveja, refrigerante e água entram sozinhos. Escolha outro para pôr aqui.</p>
+          <div className="mt-2 flex gap-2">
+            <select value={addRevenda} onChange={(e) => setAddRevenda(e.target.value)} aria-label="Produto de revenda"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-hf-border bg-hf-surface px-2 text-sm font-semibold text-hf-text">
+              <option value="">Escolha o produto…</option>
+              {podeEntrar.map((i) => <option key={i.id} value={i.id}>{i.nome}{i.categoria ? ` · ${i.categoria}` : ""}</option>)}
+            </select>
+            <button type="button" disabled={!addRevenda} onClick={async () => { await mudarRevenda(addRevenda, true); setAddRevenda(""); }}
+              className="h-11 shrink-0 rounded-xl bg-hf-menu px-4 text-sm font-bold text-white disabled:opacity-40">Pôr</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, apps, fichas, produtos, pesosEquipe, onSalvarPrecoCanal }) {
+function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, apps, fichas, produtos, pesosEquipe, onSalvarPrecoCanal, onTirarRevenda }) {
   const [comparar, setComparar] = useState(false);
   const [composicao, setComposicao] = useState(false);
   const [valor, setValor] = useState(rSalvo.preco > 0 ? String(rSalvo.preco.toFixed(2)).replace(".", ",") : "");
@@ -204,7 +244,9 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => abrir("dinheiro")} aria-expanded={composicao}
           className="min-w-0 flex-1 text-left text-lg font-black leading-snug text-hf-text">{ficha.nome_receita}
-          {tipoNoBar(ficha) && <span className="ml-1.5 align-middle rounded-full bg-hf-surface px-2 py-0.5 text-[10px] font-bold uppercase text-hf-text-2">{ROTULO_NO_BAR[tipoNoBar(ficha)]}</span>}</button>
+          {ficha.revenda
+            ? <span className="mt-0.5 block text-xs font-semibold text-hf-muted">Revenda · {ficha.dose.nome}{ficha.dose.unidade !== ficha.dose.nome ? ` de ${ficha.dose.quantidade.toLocaleString("pt-BR")} ${ficha.dose.unidade}` : ""}</span>
+            : tipoNoBar(ficha) && <span className="ml-1.5 align-middle rounded-full bg-hf-surface px-2 py-0.5 text-[10px] font-bold uppercase text-hf-text-2">{ROTULO_NO_BAR[tipoNoBar(ficha)]}</span>}</button>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-sm font-bold text-hf-muted">R$</span>
           <input value={valor} disabled={!podeEditar || salvando} inputMode="decimal" aria-label={`Preço de ${ficha.nome_receita}`}
@@ -262,7 +304,10 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
         ))}
       </div>
       {composicao && <ComposicaoDoPreco c={r.composicao} pesosEquipe={pesosEquipe} />}
-      {composicao && (
+      {composicao && onTirarRevenda && (
+        <button type="button" onClick={onTirarRevenda} className="mt-2 min-h-[40px] text-sm font-semibold text-hf-danger underline">Tirar da precificação</button>
+      )}
+      {composicao && !ficha.revenda && (
         <div className="mt-2 rounded-xl border border-hf-border bg-hf-bg p-3">
           <p className="mb-1 text-sm font-bold text-hf-text">Custo do prato no tempo</p>
           <CustoNoTempo ficha={ficha} fichas={fichas} produtos={produtos} params={params} unidadeId={unidadeId} precoVenda={r.preco} metaCmv={r.meta || 30} />

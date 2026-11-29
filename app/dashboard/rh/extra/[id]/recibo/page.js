@@ -227,6 +227,10 @@ export default function GerarPagamentoExtraPage() {
         data: d.data,
         valor: parseNum(d.valor),
         obs: String(d.obs || "").trim(),
+        // Horário próprio do dia (dono, 29/11/2026: "quinta das 15h40 à meia-noite,
+        // sexta das 9h à meia-noite"). Vazio = o horário padrão do recibo.
+        ...(d.entrada ? { entrada: d.entrada } : {}),
+        ...(d.saida ? { saida: d.saida } : {}),
       }))
       .sort((a, b) => String(a.data).localeCompare(String(b.data)));
 
@@ -498,6 +502,20 @@ export default function GerarPagamentoExtraPage() {
                         placeholder="Ex.: Almoço, Jantar..."
                         className="mt-0.5 h-10 w-full rounded-lg border border-line bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-500"
                       />
+                    </label>
+                  </div>
+
+                  {/* Horário deste dia: cada dia pode ter o seu. */}
+                  <div className="grid grid-cols-2 gap-2 sm:col-span-11">
+                    <label className="block">
+                      <span className="text-3xs font-bold uppercase tracking-wider text-slate-500">Entrou às</span>
+                      <input type="time" value={item.entrada || ""} onChange={(e) => atualizarDia(idx, "entrada", e.target.value)} aria-label={`Entrada do ${idx + 1}º dia`}
+                        className="mt-0.5 h-10 w-full rounded-lg border border-line bg-slate-50 px-2.5 text-sm font-bold text-slate-900 outline-none focus:border-emerald-500" placeholder={form.hora_entrada || "15:40"} />
+                    </label>
+                    <label className="block">
+                      <span className="text-3xs font-bold uppercase tracking-wider text-slate-500">Saiu às</span>
+                      <input type="time" value={item.saida || ""} onChange={(e) => atualizarDia(idx, "saida", e.target.value)} aria-label={`Saída do ${idx + 1}º dia`}
+                        className="mt-0.5 h-10 w-full rounded-lg border border-line bg-slate-50 px-2.5 text-sm font-bold text-slate-900 outline-none focus:border-emerald-500" placeholder={form.hora_saida || "00:00"} />
                     </label>
                   </div>
 

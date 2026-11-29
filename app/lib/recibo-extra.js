@@ -194,6 +194,8 @@ export function montarHtmlRecibo({ extra, funcionario, recibo, unidade, unidadeI
       data: String(d.data || recibo?.data_trabalho || "").slice(0, 10),
       valor: Number(String(d.valor ?? "").replace(",", ".")) || 0,
       obs: String(d.obs || d.observacao || d.descricao || "").trim(),
+      entrada: String(d.entrada || "").trim(),
+      saida: String(d.saida || "").trim(),
     }))
     .sort((a, b) => String(a.data).localeCompare(String(b.data)));
 
@@ -275,6 +277,16 @@ export function montarHtmlRecibo({ extra, funcionario, recibo, unidade, unidadeI
     horarioTexto = `, com término às ${b(saida)}`;
   }
 
+  // Cada dia com o seu horário (dono, 29/11/2026). Quando algum dia tem
+  // horário próprio, o texto diz o horário de cada dia e não um só.
+  const horaBr = (h) => (h === "00:00" ? "meia-noite" : h);
+  const horarioDoDia = (d) => {
+    const e = d.entrada || entrada; const s2 = d.saida || saida;
+    return e && s2 ? `das ${horaBr(e)} às ${horaBr(s2)}` : e ? `a partir das ${horaBr(e)}` : s2 ? `até as ${horaBr(s2)}` : "";
+  };
+  const horariosPorDia = diasDetalhados.some((d) => d.entrada || d.saida);
+  if (horariosPorDia) horarioTexto = "";
+
   const partes = [];
   if (diasDetalhados.length > 0) {
     if (diasDetalhados.length > 3) {
@@ -287,7 +299,8 @@ export function montarHtmlRecibo({ extra, funcionario, recibo, unidade, unidadeI
       const descDias = diasDetalhados.map((d) => {
         const dtCurta = d.data ? d.data.split("-").reverse().slice(0, 2).join("/") : "—";
         const obsStr = d.obs ? ` - ${d.obs}` : "";
-        return `${diaSemana(d.data)} dia ${dtCurta}${obsStr} (${moeda(d.valor)})`;
+        const h = horariosPorDia ? horarioDoDia(d) : "";
+        return `${diaSemana(d.data)} dia ${dtCurta}${h ? `, ${h}` : ""}${obsStr} (${moeda(d.valor)})`;
       });
       partes.push(
         `Os pagamentos por dia trabalhado neste período foram: ${b(listarComE(descDias))}${horarioTexto}, ` +
@@ -362,7 +375,7 @@ export function montarHtmlRecibo({ extra, funcionario, recibo, unidade, unidadeI
   const tabelaDiasCompacta = diasEmDuasColunas
     ? `<table class="dias"><tbody>${Array.from({ length: Math.ceil(diasDetalhados.length / 2) }, (_, i) => {
         const celula = (d) => d
-          ? `<td><strong>${esc(rotuloDia(d))}</strong>${d.obs ? ` · ${esc(d.obs)}` : ""}</td><td class="v">${moeda(d.valor)}</td>`
+          ? `<td><strong>${esc(rotuloDia(d))}</strong>${horariosPorDia && horarioDoDia(d) ? ` · ${esc(horarioDoDia(d))}` : ""}${d.obs ? ` · ${esc(d.obs)}` : ""}</td><td class="v">${moeda(d.valor)}</td>`
           : `<td></td><td class="v"></td>`;
         return `<tr>${celula(diasDetalhados[i * 2])}${celula(diasDetalhados[i * 2 + 1])}</tr>`;
       }).join("")}</tbody></table>`
@@ -370,7 +383,7 @@ export function montarHtmlRecibo({ extra, funcionario, recibo, unidade, unidadeI
 
   const linhasDiasTabela = diasDetalhados.length > 0
     ? (diasEmDuasColunas ? "" : diasDetalhados.map((d) =>
-        `<tr><td>Pagamento do dia — <strong>${esc(rotuloDia(d))}</strong>${d.obs ? ` · ${esc(d.obs)}` : ""}</td><td>${moeda(d.valor)}</td></tr>`
+        `<tr><td>Pagamento do dia — <strong>${esc(rotuloDia(d))}</strong>${horariosPorDia && horarioDoDia(d) ? ` · ${esc(horarioDoDia(d))}` : ""}${d.obs ? ` · ${esc(d.obs)}` : ""}</td><td>${moeda(d.valor)}</td></tr>`
       ).join(""))
     : `<tr><td>Diária / Valor base (${diasFormatado} ${diasNum === 1 ? "dia" : "dias"} × ${moeda(diaria)})</td><td>${moeda(subtotalBruto)}</td></tr>`;
 

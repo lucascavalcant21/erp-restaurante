@@ -260,6 +260,10 @@ function EtiquetaPapel({ item, responsavel, unidadeInfo, momento, tamanho = "60x
 }
 
 export default function EtiquetasRapidas() {
+  // Janela do produto enxuta (dono, 28/11/2026: "mais bonita, mais rápida,
+  // mais prática"): prévia no topo, quantidade e validade, o resto recolhido.
+  const [maisOpcoesEtq, setMaisOpcoesEtq] = useState(false);
+  const [diasOutro, setDiasOutro] = useState(false);
   const router = useRouter();
   const { unidadeAtiva, unidadeInfo, sessao, abrirMenu } = useERP();
   // Não há mais escolha de área: abre em "quem está etiquetando" e mostra os
@@ -673,14 +677,14 @@ export default function EtiquetasRapidas() {
         <div className="ux-header-left">
           <button onClick={voltar}><ArrowLeft size={20} /></button>
           <div className="ux-header-title">
-            <strong>ETIQUETAS</strong>
+            <strong>Etiquetas</strong>
             <span>Responsável: <b>{responsavel.nome}</b> <span className="ux-trocar" onClick={() => setResponsavelId("")}>Trocar</span></span>
           </div>
         </div>
         <div className="ux-header-right">
           <button className="ux-btn-icon" onClick={conectarTomatoBluetooth}><Bluetooth size={19} /></button>
           <button className="ux-btn-icon" onClick={telaCheia}><Maximize2 size={19} /></button>
-          <button className="ux-btn-fila" onClick={() => setFilaAberta(true)}>Fila: {totalEtiquetas}</button>
+          <button className="ux-btn-fila" onClick={() => setFilaAberta(true)}><List size={16}/> {totalEtiquetas}</button>
         </div>
       </header>
 
@@ -715,12 +719,9 @@ export default function EtiquetasRapidas() {
         {!busca && filtroMenu === "Todos" && produtosRecentes.length > 0 && (
           <div className="ux-section">
             <h3>Usados recentemente</h3>
-            <div className="ux-grid-produtos">
+            <div className="etq2-recentes">
               {produtosRecentes.map(p => (
-                <button key={"rec-"+p.id} className="ux-card-produto" onClick={() => abrirProduto(p)}>
-                  <strong>{p.nome}</strong>
-                  <span><Tag size={12}/> Etiquetar</span>
-                </button>
+                <button key={"rec-"+p.id} className="etq2-recente" onClick={() => abrirProduto(p)}>{p.nome}</button>
               ))}
             </div>
           </div>
@@ -729,11 +730,12 @@ export default function EtiquetasRapidas() {
         {/* LISTA GERAL */}
         <div className="ux-section">
           <h3>{busca ? "Resultados da busca" : filtroMenu}</h3>
-          <div className="ux-grid-produtos">
+          <div className="etq2-lista">
             {visiveis.map(p => (
-              <button key={p.id} className="ux-card-produto" onClick={() => abrirProduto(p)}>
-                <strong>{p.nome}</strong>
-                {p.origem === "Base" ? <span className="prep"><ChefHat size={12}/> Preparo</span> : <span><Tag size={12}/> {p.origem}</span>}
+              <button key={p.id} className="etq2-item" onClick={() => abrirProduto(p)}>
+                <span className="etq2-nome">{p.nome}</span>
+                <span className={`etq2-origem ${p.origem === "Base" ? "prep" : ""}`}>{p.origem === "Base" ? "Preparo" : p.origem}</span>
+                <ChevronRight size={18} className="etq2-seta" />
               </button>
             ))}
             {visiveis.length === 0 && <p className="ux-vazio">Nenhum produto encontrado.</p>}
@@ -771,38 +773,63 @@ export default function EtiquetasRapidas() {
               <button onClick={() => setItem(null)}><X size={24} /></button>
             </div>
             
-            <div className="ux-modal-body">
-              <div className="ux-modal-config">
-                
-                <div className="ux-field">
-                  <label>Quantidade</label>
-                  <div className="ux-qty-control">
-                    <button onClick={() => alterar("copias", Math.max(1, numero(item.copias) - 1))}><Minus size={20}/></button>
-                    <input type="number" min="1" max="999" value={item.copias} 
+            <div className="ux-modal-body etq2-corpo">
+              {/* Prévia em cima: o que sai na impressora. */}
+              <div className="etq2-previa">
+                <div className="ux-preview-scale">
+                  <EtiquetaPapel item={{ ...item, modeloEtiqueta, escalaNome, escalaLogo, logoEtiqueta: modeloEtiqueta === "logo" || mostrarLogo ? logoEtiqueta : "" }} responsavel={responsavel} unidadeInfo={unidadeInfo} momento={momento} tamanho={tamanho} tipoEtiqueta={tipoEtiqueta} />
+                </div>
+                <span className="etq2-tam">{String(tamanho).replace("x", "×")} mm</span>
+              </div>
+
+              <div className="etq2-campos">
+                <div className="etq2-linha">
+                  <span className="etq2-rot">Quantas</span>
+                  <div className="ux-qty-control etq2-qtd">
+                    <button aria-label="Uma a menos" onClick={() => alterar("copias", Math.max(1, numero(item.copias) - 1))}><Minus size={20}/></button>
+                    <input type="number" inputMode="numeric" min="1" max="999" value={item.copias} aria-label="Quantidade de etiquetas"
                            onChange={e => alterar("copias", e.target.value === "" ? "" : Number(e.target.value))}
                            onBlur={e => alterar("copias", Math.max(1, Number(e.target.value) || 1))} />
-                    <button onClick={() => alterar("copias", numero(item.copias) + 1)}><Plus size={20}/></button>
+                    <button aria-label="Uma a mais" onClick={() => alterar("copias", numero(item.copias) + 1)}><Plus size={20}/></button>
                   </div>
                 </div>
 
-                <div className="ux-field">
-                  <label>Validade <span className="ux-val-fim">Vence em: {dataCurta(validadeDe(momento, item.dias))}</span></label>
-                  <div className="ux-val-shortcuts">
+                <div>
+                  <div className="etq2-linha"><span className="etq2-rot">Validade</span><span className="etq2-vence">vence {dataCurta(validadeDe(momento, item.dias))}</span></div>
+                  <div className="etq2-chips">
                     {[1, 2, 3, 5, 7].map(d => (
-                      <button key={d} className={item.dias === d ? "ativo" : ""} onClick={() => alterar("dias", d)}>+{d}d</button>
+                      <button key={d} className={numero(item.dias) === d && !diasOutro ? "ativo" : ""} onClick={() => { setDiasOutro(false); alterar("dias", d); }}>{d} {d === 1 ? "dia" : "dias"}</button>
                     ))}
-                    <button className={![1,2,3,5,7].includes(numero(item.dias)) ? "ativo" : ""} 
-                            onClick={() => { const p = prompt("Quantos dias?", item.dias); if(p) alterar("dias", Number(p)); }}>Outro</button>
+                    {diasOutro || ![1, 2, 3, 5, 7].includes(numero(item.dias))
+                      ? <input autoFocus={diasOutro} type="number" inputMode="numeric" min="1" max="365" aria-label="Outro número de dias" value={item.dias} onChange={e => alterar("dias", e.target.value === "" ? "" : Number(e.target.value))} className="etq2-outro ativo" />
+                      : <button onClick={() => setDiasOutro(true)}>Outro</button>}
                   </div>
                 </div>
 
-                
-                <div className="ux-field">
-                  <label>Formato da Etiqueta</label>
-                  <div className="ux-segmented">
+                <div>
+                  <span className="etq2-rot">Guardado</span>
+                  <div className="etq2-chips">
+                    {["Resfriado", "Congelado", "Ambiente"].map(c => (
+                      <button key={c} className={item.conservacao === c ? "ativo" : ""} onClick={() => alterar("conservacao", c)}>{c}</button>
+                    ))}
+                  </div>
+                  <div className="etq2-chips">
+                    <button className={tipoEtiqueta === "aberto" ? "ativo" : ""} onClick={() => setTipoEtiqueta("aberto")}>Aberto / manipulado</button>
+                    <button className={tipoEtiqueta === "fechado" ? "ativo" : ""} onClick={() => setTipoEtiqueta("fechado")}>Fechado</button>
+                  </div>
+                </div>
+
+                <button type="button" className="etq2-mais" aria-expanded={maisOpcoesEtq} onClick={() => setMaisOpcoesEtq(v => !v)}>
+                  <ChevronDown size={16} style={{ transform: maisOpcoesEtq ? "rotate(180deg)" : "none" }} /> Mais opções <span>formato, imagem, peso</span>
+                </button>
+
+                {maisOpcoesEtq && <>
+                <div>
+                  <span className="etq2-rot">Formato</span>
+                  <div className="etq2-chips">
                     <button className={modeloEtiqueta === "validade" ? "ativo" : ""} onClick={() => setModeloEtiqueta("validade")}>Completa</button>
-                    <button className={modeloEtiqueta === "nome" ? "ativo" : ""} onClick={() => setModeloEtiqueta("nome")}>Somente Nome</button>
-                    <button className={modeloEtiqueta === "logo" ? "ativo" : ""} onClick={() => setModeloEtiqueta("logo")}>Apenas Imagem/Logo</button>
+                    <button className={modeloEtiqueta === "nome" ? "ativo" : ""} onClick={() => setModeloEtiqueta("nome")}>Só o nome</button>
+                    <button className={modeloEtiqueta === "logo" ? "ativo" : ""} onClick={() => setModeloEtiqueta("logo")}>Só a imagem</button>
                   </div>
                 </div>
 
@@ -810,9 +837,9 @@ export default function EtiquetasRapidas() {
                   const valor = modeloEtiqueta === "logo" ? escalaLogo : escalaNome;
                   const mudar = modeloEtiqueta === "logo" ? setEscalaLogo : setEscalaNome;
                   return (
-                    <div className="ux-field">
-                      <label>Tamanho {modeloEtiqueta === "logo" ? "da imagem" : "do nome"} <span className="ux-val-fim">sempre centralizado</span></label>
-                      <div className="ux-segmented">
+                    <div>
+                      <span className="etq2-rot">Tamanho {modeloEtiqueta === "logo" ? "da imagem" : "do nome"}</span>
+                      <div className="etq2-chips">
                         <button aria-label="Diminuir" disabled={valor <= ESCALA_MIN} onClick={() => mudar(v => limitarEscala(v - PASSO_ESCALA))}>A −</button>
                         <button className="ativo" title="Voltar ao tamanho padrão" onClick={() => mudar(1)}>{rotuloEscala(valor)}</button>
                         <button aria-label="Aumentar" disabled={valor >= ESCALA_MAX} onClick={() => mudar(v => limitarEscala(v + PASSO_ESCALA))}>A +</button>
@@ -821,72 +848,46 @@ export default function EtiquetasRapidas() {
                   );
                 })()}
 
-                <div className="ux-field">
-                  <label>Imagem / Logo na etiqueta</label>
+                <div>
+                  <span className="etq2-rot">Imagem / logo</span>
                   <input ref={inputLogoRef} type="file" accept="image/*" className="hidden" onChange={(e) => { escolherLogo(e.target.files?.[0]); e.target.value = ""; }} />
-                  <div style={{ display: "flex", gap: "10px", alignItems: "center", marginTop: "4px" }}>
+                  <div className="etq2-chips">
                     {logoEtiqueta ? (
                       <>
-                        <img src={logoEtiqueta} alt="Logo" style={{ height: "32px", width: "auto", objectFit: "contain", background: "#fff", borderRadius: "4px", border: "1px solid #cbd5e1" }} />
-                        <button onClick={() => setMostrarLogo(v => !v)} className="ux-btn-pequeno" style={mostrarLogo ? { background: "#059669", color: "#fff" } : { background: "#fff", border: "1px solid #cbd5e1", color: "#475569" }}>{mostrarLogo ? "Visível" : "Oculta"}</button>
-                        <button onClick={() => inputLogoRef.current?.click()} className="ux-btn-pequeno" style={{ background: "#fff", border: "1px solid #cbd5e1", color: "#475569" }}>Trocar</button>
-                        <button onClick={removerLogo} className="ux-btn-pequeno" style={{ background: "#fff", border: "1px solid #cbd5e1", color: "#ef4444" }}>Remover</button>
+                        <img src={logoEtiqueta} alt="Logo" className="etq2-logo" />
+                        <button className={mostrarLogo ? "ativo" : ""} onClick={() => setMostrarLogo(v => !v)}>{mostrarLogo ? "Aparece" : "Escondida"}</button>
+                        <button onClick={() => inputLogoRef.current?.click()}>Trocar</button>
+                        <button onClick={removerLogo} className="etq2-perigo">Remover</button>
                       </>
                     ) : (
-                      <button onClick={() => inputLogoRef.current?.click()} className="ux-btn-pequeno" style={{ background: "#fff", border: "1px solid #cbd5e1", color: "#475569" }}>+ Adicionar imagem</button>
+                      <button onClick={() => inputLogoRef.current?.click()}>+ Pôr imagem</button>
                     )}
                   </div>
-                  {erroLogo && <span style={{ color: "#ef4444", fontSize: "11px", fontWeight: "bold", display: "block", marginTop: "4px" }}>{erroLogo}</span>}
+                  {erroLogo && <span className="etq2-erro">{erroLogo}</span>}
                 </div>
 
-                <div className="ux-field">
-                  <label>Conservação</label>
-                  <div className="ux-segmented">
-                    {["Resfriado", "Congelado", "Ambiente"].map(c => (
-                      <button key={c} className={item.conservacao === c ? "ativo" : ""} onClick={() => alterar("conservacao", c)}>{c}</button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="ux-field">
-                  <label>Estado</label>
-                  <div className="ux-segmented">
-                    <button className={tipoEtiqueta === "aberto" ? "ativo" : ""} onClick={() => setTipoEtiqueta("aberto")}>Manipulado / aberto</button>
-                    <button className={tipoEtiqueta === "fechado" ? "ativo" : ""} onClick={() => setTipoEtiqueta("fechado")}>Produto fechado</button>
-                  </div>
-                </div>
-
-                <div className="ux-field">
-                  <label>Peso / Quantidade</label>
-                  <div className="ux-segmented">
-                    <button className={!item.informarQuantidade ? "ativo" : ""} onClick={() => alterar("informarQuantidade", false)}>Não informar</button>
-                    <button className={item.informarQuantidade ? "ativo" : ""} onClick={() => alterar("informarQuantidade", true)}>Informar</button>
+                <div>
+                  <span className="etq2-rot">Peso / quantidade na etiqueta</span>
+                  <div className="etq2-chips">
+                    <button className={!item.informarQuantidade ? "ativo" : ""} onClick={() => alterar("informarQuantidade", false)}>Não pôr</button>
+                    <button className={item.informarQuantidade ? "ativo" : ""} onClick={() => alterar("informarQuantidade", true)}>Pôr</button>
                   </div>
                   {item.informarQuantidade && (
                     <div className="ux-peso-input" style={{ marginTop: 8 }}>
-                      <input type="number" step="0.01" value={item.quantidade} onChange={e => alterar("quantidade", e.target.value)} placeholder="0.00" />
-                      <select value={item.unidade} onChange={e => alterar("unidade", e.target.value)}>
+                      <input type="number" inputMode="decimal" step="0.01" value={item.quantidade} onChange={e => alterar("quantidade", e.target.value)} placeholder="0,00" aria-label="Peso ou quantidade" />
+                      <select value={item.unidade} onChange={e => alterar("unidade", e.target.value)} aria-label="Unidade">
                         {UNIDADES.map(u => <option key={u}>{u}</option>)}
                       </select>
                     </div>
                   )}
                 </div>
-
-              </div>
-              
-              <div className="ux-modal-preview">
-                <label>Pré-visualização ({String(tamanho).replace("x", "×")})</label>
-                <div className="ux-preview-box">
-                  <div className="ux-preview-scale">
-                    <EtiquetaPapel item={{ ...item, modeloEtiqueta, escalaNome, escalaLogo, logoEtiqueta: modeloEtiqueta === "logo" || mostrarLogo ? logoEtiqueta : "" }} responsavel={responsavel} unidadeInfo={unidadeInfo} momento={momento} tamanho={tamanho} tipoEtiqueta={tipoEtiqueta} />
-                  </div>
-                </div>
+                </>}
               </div>
             </div>
 
             <div className="ux-modal-footer">
-              <button className="ux-btn-outline" onClick={adicionarFila}><List size={18}/> Adicionar à fila</button>
-              <button className="ux-btn-primary" onClick={pedirImpressaoAgora} disabled={salvando}>{salvando ? <RefreshCw className="animate-spin" size={18}/> : <Printer size={18}/>} Imprimir agora</button>
+              <button className="ux-btn-outline etq2-fila" onClick={adicionarFila} aria-label="Pôr na fila"><List size={18}/> Fila</button>
+              <button className="ux-btn-primary etq2-imprimir" onClick={pedirImpressaoAgora} disabled={salvando}>{salvando ? <RefreshCw className="animate-spin" size={18}/> : <Printer size={18}/>} Imprimir {Math.max(1, numero(item.copias))} {Math.max(1, numero(item.copias)) === 1 ? "etiqueta" : "etiquetas"}</button>
             </div>
           </div>
         </div>
@@ -982,6 +983,42 @@ export default function EtiquetasRapidas() {
 }
 
 const ESTILOS = `
+  /* Visual novo (dono, 28/11/2026) */
+  .ux-filtros { flex-wrap: wrap; overflow: visible; }
+  .etq2-lista { display: grid; grid-template-columns: 1fr; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+  @media (min-width: 768px) { .etq2-lista { grid-template-columns: 1fr 1fr; } }
+  .etq2-item { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; text-align: left; border-bottom: 1px solid #f1f5f9; background: #fff; }
+  .etq2-item:active { background: #f8fafc; }
+  .etq2-nome { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.25; }
+  .etq2-origem { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #64748b; }
+  .etq2-origem.prep { color: #b45309; }
+  .etq2-seta { flex-shrink: 0; color: #94a3b8; }
+  .etq2-recentes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .etq2-recente { min-height: 40px; padding: 0 14px; border-radius: 20px; background: #0f172a; color: #fff; font-size: 14px; font-weight: 700; }
+  .etq2-corpo { flex-direction: column !important; }
+  .etq2-previa { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; background: #f1f5f9; border-bottom: 1px solid #e2e8f0; }
+  .etq2-tam { font-size: 11px; font-weight: 600; color: #64748b; }
+  .etq2-campos { display: flex; flex-direction: column; gap: 16px; padding: 16px 20px 20px; }
+  .etq2-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .etq2-rot { display: block; font-size: 13px; font-weight: 800; color: #475569; margin-bottom: 6px; }
+  .etq2-linha .etq2-rot { margin-bottom: 0; }
+  .etq2-vence { font-size: 13px; font-weight: 700; color: #0f172a; }
+  .etq2-qtd { max-width: 190px; }
+  .etq2-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .etq2-chips button, .etq2-outro { min-height: 42px; padding: 0 14px; border-radius: 21px; border: 1px solid #e2e8f0; background: #fff; color: #334155; font-size: 14px; font-weight: 700; }
+  .etq2-chips button.ativo, .etq2-outro.ativo { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .etq2-chips button:disabled { opacity: .4; }
+  .etq2-outro { width: 84px; text-align: center; }
+  .etq2-perigo { color: #dc2626 !important; }
+  .etq2-logo { height: 36px; width: auto; object-fit: contain; background: #fff; border-radius: 6px; border: 1px solid #cbd5e1; }
+  .etq2-erro { color: #dc2626; font-size: 12px; font-weight: 700; display: block; margin-top: 4px; }
+  .etq2-mais { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 800; color: #334155; }
+  .etq2-mais span { font-weight: 500; color: #94a3b8; font-size: 12px; }
+  .etq2-fila { flex: 0 0 auto !important; padding: 0 18px; }
+  .ux-btn-fila { display: inline-flex; align-items: center; gap: 6px; }
+  .ux-header-title strong { text-transform: none; }
+  .etq2-imprimir { background: #0f172a !important; }
+
   .ux-app { min-height: 100vh; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, sans-serif; }
   .ux-app * { box-sizing: border-box; }
   button { cursor: pointer; border: none; background: none; font-family: inherit; }

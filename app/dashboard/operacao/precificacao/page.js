@@ -260,6 +260,13 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
         </div>
       </div>
 
+      {/* Ficha só com o nome (dono, 30/11/2026): sem receita não há custo. */}
+      {r.semReceita && (
+        <a href={`/dashboard/operacao/fichas?dept=${ficha.departamento === "bar" ? "bar" : "cozinha"}`} className="mt-2 block rounded-xl border border-dashed border-hf-warning px-3 py-2 text-[13px] font-semibold text-hf-warning">
+          Receita pendente: DADOS INSUFICIENTES para custo, CMV e margem. Ponha a receita na ficha técnica →
+        </a>
+      )}
+      {!r.semReceita && <>
       {/* Os três números que importam, lado a lado. */}
       <div className="mt-2 grid grid-cols-4 gap-1.5">
         <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5">
@@ -303,7 +310,8 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
           </button>
         ))}
       </div>
-      {composicao && <ComposicaoDoPreco c={r.composicao} pesosEquipe={pesosEquipe} />}
+      </>}
+      {composicao && !r.semReceita && <ComposicaoDoPreco c={r.composicao} pesosEquipe={pesosEquipe} />}
       {composicao && onTirarRevenda && (
         <button type="button" onClick={onTirarRevenda} className="mt-2 min-h-[40px] text-sm font-semibold text-hf-danger underline">Tirar da precificação</button>
       )}

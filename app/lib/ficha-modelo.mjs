@@ -718,9 +718,9 @@ export function camposParaGravar(tipo, form = {}, { novo = false, unidadeId = nu
 export function validarEditor(tipo, form = {}, ingredientes = []) {
   const erros = [];
   if (!texto(form.nome_receita)) erros.push(tipo === "prato" ? "Digite o nome do prato." : "Digite o nome da base.");
+  // Só o nome já salva (dono, 30/11/2026): a receita entra depois.
   const validos = ingredientes.filter(i => parseNumero(i?.quantidade) > 0);
-  if (!validos.length) erros.push("Adicione pelo menos um ingrediente com quantidade.");
-  if (tipo === "pre_preparo" && !(parseNumero(form.rendimento_porcoes) > 0)) erros.push("Informe o rendimento da base.");
+  if (tipo === "pre_preparo" && validos.length && !(parseNumero(form.rendimento_porcoes) > 0)) erros.push("Informe o rendimento da base.");
   if (parseNumero(form.tempo_preparo) < 0) erros.push("O tempo de preparo não pode ser negativo.");
   if (parseNumero(form.peso_final_g) < 0) erros.push("O peso final não pode ser negativo.");
   return erros;

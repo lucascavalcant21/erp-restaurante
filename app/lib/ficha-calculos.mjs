@@ -738,3 +738,14 @@ export function tipoNoBar(ficha) {
   return (ficha.fichas_ingredientes || []).length === 1 ? "produto" : "drink";
 }
 export const ROTULO_NO_BAR = { produto: "Produto", drink: "Drink" };
+
+/* Ficha só com o nome (dono, 30/11/2026: "criar somente os nomes sem pôr a
+ * receita e pôr a receita quando eu quiser, como se fosse um cardápio").
+ * Sem ingrediente e sem ser produto pronto: a receita está pendente. Custo
+ * dela é DADOS INSUFICIENTES, nunca R$ 0,00. */
+export function fichaSemReceita(ficha) {
+  if (!ficha) return false;
+  if (ficha.tipo_base === "produto_pronto" || ficha.revenda) return false;
+  const ing = ficha.fichas_ingredientes ?? ficha.ingredientes ?? ficha.itens;
+  return !Array.isArray(ing) || ing.length === 0;
+}

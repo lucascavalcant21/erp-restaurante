@@ -18,8 +18,7 @@
 
 import {
   parseNumero, custoDeProduzirFicha, porcoesParaCusto, produtoDaFicha,
-  entradasFinanceirasDaFicha, tipoDaFicha,
-} from "./ficha-calculos.mjs";
+  entradasFinanceirasDaFicha, tipoDaFicha, fichaSemReceita } from "./ficha-calculos.mjs";
 import { custoDoInsumo, fatorCorrecaoDoItem } from "./custo-rendimento.mjs";
 import { composicaoDoPreco } from "./composicao-preco.mjs";
 import { precoSugerido as precoParaMetaDeLucro } from "./pizza-do-prato.mjs";
@@ -134,6 +133,7 @@ export function resumoFinanceiroDaFicha(ficha = {}, { fichas = [], produtos = []
 
   return {
     tipo,
+    semReceita: fichaSemReceita(ficha),
     produto,
     custoReceita,
     porcoes,

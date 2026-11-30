@@ -341,7 +341,9 @@ test("gravar BASE leva tempo, peso final, responsável e validade", () => {
 test("validação do editor", () => {
   assert.deepEqual(validarEditor("prato", { nome_receita: "X" }, [{ quantidade: 1 }]), []);
   assert.match(validarEditor("prato", { nome_receita: "" }, [{ quantidade: 1 }])[0], /nome do prato/);
-  assert.match(validarEditor("prato", { nome_receita: "X" }, [{ quantidade: 0 }])[0], /ingrediente/);
+  // Só o nome já salva (dono, 30/11/2026): a receita fica pendente.
+  assert.deepEqual(validarEditor("prato", { nome_receita: "X" }, [{ quantidade: 0 }]), []);
+  assert.deepEqual(validarEditor("pre_preparo", { nome_receita: "X" }, []), []);
   assert.match(validarEditor("pre_preparo", { nome_receita: "X", rendimento_porcoes: 0 }, [{ quantidade: 1 }])[0], /rendimento/);
 });
 

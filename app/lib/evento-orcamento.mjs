@@ -9,7 +9,7 @@
 // evento é só dele: não lê nem escreve nada do DRE da casa.
 
 import { custoPorcaoDaFicha, listaDeComprasDeFichas } from "./evento-financeiro.mjs";
-import { parseNumero, porcoesParaCusto } from "./ficha-calculos.mjs";
+import { fichaSemReceita, parseNumero, porcoesParaCusto } from "./ficha-calculos.mjs";
 import { arred2, percentualDe } from "./valor-percentual.mjs";
 
 const pos = (v) => Math.max(0, parseNumero(v));
@@ -220,7 +220,10 @@ export function custoDaFichaExclusiva(ingredientes = []) {
   return {
     custoPorcao: linhas.reduce((t, l) => t + l.custo, 0),
     linhas,
-    problemas: linhas.filter((l) => !l.compativel || !l.completo).map((l) => (!l.compativel ? `${l.nome}: unidade da embalagem e do uso não combinam` : `${l.nome}: falta preço, embalagem ou quantidade`)),
+    problemas: linhas.length === 0
+      // Só o nome no cardápio do evento (dono, 30/11/2026): a receita entra depois.
+      ? ["receita pendente: ponha os ingredientes para ter o custo"]
+      : linhas.filter((l) => !l.compativel || !l.completo).map((l) => (!l.compativel ? `${l.nome}: unidade da embalagem e do uso não combinam` : `${l.nome}: falta preço, embalagem ou quantidade`)),
   };
 }
 
@@ -276,7 +279,7 @@ export function itensDoOrcamento(orc = {}, fichas = []) {
       custoPorcao = c.custoPorcao; problemas = c.problemas; aoVivo = true;
     } else {
       ficha = porId.get(item.ficha_id) || null;
-      if (ficha) { custoPorcao = custoPorcaoDaFicha(ficha, fichas) || 0; aoVivo = true; }
+      if (ficha) { custoPorcao = custoPorcaoDaFicha(ficha, fichas) || 0; aoVivo = true; if (fichaSemReceita(ficha)) problemas = ["receita pendente na ficha técnica"]; }
       else { custoPorcao = pos(item.custo_porcao_gravado); problemas = ["ficha removida: custo congelado"]; }
     }
     const pesoPorcao = item.origem === "exclusiva" ? pos(item.peso_porcao_g) : pos(ficha?.peso_porcao_g);

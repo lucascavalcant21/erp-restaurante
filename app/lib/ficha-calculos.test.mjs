@@ -363,3 +363,11 @@ conferir("Cenário D - Custo total por porção R$", resD.custoTotal, 31.28);
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTodos os casos passaram.");
 process.exit(falhas ? 1 : 0);
 
+
+import { fichaSemReceita } from "./ficha-calculos.mjs";
+test("fichaSemReceita: só o nome é receita pendente; produto pronto não", () => {
+  assert.equal(fichaSemReceita({ nome_receita: "Moqueca", fichas_ingredientes: [] }), true);
+  assert.equal(fichaSemReceita({ nome_receita: "Moqueca" }), true);
+  assert.equal(fichaSemReceita({ nome_receita: "Moqueca", fichas_ingredientes: [{ insumo_id: "x", quantidade: 1 }] }), false);
+  assert.equal(fichaSemReceita({ nome_receita: "Água", tipo_base: "produto_pronto" }), false);
+});

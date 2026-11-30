@@ -84,7 +84,7 @@ import {
  *
  * Os apelidos preservam os nomes usados nesta tela: sao 22 pontos de chamada,
  * e renomear todos e como se cria `ReferenceError` de identificador orfao. */
-import { modosDeLancamento, modoInicial, pesosDoInsumo, tipoNoBar, ROTULO_NO_BAR } from "../../../lib/ficha-calculos.mjs";
+import { modosDeLancamento, modoInicial, pesosDoInsumo, tipoNoBar, ROTULO_NO_BAR, fichaSemReceita } from "../../../lib/ficha-calculos.mjs";
 import {
   converterParaBaseDoInsumo as converterParaBase,
   custoUnitarioEfetivoInsumo as custoUnitEfetivo,
@@ -1523,7 +1523,10 @@ function FichasRunner() {
       const igual = nomeRepetido(form.nome_receita, mesmoSetor, { idAtual: form.id || null, nomeOriginal: original, campo: "nome_receita" });
       if (igual) return alert(`Já existe "${igual.nome_receita}". Use outro nome ou edite a ficha que já existe.`);
     }
-    if(!form.rendimento_porcoes) return alert("Digite o rendimento");
+    // Só o nome já salva (dono, 30/11/2026): sem ingrediente, a receita fica
+    // pendente e o rendimento vale 1 até ela entrar.
+    const soONome = !ingFicha.some(i => i.quantidade > 0) && !form.produto_pronto;
+    if(!form.rendimento_porcoes && !soONome) return alert("Digite o rendimento");
     const unidadeRendimento = unidadePadraoDepartamento(form.departamento);
     const precoVendaNum = Number(String(form.preco_venda ?? "").replace(",", ".")) || 0;
 
@@ -1532,7 +1535,7 @@ function FichasRunner() {
     // quantidade no editor = kg/L; no banco = unidade do cadastro do insumo (g → ×1000)
     const unidadeDoInsumo = i => i.unidade_insumo || insumosAtivos.find(x => x.id === i.insumo_id)?.unidade_medida || i.unidade;
     const qtdParaGravar = i => (i.tipo === "insumo" ? quantidadeParaGravar(i.quantidade, unidadeDoInsumo(i)) : i.quantidade);
-    if(ingValidos.length === 0 && !form.produto_pronto) return alert("Adicione pelo menos um ingrediente com quantidade válida.");
+    if(soONome && !window.confirm(`Salvar "${form.nome_receita}" só com o nome? A receita fica pendente e você põe quando quiser.`)) return;
 
     setSalvandoFicha(true);
     try {
@@ -1548,7 +1551,7 @@ function FichasRunner() {
             departamento: form.departamento,
             nome_receita: form.nome_receita,
             categoria: form.categoria || null,
-            rendimento_porcoes: Number(form.rendimento_porcoes),
+            rendimento_porcoes: Number(form.rendimento_porcoes) || 1,
             modo_preparo: form.eh_base ? form.modo_preparo : "",
             eh_base: !!form.eh_base,
             tipo_base: form.produto_pronto ? "produto_pronto" : (form.eh_base ? "pre" : null),
@@ -2990,14 +2993,16 @@ function FichasRunner() {
                       <span className={`flex flex-1 flex-col gap-1 p-3 ${!img && podeEditarFichas ? "pb-14" : ""}`}>
                         <span className="line-clamp-3 text-[15px] font-bold leading-snug text-hf-text">{String(f.nome_receita || "").trim()}</span>
                         {tipoNoBar(f) && <span className="w-fit rounded-full bg-hf-elevated px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-hf-text-2">{ROTULO_NO_BAR[tipoNoBar(f)]}</span>}
-                        {podeVerCustos ? (
+                        {resumo.semReceita ? (
+                          <span className="mt-auto w-fit rounded-full border border-dashed border-hf-warning px-2 py-0.5 text-[11px] font-bold text-hf-warning">Receita pendente</span>
+                        ) : podeVerCustos ? (
                           <>
                             <span className="mt-auto text-[11px] text-hf-muted">{ehPrep ? `Custo por ${String(f.rendimento_unidade || "un").toLowerCase()}` : "Custo"}</span>
                             <span className="text-lg font-black tabular-nums leading-none">{fmtBRL(ehPrep ? resumo.custoPorcaoReceita : resumo.cmvValor)}</span>
                             {/* Venda e CMV ficam na Precificação (dono, 28/11/2026) */}
                           </>
                         ) : <span className="mt-auto text-[11px] text-hf-muted">{ehPrep ? "Base" : tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : "Prato"}</span>}
-                        {Number(f.rendimento_porcoes) > 0 && <span className="text-[11px] text-hf-text-2">Rende {textoRendimentoPadronizado(f)}</span>}
+                        {!resumo.semReceita && Number(f.rendimento_porcoes) > 0 && <span className="text-[11px] text-hf-text-2">Rende {textoRendimentoPadronizado(f)}</span>}
                         {/* Valor de 1 kg (dono, 28/11/2026) */}
                         {podeVerCustos && (() => { const p = infoPesoFicha(f, fichas); return p && Number.isFinite(p.custoKg) && p.custoKg > 0
                           ? <span className="text-[12px] font-bold tabular-nums text-hf-text">{fmtBRL(p.custoKg)} <span className="font-medium text-hf-text-2">por {p.liquido ? "litro" : "kg"}</span></span> : null; })()}
@@ -3468,6 +3473,8 @@ function FichasRunner() {
                                                 const somaKg = linhas.reduce((t, l) => t + (fatorUn[l.un] ? l.liquida * fatorUn[l.un] : 0), 0);
                                                 const perdaKg = somaKg > 0 && rend > 0 && !tipoNoBar(f) ? somaKg - rend : 0;
                                                 const temPerda = perdaKg > somaKg * 0.005;
+                                                // Só o nome: sem custo inventado (dono, 30/11/2026).
+                                                if (fichaSemReceita(f)) return [["Receita pendente", "DADOS INSUFICIENTES", true]];
                                                 const linhasCusto = [["Custo total da receita", fmtBRL(custoTotal), true],
                                                    ...(custoKg !== null ? [[`1 ${labelUn} pronto custa`, fmtBRL(custoKg), true]] : []),
                                                    [tipoNoBar(f) === "produto" ? "Quantidade" : "Rende", rendTxt, false],

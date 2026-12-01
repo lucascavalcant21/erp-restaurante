@@ -292,3 +292,45 @@ export function repartirPorPeso(valorC, pessoas = []) {
   for (let k = 0; falta > 0; k = (k + 1) % ordem.length, falta--) base[ordem[k][1]]++;
   return pessoas.map((p, i) => ({ ...p, centavos: base[i], parte: (pos(p.mes) / total) * 100 }));
 }
+
+/* Custo por dia por negócio (dono, 01/12/2026): "separado do restaurante, que
+ * o restaurante é junto da cozinha e o bar… delivery separado e o do evento
+ * separado". Cada negócio é uma unidade; o nome diz qual é. */
+export const NEGOCIOS = [
+  { id: "restaurante", rotulo: "Restaurante" },
+  { id: "delivery", rotulo: "Delivery" },
+  { id: "eventos", rotulo: "Eventos" },
+];
+export function negocioDaUnidade(nome = "") {
+  const n = String(nome || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (/marmit|deliver/.test(n)) return "delivery";
+  if (/evento/.test(n)) return "eventos";
+  if (/consult|clinic|pessoal/.test(n)) return null;
+  return "restaurante";
+}
+/** As unidades que respondem por cada negócio (a primeira de cada). */
+export function unidadesPorNegocio(unidades = []) {
+  const out = {};
+  for (const u of unidades || []) {
+    if (!u || u.ativo === false) continue;
+    const n = negocioDaUnidade(u.nome);
+    if (n && !out[n]) out[n] = u;
+  }
+  return out;
+}
+
+/* Quanto vender por dia para pagar um custo do dia: o custo ÷ o que sobra de
+ * cada venda depois do CMV e das taxas. ESTIMATIVA (usa a meta de CMV). */
+export function vendaParaPagar(valorDia, sobraPct) {
+  const v = pos(valorDia); const s = num(sobraPct);
+  if (!(v > 0) || !(s > 0)) return null;
+  return Math.ceil((v / (s / 100)) * 100) / 100;
+}
+
+/* Só a equipe de um setor: as contas da casa e o pró-labore são da casa
+ * inteira e não são divididos por setor (ficam no "Juntos"). */
+export function paramsSoDaEquipe(params = {}) {
+  const out = { ...params, custos_proprios: [], pro_labore: [] };
+  for (const k of Object.keys(out)) if (/^custo_.*_mes$/.test(k) && k !== "custo_cmo_mes") out[k] = 0;
+  return out;
+}

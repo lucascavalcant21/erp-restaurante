@@ -30,3 +30,10 @@ export function equipeDoSetor(colaboradores = [], setor = "cozinha", { soFixos =
   if (soFixos) return (colaboradores || []).filter((c) => daEquipeDoSetor(c, setor));
   return colaboradores || [];
 }
+
+/** Setor de uma pessoa do restaurante: cozinha, bar ou salão (o resto). */
+export function setorDoColaborador(colaborador) {
+  if (daEquipeDoSetor(colaborador, "bar")) return "bar";
+  if (daEquipeDoSetor(colaborador, "cozinha")) return "cozinha";
+  return "salao";
+}

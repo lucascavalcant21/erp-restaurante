@@ -20,7 +20,8 @@ import CampoDecimal from "../../../components/CampoDecimal";
 import { useERP } from "../../../context/ERPContext";
 import { fetchParamsDaCasa, PARAMS_PADRAO } from "../../../lib/parametros";
 import { fetchColaboradores, fetchRecibosPrestacaoUnidade } from "../../../lib/rh";
-import { custoDoDia, oQueAVendaPagou, extrasDoDia } from "../../../lib/custo-do-dia.mjs";
+import { custoDoDia, oQueAVendaPagou, extrasDoDia, NEGOCIOS, negocioDaUnidade, unidadesPorNegocio, vendaParaPagar, paramsSoDaEquipe } from "../../../lib/custo-do-dia.mjs";
+import { setorDoColaborador } from "../../../lib/equipe-do-setor.mjs";
 import { regrasDoCanalDelivery } from "../../../lib/financeiro/motor/canais.mjs";
 import { supabase, isSupabaseReady } from "../../../lib/supabase";
 import { salvarTaxaMediaDoCanal } from "../../../lib/marmitaria/dados";
@@ -31,12 +32,13 @@ const brl = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : Number(v)
 const brlC = (c) => brl((Number(c) || 0) / 100);
 const pct = (v) => `${Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
-function Linha({ rotulo, detalhe, dia, mes, forte }) {
+function Linha({ rotulo, detalhe, obs, dia, mes, forte }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-2">
       <div className="min-w-0">
         <p className={`truncate text-sm ${forte ? "font-semibold text-hf-text" : "text-hf-text"}`}>{rotulo}</p>
         {detalhe ? <p className="truncate text-xs text-hf-muted">{detalhe}</p> : null}
+        {obs ? <p className="text-xs font-semibold text-hf-text-2">{obs}</p> : null}
       </div>
       <div className="shrink-0 text-right">
         <p className={`text-sm tabular-nums ${forte ? "font-bold text-hf-text" : "font-semibold text-hf-text"}`}>{dia == null ? "—" : `${brl(dia)}/dia`}</p>
@@ -46,7 +48,9 @@ function Linha({ rotulo, detalhe, dia, mes, forte }) {
   );
 }
 
-function Turno({ t, aberto, alternar }) {
+const SETORES = [["juntos", "Juntos"], ["cozinha", "Cozinha"], ["bar", "Bar"], ["salao", "Salão"]];
+
+function Turno({ t, aberto, alternar, sobraPct }) {
   const n = t.fixos.length;
   return (
     <div className="rounded-xl border border-hf-border bg-hf-surface">
@@ -63,7 +67,11 @@ function Turno({ t, aberto, alternar }) {
       </button>
       {aberto ? (
         <div className="divide-y divide-hf-border border-t border-hf-border px-3">
-          {t.fixos.map((p) => <Linha key={p.id} rotulo={p.nome} detalhe={p.cargo || "Contratado"} dia={p.dia} mes={p.mes} />)}
+          {t.fixos.map((p) => {
+            // Quanto vender por dia para pagar esta pessoa (dono, 01/12/2026).
+            const v = vendaParaPagar(p.dia, sobraPct);
+            return <Linha key={p.id} rotulo={p.nome} detalhe={p.cargo || "Contratado"} obs={v ? `Vender ${brl(v)}/dia para pagar` : null} dia={p.dia} mes={p.mes} />;
+          })}
         </div>
       ) : null}
     </div>
@@ -81,7 +89,8 @@ const ICONE = { pago: CheckCircle2, parcial: CircleDashed, falta: CircleAlert };
 const COR = { pago: "text-hf-success", parcial: "text-hf-warning", falta: "text-hf-danger" };
 
 export default function CustoDoDiaPage() {
-  const { unidadeAtiva } = useERP();
+  const { unidadeAtiva, unidades, setUnidadeAtiva } = useERP();
+  const [setor, setSetor] = useState("juntos");
   const [params, setParams] = useState(PARAMS_PADRAO);
   const [equipe, setEquipe] = useState([]);
   const [recibos, setRecibos] = useState([]);
@@ -152,8 +161,17 @@ export default function CustoDoDiaPage() {
     setVersaoApps((v) => v + 1);
   };
   const extras = useMemo(() => extrasDoDia(recibos, equipe, hojeISO()), [recibos, equipe]);
-  const r = useMemo(() => custoDoDia({ params, colaboradores: equipe, extrasHoje: extras.total, canal, ticketMedio: Number(ticket) || 0 }),
-    [params, equipe, extras.total, canal, ticket]);
+  // Negócio = unidade (Restaurante, Delivery, Eventos). No restaurante dá para
+  // ver cozinha, bar e salão separados: só a equipe do setor; as contas da
+  // casa ficam no "Juntos".
+  const negocios = useMemo(() => unidadesPorNegocio(unidades), [unidades]);
+  const negocioAtual = negocioDaUnidade((unidades || []).find((u) => u.id === unidadeAtiva)?.nome);
+  useEffect(() => { setSetor("juntos"); }, [unidadeAtiva]);
+  const porSetor = negocioAtual === "restaurante" && setor !== "juntos";
+  const equipeVista = useMemo(() => (porSetor ? equipe.filter((c) => setorDoColaborador(c) === setor) : equipe), [equipe, porSetor, setor]);
+  const paramsVistos = useMemo(() => (porSetor ? paramsSoDaEquipe(params) : params), [params, porSetor]);
+  const r = useMemo(() => custoDoDia({ params: paramsVistos, colaboradores: equipeVista, extrasHoje: porSetor ? 0 : extras.total, canal, ticketMedio: Number(ticket) || 0 }),
+    [paramsVistos, equipeVista, porSetor, extras.total, canal, ticket]);
   const sim = useMemo(() => oQueAVendaPagou({ venda: Number(venda) || 0, sobraPct: r.descontos.sobraPct, linhas: r.linhasHoje }), [venda, r]);
   // Resultado de cada dia do restaurante: faturamento lançado − CMV pela meta −
   // maquininha/imposto − extras do dia − contas e equipe do dia (salão).
@@ -180,6 +198,25 @@ export default function CustoDoDiaPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4 px-4 pb-28 pt-4 sm:px-6">
       <CabecalhoTela titulo="Custo por dia" subtitulo="Quanto cada conta, cada pessoa e cada equipe custa por dia que a casa abre." />
+
+      {/* Um negócio por vez (dono, 01/12/2026). */}
+      {Object.keys(negocios).length > 1 ? (
+        <div className="flex gap-1 rounded-full bg-hf-elevated p-1" role="tablist" aria-label="Negócio">
+          {NEGOCIOS.filter((n) => negocios[n.id]).map((n) => (
+            <button key={n.id} type="button" role="tab" aria-selected={negocioAtual === n.id} onClick={() => setUnidadeAtiva(negocios[n.id].id)}
+              className={`min-h-[44px] flex-1 rounded-full px-3 text-sm font-bold ${negocioAtual === n.id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>{n.rotulo}</button>
+          ))}
+        </div>
+      ) : null}
+      {negocioAtual === "restaurante" ? (
+        <div className="flex gap-2 overflow-x-auto" aria-label="Setor">
+          {SETORES.map(([id, rot]) => (
+            <button key={id} type="button" aria-pressed={setor === id} onClick={() => setSetor(id)}
+              className={`min-h-[40px] shrink-0 rounded-full px-4 text-sm font-semibold ${setor === id ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text"}`}>{rot}</button>
+          ))}
+        </div>
+      ) : null}
+      {porSetor ? <p className="text-xs text-hf-muted">Só a equipe contratada {{ cozinha: "da cozinha", bar: "do bar", salao: "do salão" }[setor]}. Aluguel, energia e as outras contas são da casa inteira: aparecem em Juntos.</p> : null}
 
       {carregando ? (
         <div className="grid place-items-center py-16 text-hf-muted"><Loader2 className="animate-spin" size={24} /></div>
@@ -232,7 +269,7 @@ export default function CustoDoDiaPage() {
 
           {/* A resposta primeiro: quanto vender e quanto custa abrir. */}
           <section className="rounded-2xl bg-hf-menu p-4 text-white">
-            <p className="text-sm text-white/70">Para pagar tudo vendendo só {onde}, você precisa vender por dia</p>
+            <p className="text-sm text-white/70">{porSetor ? `Para pagar a equipe ${{ cozinha: "da cozinha", bar: "do bar", salao: "do salão" }[setor]}, você precisa vender por dia` : `Para pagar tudo vendendo só ${onde}, você precisa vender por dia`}</p>
             <p className="mt-1 text-3xl font-bold tabular-nums">{r.vendaMinimaDia != null ? brl(r.vendaMinimaDia) : "DADOS INSUFICIENTES"}</p>
             {r.vendaMinimaDia != null ? (
               <p className="mt-1 text-xs text-white/70">{brl(r.vendaMinimaMes)} no mês · {r.dias} dias de operação · ESTIMATIVA</p>
@@ -257,7 +294,7 @@ export default function CustoDoDiaPage() {
             </p>
           </section>
 
-          {!canal && (
+          {!canal && !porSetor && (
             <ResultadoDosDias titulo="Resultado de cada dia" r={dias} hoje={hojeISO()} diasOperacao={rSalao.dias}
               linhas={{ cmv: "− CMV (pela meta)", taxas: "− Maquininha e imposto" }}
               aviso={!(Number(params.meta_cmv) > 0) ? { texto: "Sem meta de CMV, o dia não tem custo da mercadoria.", href: "/dashboard/financeiro/pizza", link: "Informar a meta" } : null}
@@ -271,7 +308,7 @@ export default function CustoDoDiaPage() {
               <p className="text-sm font-semibold tabular-nums text-hf-text">{r.equipe.fixoDia != null ? `${brl(r.equipe.fixoDia)}/dia` : "—"}</p>
             </div>
             {r.equipe.turnos.length ? r.equipe.turnos.map((t) => (
-              <Turno key={t.id} t={t} aberto={!!aberto[t.id]} alternar={() => setAberto((a) => ({ ...a, [t.id]: !a[t.id] }))} />
+              <Turno key={t.id} t={t} sobraPct={r.descontos.sobraPct} aberto={!!aberto[t.id]} alternar={() => setAberto((a) => ({ ...a, [t.id]: !a[t.id] }))} />
             )) : <p className="rounded-xl border border-hf-border bg-hf-surface p-3 text-sm text-hf-muted">DADOS INSUFICIENTES: nenhum funcionário ativo com salário no RH.</p>}
             {r.equipe.semSalario.length ? (
               <p className="rounded-xl border border-hf-warning/40 bg-hf-warning/10 p-3 text-xs text-hf-text">
@@ -283,7 +320,7 @@ export default function CustoDoDiaPage() {
           </section>
 
           {/* Extras: só o recibo da noite. */}
-          <section className="rounded-2xl border border-hf-border bg-hf-surface px-3">
+          {!porSetor && <section className="rounded-2xl border border-hf-border bg-hf-surface px-3">
             <div className="flex items-baseline justify-between border-b border-hf-border py-3">
               <h2 className="text-[13px] font-medium text-hf-muted">Extras desta noite</h2>
               <p className="text-sm font-semibold tabular-nums text-hf-text">{brl(extras.total)}</p>
@@ -303,10 +340,10 @@ export default function CustoDoDiaPage() {
               {r.equipe.pessoasExtras ? `${r.equipe.pessoasExtras} ${r.equipe.pessoasExtras === 1 ? "extra cadastrado; não entra" : "extras cadastrados; não entram"} no custo fixo. ` : ""}
               <Link href="/dashboard/rh/extra" className="font-semibold text-hf-text underline">Gerar recibo</Link>
             </p>
-          </section>
+          </section>}
 
           {/* Contas da casa. */}
-          <section className="rounded-2xl border border-hf-border bg-hf-surface px-3">
+          {!porSetor && <section className="rounded-2xl border border-hf-border bg-hf-surface px-3">
             <div className="flex items-baseline justify-between border-b border-hf-border py-3">
               <h2 className="text-[13px] font-medium text-hf-muted">Contas da casa</h2>
               <p className="text-sm font-semibold tabular-nums text-hf-text">{r.temDias ? `${brl(r.contas.totalMes / r.dias)}/dia` : "—"}</p>
@@ -321,7 +358,7 @@ export default function CustoDoDiaPage() {
               Valores informados por você.{" "}
               <Link href="/dashboard/financeiro/pizza" className="font-semibold text-hf-text underline">Mudar aluguel, energia, água e dias de operação</Link>
             </p>
-          </section>
+          </section>}
 
           {/* Simulador do dia. */}
           <section className="space-y-3 rounded-2xl border border-hf-border bg-hf-surface p-3">

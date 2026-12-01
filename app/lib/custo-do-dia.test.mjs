@@ -192,3 +192,25 @@ test("repartir o CMO do produto por pessoa soma exatamente", () => {
   assert.equal(Number(r[0].parte.toFixed(2)), 33.33);
   assert.deepEqual(repartirPorPeso(500, []).length, 0);
 });
+
+test("negócios, setor da pessoa e venda para pagar cada um", async () => {
+  const m = await import("./custo-do-dia.mjs");
+  const { setorDoColaborador } = await import("./equipe-do-setor.mjs");
+  assert.equal(m.negocioDaUnidade("Seldeestrela"), "restaurante");
+  assert.equal(m.negocioDaUnidade("Marmitaria"), "delivery");
+  assert.equal(m.negocioDaUnidade("Eventos"), "eventos");
+  assert.equal(m.negocioDaUnidade("Consultório"), null);
+  const por = m.unidadesPorNegocio([{ id: 1, nome: "Seldeestrela" }, { id: 2, nome: "Marmitaria" }, { id: 3, nome: "Eventos" }, { id: 4, nome: "Consultório" }]);
+  assert.deepEqual(Object.fromEntries(Object.entries(por).map(([k, u]) => [k, u.id])), { restaurante: 1, delivery: 2, eventos: 3 });
+  assert.equal(setorDoColaborador({ cargo: "Cozinheiro III" }), "cozinha");
+  assert.equal(setorDoColaborador({ cargo: "Bartender" }), "bar");
+  assert.equal(setorDoColaborador({ cargo: "Chef de Garçom" }), "salao");
+  assert.equal(setorDoColaborador({ cargo: "Gerente" }), "salao");
+  // R$ 100 por dia, sobrando 40% de cada venda: vender R$ 250.
+  assert.equal(m.vendaParaPagar(100, 40), 250);
+  assert.equal(m.vendaParaPagar(100, 0), null);
+  const so = m.paramsSoDaEquipe({ custo_aluguel_mes: 5000, custo_luz_mes: 900, dias_operacao_mes: 26, meta_cmv: 30, custos_proprios: [{ id: "a", valor: 1 }] });
+  assert.equal(so.custo_aluguel_mes, 0); assert.equal(so.dias_operacao_mes, 26); assert.deepEqual(so.custos_proprios, []);
+  const r = m.custoDoDia({ params: so, colaboradores: [{ id: "x", nome: "A", salario: 2600, tipo_contrato: "Fixo", horario_entrada: "09:00" }] });
+  assert.equal(r.linhas.length, 1); assert.equal(Math.round(r.totalDia), 100);
+});

@@ -251,6 +251,7 @@ export const PERMISSION_MODULES = [
     id: "tarefas", label: "Tarefas e notificações",
     pages: [
       { id: "tasks", label: "Tarefas", route: "/dashboard/tarefas", actions: CRUD },
+      { id: "weekly_plan", label: "Planejamento da semana", route: "/dashboard/planejamento", actions: CRUD },
       { id: "notifications", label: "Notificações", route: "/dashboard/notificacoes", actions: ["view", "edit", "delete"] },
     ],
   },

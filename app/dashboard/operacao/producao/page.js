@@ -12,11 +12,11 @@ import { fetchProducoesPeriodo, registrarProducaoSimples } from "../../../lib/es
 import { fetchColaboradores } from "../../../lib/rh";
 import { fetchMemorandoOperacao } from "../../../lib/memorandos";
 import { fetchProdutos } from "../../../lib/vendas";
-import { fetchEstoques, fetchItensEstoque } from "../../../lib/estoques-multiplos";
+import { fetchEstoques, fetchItensEstoque, registrarMovimentoMulti } from "../../../lib/estoques-multiplos";
+import { nomeSemBase, producaoNoSaldo, textoSaldo } from "../../../lib/estoque-bases.mjs";
 import { X, Maximize, Printer, ClipboardList, Search, CheckCircle2 } from "lucide-react";
 import { dataOperacional, ehEstoqueavel, unidadeProducao, previaProducaoSimples, registroDeProducao } from "../../../lib/producao-calculos.mjs";
 import { salvarPlanoProducao } from "../../../lib/memorandos";
-import { fmtBRL } from "../../../components/ui";
 import { casaBusca } from "../../../lib/busca.mjs";
 import CabecalhoTela from "../../../components/ui/CabecalhoTela";
 
@@ -50,12 +50,15 @@ function ProducaoRunner() {
   const searchParams = useSearchParams();
   const deptUrl = searchParams.get("dept") || "cozinha";
   
-  const { unidadeAtiva, unidadeInfo } = useERP();
+  const { unidadeAtiva, unidadeInfo, sessao } = useERP();
   const [fichas, setFichas] = useState([]);
   const [produtos, setProdutos] = useState([]);
   const [colaboradores, setColaboradores] = useState([]);
   const [producoes, setProducoes] = useState([]);
-  const [saldosProntos, setSaldosProntos] = useState([]);
+  // Itens do estoque das bases (pre-preparos-<setor>): cada base tem um item
+  // espelho com ficha_tecnica_id. A produção entra aqui como "producao".
+  const [itensPreparo, setItensPreparo] = useState([]);
+  const saldosProntos = itensPreparo.filter(item => Number(item.quantidade_atual || 0) > 0);
   const [buscaFicha, setBuscaFicha] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -72,7 +75,6 @@ function ProducaoRunner() {
   const [erroPrevia, setErroPrevia] = useState("");
   const [carregandoPrevia, setCarregandoPrevia] = useState(false);
   const [erroCarga, setErroCarga] = useState("");
-  const [incluirPratos, setIncluirPratos] = useState(false);
   const [aviso, setAviso] = useState("");
   const chaveProducao = useRef(null);
   const travaConfirmacao = useRef(false);
@@ -232,8 +234,8 @@ function ProducaoRunner() {
     const estoquePreparo = (resEstoques.data || []).find(item => String(item.slug || "").toLowerCase() === `pre-preparos-${deptUrl}`);
     if (estoquePreparo?.id) {
       const saldos = await fetchItensEstoque(estoquePreparo.id, unidadeAtiva);
-      setSaldosProntos((saldos.data || []).filter(item => Number(item.quantidade_atual || 0) > 0));
-    } else setSaldosProntos([]);
+      setItensPreparo((saldos.data || []).map(item => ({ ...item, estoque_id: item.estoque_id || estoquePreparo.id })));
+    } else setItensPreparo([]);
     setLoading(false);
   };
 
@@ -289,8 +291,26 @@ function ProducaoRunner() {
         previa, departamento: deptUrl, localArmazenamento, chave: chaveProducao.current,
       }));
       if (res.error) return alert("Produção não registrada: " + res.error);
-      setAviso(`Produção registrada: ${numQtd.toLocaleString("pt-BR")} ${unidadeProducao(fichaAtual)} de ${fichaAtual.nome_receita}${previa.custo_estimado != null ? ` · custo ${fmtBRL(previa.custo_estimado)}` : ""}.`);
-      setTimeout(() => setAviso(""), 6000);
+      // O que foi produzido entra no "Pronto para usar" (estoque das bases),
+      // pelo motor do estoque. Sem item espelho ou com unidade que não
+      // conversa, a produção fica registrada e o aviso diz o que faltou.
+      const espelho = itensPreparo.find(item => String(item.ficha_tecnica_id || "") === String(fichaAtual.id));
+      const noSaldo = espelho ? producaoNoSaldo(numQtd, unidadeProducao(fichaAtual), espelho.unidade_medida) : null;
+      let entrouPronto = "";
+      if (espelho && noSaldo) {
+        const quem = colaboradores.find(c => String(c.id) === String(colabSelecionado))?.nome || "";
+        const mov = await registrarMovimentoMulti({
+          unidadeId: unidadeAtiva, estoqueId: espelho.estoque_id, insumoId: espelho.insumo_id, tipo: "entrada", quantidade: noSaldo,
+          motivo: "producao", origem: "producao", chave: `${chaveProducao.current}-pronto`,
+          observacao: `Produção do dia${quem ? ` (${quem})` : ""}`, usuarioNome: sessao?.nome || "",
+          quantidadeInformada: numQtd, unidadeInformada: unidadeProducao(fichaAtual),
+        });
+        entrouPronto = mov?.error ? ` Não entrou no Pronto para usar: ${mov.error}` : " Já está no Pronto para usar.";
+      } else {
+        entrouPronto = espelho ? " Não entrou no Pronto para usar: a unidade da receita não bate com a do estoque." : " Esta receita não tem lugar no Pronto para usar.";
+      }
+      setAviso(`Produção registrada: ${textoSaldo(numQtd, unidadeProducao(fichaAtual))} de ${nomeSemBase(fichaAtual.nome_receita)}.${entrouPronto}`);
+      setTimeout(() => setAviso(""), 7000);
       try { localStorage.setItem(`producao_responsavel_${unidadeAtiva}`, String(colabSelecionado)); } catch {}
       setModalProduzir(false);
       await carregar(true);
@@ -317,7 +337,7 @@ function ProducaoRunner() {
   // "Pronto" mostra o que já tem pronto (bases e pratos), da área certa (dono, 01/12/2026).
   const estoqueHref = `/dashboard/operacao/estoque-bases?dept=${deptUrl}`;
   const fichasDoSetor = fichas.filter(f => f.departamento === deptUrl);
-  const fichasFiltradas = fichasDoSetor.filter(f => incluirPratos || ehEstoqueavel(f)).filter(ficha => casaBusca(ficha.nome_receita, buscaFicha));
+  const fichasFiltradas = fichasDoSetor.filter(f => ehEstoqueavel(f)).filter(ficha => casaBusca(ficha.nome_receita, buscaFicha));
 
   return (
     <div ref={containerRef} className="min-h-screen pb-24 font-sans text-slate-800 bg-hf-bg">
@@ -383,20 +403,32 @@ function ProducaoRunner() {
       })()}
 
       <section className="mx-auto mt-4 max-w-5xl space-y-3 px-4 sm:px-6">
-         {/* O que já está pronto: lista que quebra linha, sem arrastar de lado */}
-         {saldosProntos.length > 0 && (
-            <div className="rounded-2xl border border-hf-border bg-hf-surface p-3">
-               <div className="mb-2 flex items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-1.5 text-sm font-bold text-hf-text"><CheckCircle2 size={16} className="text-hf-success"/>Já temos pronto</h2>
-                  <button onClick={() => router.push(estoqueHref)} className="text-xs font-semibold text-hf-text-2 underline">Ver tudo</button>
+         {/* Pronto para usar (dono, 01/12/2026): lista simples, quantidade grande
+             à direita; o que é produzido aqui entra nela na hora. */}
+         {!loading && (
+            <div className="rounded-2xl border border-hf-border bg-hf-surface">
+               <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
+                  <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-hf-text"><CheckCircle2 size={17} className="text-hf-success"/>Pronto para usar</h2>
+                  {saldosProntos.length > 0 && <button onClick={() => router.push(estoqueHref)} className="min-h-[40px] text-[13px] font-semibold text-hf-text-2 underline">Ver tudo</button>}
                </div>
-               <div className="flex flex-wrap gap-1.5">
-                  {saldosProntos.slice(0, 12).map(item => (
-                     <span key={item.id} className="rounded-full bg-hf-elevated px-2.5 py-1 text-xs text-hf-text">
-                        <b>{item.nome}</b> · {Number(item.quantidade_atual || 0).toLocaleString("pt-BR")} {item.unidade_medida || "un"}{item.local_interno ? ` · ${item.local_interno}` : ""}
-                     </span>
-                  ))}
-               </div>
+               {saldosProntos.length === 0 ? (
+                  <p className="px-4 pb-4 text-[14px] text-hf-muted">Nada pronto agora. O que for produzido aqui aparece nesta lista.</p>
+               ) : (
+                  <ul className="divide-y divide-hf-border">
+                     {saldosProntos.slice(0, 8).map(item => (
+                        <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
+                           <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[15px] font-semibold text-hf-text">{nomeSemBase(item.nome)}</span>
+                              {item.local_interno && <span className="block text-[12px] text-hf-muted">{item.local_interno}</span>}
+                           </span>
+                           <span className="shrink-0 text-[17px] font-bold tabular-nums text-hf-text">{textoSaldo(item.quantidade_atual, item.unidade_medida)}</span>
+                        </li>
+                     ))}
+                     {saldosProntos.length > 8 && (
+                        <li><button onClick={() => router.push(estoqueHref)} className="min-h-[44px] w-full px-4 text-left text-[14px] font-semibold text-hf-text-2">E mais {saldosProntos.length - 8}…</button></li>
+                     )}
+                  </ul>
+               )}
             </div>
          )}
 
@@ -426,9 +458,6 @@ function ProducaoRunner() {
       <div className="mx-auto mt-4 max-w-5xl px-4 sm:px-6">
          <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-base font-black text-hf-text">Produzir</h2>
-            <label className="flex min-h-[40px] items-center gap-2 text-xs font-semibold text-hf-text-2">
-               <input type="checkbox" checked={incluirPratos} onChange={e => setIncluirPratos(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--hf-accent))]" /> Mostrar pratos
-            </label>
          </div>
          <label className="relative mb-2 block"><Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-hf-muted"/><input value={buscaFicha} onChange={e => setBuscaFicha(e.target.value)} placeholder="Buscar receita" className="h-12 w-full rounded-xl border border-hf-border bg-hf-surface pl-10 pr-4 text-base outline-none focus:border-hf-accent"/></label>
 
@@ -441,7 +470,7 @@ function ProducaoRunner() {
             </div>
          ) : fichasFiltradas.length === 0 ? (
             <p className="rounded-2xl border border-hf-border bg-hf-surface p-4 text-center text-sm text-hf-muted">
-               {buscaFicha ? "Nenhuma receita com esse nome." : "Nenhuma base para produzir."}{!incluirPratos ? " Marque Mostrar pratos para ver os pratos também." : ""}
+               {buscaFicha ? "Nenhuma receita com esse nome." : "Nenhuma base para produzir."}
             </p>
          ) : (
             <ul className="divide-y divide-hf-border overflow-hidden rounded-2xl border border-hf-border bg-hf-surface">

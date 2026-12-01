@@ -551,3 +551,24 @@ export async function salvarQtdListaCompras(unidadeId, setor, qtds) {
   const limpo = Object.fromEntries(Object.entries(qtds || {}).filter(([k, v]) => k && Number(v) > 0).slice(0, 400).map(([k, v]) => [String(k), Math.round(Number(v) * 1000) / 1000]));
   return salvarParams(unidadeId, { lista_compras: { ...atual, [`${setor}_qtd`]: limpo } });
 }
+
+/* Planejamento da semana (dono, 01/12/2026): compromissos (evento, reunião,
+ * conversa, tarefa) com lembretes a 7, 5, 3, 1 dia e no dia.
+ * config_sistema.params.planejamento_semanal = [compromisso]. Relê antes de
+ * gravar para não apagar o que outro aparelho salvou. */
+export async function fetchPlanejamentoSemanal(unidadeId) {
+  if (!isSupabaseReady() || !unidadeId || unidadeId === "todas") return { data: [], error: null };
+  const { data, error } = await supabase.from("config_sistema").select("params").eq("unidade_id", unidadeId).limit(1);
+  if (error) return { data: [], error: error.message };
+  const v = data?.[0]?.params?.planejamento_semanal;
+  return { data: Array.isArray(v) ? v : [], error: null };
+}
+/** `alterar(listaAtual)` devolve a lista nova (já relida do banco). */
+export async function alterarPlanejamentoSemanal(unidadeId, alterar) {
+  if (!unidadeId || unidadeId === "todas") return { error: "Selecione uma unidade", data: [] };
+  const atual = await fetchPlanejamentoSemanal(unidadeId);
+  if (atual.error) return { error: atual.error, data: [] };
+  const lista = alterar(atual.data).slice(0, 500);
+  const r = await salvarParams(unidadeId, { planejamento_semanal: lista });
+  return { error: r?.error || null, data: lista };
+}

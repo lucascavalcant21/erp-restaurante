@@ -25,10 +25,24 @@ test("saldo legível e quantidade digitada", () => {
   assert.equal(textoSaldo(0.75, "l"), "750 ml");
   assert.equal(textoSaldo(0.4, "kg"), "400 g");
   assert.equal(textoSaldo(0, "kg"), "0 kg");
+  assert.equal(textoSaldo(18000, "g"), "18 kg");
+  assert.equal(textoSaldo(1500, "ml"), "1,5 L");
   assert.equal(lerQuantidade("1,8"), 1.8);
   assert.equal(lerQuantidade("1.8"), 1.8);
   assert.equal(lerQuantidade("0"), null);
   assert.deepEqual(unidadesDeDigitar("kg").map((u) => u.id), ["kg", "g"]);
   assert.equal(paraUnidadeDoSaldo(1800, unidadesDeDigitar("kg")[1].fator), 1.8);
   assert.equal(paraUnidadeDoSaldo(500, unidadesDeDigitar("l")[1].fator), 0.5);
+});
+
+test("producaoNoSaldo: converte kg↔g e L↔ml; unidades que não conversam não viram número", async () => {
+  const { producaoNoSaldo, nomeSemBase } = await import("./estoque-bases.mjs");
+  assert.equal(producaoNoSaldo(2.64, "kg", "kg"), 2.64);
+  assert.equal(producaoNoSaldo(2.64, "kg", "g"), 2640);
+  assert.equal(producaoNoSaldo(500, "ml", "l"), 0.5);
+  assert.equal(producaoNoSaldo(1, "kg", "l"), null);
+  assert.equal(producaoNoSaldo(3, "un", "kg"), null);
+  assert.equal(producaoNoSaldo(0, "kg", "kg"), null);
+  assert.equal(nomeSemBase("Arraia (base)"), "Arraia");
+  assert.equal(nomeSemBase("Arroz branco baião - Freezer 1"), "Arroz branco baião");
 });

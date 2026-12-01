@@ -192,6 +192,7 @@ export async function fetchItensEstoque(estoqueId, unidadeId) {
         estoque_item_id: registro.id,
         insumo_id: registro.insumo_id,
         estoque_id: registro.estoque_id,
+        ficha_tecnica_id: registro.ficha_tecnica_id ?? null,
         quantidade_atual: Number(registro.quantidade_atual) || 0,
         estoque_minimo: registro.estoque_minimo,
         estoque_maximo: registro.estoque_maximo,

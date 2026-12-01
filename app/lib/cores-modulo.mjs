@@ -45,6 +45,8 @@ const POR_ICONE = Object.freeze({
   Clock: "azul",
   // Precificação dos pratos e drinks (27/11/2026)
   Calculator: "verde",
+  // Planejamento da semana (01/12/2026)
+  CalendarCheck: "azul",
 });
 
 /** Tom do ícone de um card ou área do menu: `cor` explícita vence o ícone. */

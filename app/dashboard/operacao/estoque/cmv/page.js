@@ -21,6 +21,7 @@ import { fmtBRL } from "../../../../components/ui";
 import { X, ChevronDown } from "lucide-react";
 import CampoDecimal from "../../../../components/CampoDecimal";
 import CabecalhoTela from "../../../../components/ui/CabecalhoTela";
+import CmvPorConsumo from "../../../../components/estoque/CmvPorConsumo";
 
 const fmtData = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR") : "—");
 const fmtHora = (d) => (d ? new Date(d).toLocaleString("pt-BR") : "—");
@@ -90,9 +91,13 @@ function Cmv() {
 
   return (
     <div className="min-h-screen pb-24 bg-hf-bg text-slate-800">
-      <div className="border-b border-hf-border pb-5 text-hf-text">
+      <div className="max-w-6xl mx-auto">
+        <CabecalhoTela titulo="CMV real" subtitulo="Pelo consumo (retiradas) desde 01/12 e por inventário (estoque inicial + compras − estoque final)" />
+      </div>
+      <CmvPorConsumo unidadeId={unidadeAtiva} hoje={hoje} insumoPorId={dados.insumoPorId} fonteFaturamento={dados.fonteFaturamento} />
+      <div className="border-b border-hf-border pb-5 pt-6 text-hf-text">
         <div className="max-w-6xl mx-auto">
-          <CabecalhoTela titulo="CMV real" subtitulo="Estoque inicial + compras − estoque final, entre inventários fechados" />
+          <h2 className="px-4 pb-2 text-[17px] font-semibold text-hf-text sm:px-6 lg:px-8">CMV por inventário</h2>
           <div className="px-4 sm:px-6 lg:px-8 flex flex-wrap gap-2 items-center">
             <select value={modo} onChange={(e) => setModo(e.target.value)} className="h-10 px-3 rounded-xl bg-hf-elevated border border-hf-border font-bold text-sm">
               <option value="contagens">Entre contagens</option><option value="par">Escolher duas contagens</option>

@@ -432,6 +432,9 @@ function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, on
   const [margem, setMargem] = useState("");
   const [editando, setEditando] = useState({});
   const [salvandoCanal, setSalvandoCanal] = useState("");
+  // Linhas que abrem (dono, 01/12/2026: "quero eles clicáveis").
+  const [abertas, setAbertas] = useState({});
+  const alternar = (k) => setAbertas((a) => ({ ...a, [k]: !a[k] }));
   const custoC = r.cmvValor > 0 ? centavos(r.cmvValor) : null;
   const fixos = (params.precos_canal && params.precos_canal[fichaId]) || {};
   const precoDoCanal = (id) => (Number(fixos[id]) > 0 ? Number(fixos[id]) : precoAtual);
@@ -469,6 +472,45 @@ function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, on
           // (equipe, contas e pró-labore rateados), os mesmos do "Detalhado".
           const lucroC = c.margemAtualC !== null && operC !== null ? c.margemAtualC - operC : null;
           const prejuizo = lucroC !== null && lucroC < 0;
+          // Linha que abre e mostra do que é feita.
+          const linhaAbre = (chave, rot, v, partes) => {
+            const k = `${c.id}:${chave}`; const aberta = !!abertas[k];
+            return (
+              <div>
+                <button type="button" onClick={() => alternar(k)} aria-expanded={aberta} className="flex min-h-[32px] w-full items-baseline justify-between gap-2 text-left">
+                  <span className="text-xs text-hf-text-2 underline decoration-dotted underline-offset-2">{rot} <ChevronDown size={12} className={`inline ${aberta ? "rotate-180" : ""}`} /></span>
+                  <span className="text-xs font-semibold tabular-nums text-hf-text">{v}</span>
+                </button>
+                {aberta && (
+                  <ul className="mb-1 ml-3 space-y-0.5 border-l border-hf-border pl-2">
+                    {partes.length ? partes.map((pt, i) => (
+                      <li key={i} className="flex items-baseline justify-between gap-2 text-[11px]">
+                        <span className="min-w-0 text-hf-muted">{pt.rotulo}</span>
+                        <span className="shrink-0 tabular-nums text-hf-text-2">{pt.valor}</span>
+                      </li>
+                    )) : <li className="text-[11px] text-hf-muted">Nada cadastrado.</li>}
+                  </ul>
+                )}
+              </div>
+            );
+          };
+          const precoC = c.precoAtualC ?? centavos(precoAtual);
+          const regrasC = porId[c.id]?.regras || [];
+          const dLoja = Number(porId[c.id]?.descontoLojaPct) || 0;
+          const itensPP = Number(porId[c.id]?.itensPorPedido) || 1;
+          const partesTaxas = [
+            ...(dLoja > 0 ? [{ rotulo: `Promoção paga pela loja (${pct(dLoja)})`, valor: textoReais(Math.round(precoC * dLoja / 100)) }] : []),
+            ...regrasC.map((rg) => rg.tipo === "percentual"
+              ? { rotulo: `${rg.nome} (${pct(rg.valor)})`, valor: textoReais(Math.round((rg.base === "receita_loja" ? precoC * (1 - dLoja / 100) : precoC) * rg.valor / 100)) }
+              : { rotulo: `${rg.nome}${itensPP > 1 ? ` (÷ ${itensPP} itens)` : ""}`, valor: textoReais(Math.round(centavos(rg.valor) / itensPP)) }),
+          ];
+          const partesCusto = (comp?.cmv?.partes || []).map((pt) => ({ rotulo: pt.rotulo, valor: textoReais(centavos(pt.valor)) }));
+          const grupoOper = (g, titulo) => (g && g.centavos > 0 ? [{ rotulo: `${titulo}`, valor: textoReais(g.centavos) }, ...g.partes.map((pt) => ({ rotulo: `   · ${pt.rotulo}`, valor: textoReais(centavos(pt.valor)) }))] : []);
+          const partesOper = comp?.rateio?.ok ? [
+            ...grupoOper(comp.cmo, "Equipe (CMO)"),
+            ...grupoOper(comp.operacionais, "Contas da casa"),
+            ...grupoOper(comp.proLabore, "Pró-labore"),
+          ] : [];
           const linha = (rot, v, forte = false, cor = "") => (
             <div className={`flex items-baseline justify-between gap-2 ${forte ? "border-t border-hf-border pt-1" : ""}`}>
               <span className={forte ? "text-sm font-black text-hf-text" : "text-xs text-hf-text-2"}>{rot}</span>
@@ -502,9 +544,9 @@ function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, on
               {c.margemAtualC === null ? <p className="text-xs text-hf-muted">Sem preço.</p> : (
                 <div className="mt-1 space-y-0.5">
                   {linha("Preço de venda", textoReais(c.precoAtualC ?? centavos(precoAtual)))}
-                  {linha("− Custo do produto", textoReais(custoC))}
-                  {linha(`− ${nome === "Salão" ? "Maquininha e imposto" : "Plataforma e imposto"}${c.natureza === "HIPÓTESE" ? " (pela fatura)" : c.natureza === "INFORMADO" ? " (taxa média)" : ""}`, c.taxasAtuaisC !== null ? textoReais(c.taxasAtuaisC) : "—")}
-                  {linha("− Custos operacionais", operC !== null ? textoReais(operC) : "sem dado")}
+                  {linhaAbre("custo", "− Custo do produto", textoReais(custoC), partesCusto)}
+                  {linhaAbre("taxas", `− ${nome === "Salão" ? "Maquininha e imposto" : /^Balcão/.test(nome) ? "Taxa e imposto" : "Plataforma e imposto"}${c.natureza === "HIPÓTESE" ? " (pela fatura)" : c.natureza === "INFORMADO" ? " (taxa média)" : ""}`, c.taxasAtuaisC !== null ? textoReais(c.taxasAtuaisC) : "—", partesTaxas)}
+                  {linhaAbre("oper", "− Custos operacionais", operC !== null ? textoReais(operC) : "sem dado", partesOper)}
                   {lucroC !== null
                     ? linha(prejuizo ? "Prejuízo" : "Lucro", `${textoReais(lucroC)} · ${pct((lucroC / Math.max(1, centavos(precoAtual))) * 100)}`, true, prejuizo ? "text-hf-danger" : "text-hf-success")
                     : linha("Sobra antes dos custos operacionais", textoReais(c.margemAtualC), true)}
@@ -540,7 +582,7 @@ function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, on
           className="h-10 w-20 rounded-lg border border-hf-border bg-hf-surface px-2 text-right text-[16px] font-bold text-hf-text outline-none" />
       </label>
       <p className="text-[11px] text-hf-muted">
-        ESTIMATIVA: custos operacionais = equipe, contas da casa e pró-labore rateados por prato, os mesmos do Detalhado.{apps.canais.length ? ` Taxas dos apps: as configuradas no Delivery${apps.origem ? ` (unidade ${apps.origem})` : ""}.` : " Nenhum app configurado no Delivery."}
+        ESTIMATIVA: custos operacionais = equipe (CMO), contas da casa (aluguel, energia, gás, água…) e pró-labore do mês, divididos {comp?.rateio?.descricao || "por prato"}. Toque nas linhas para ver o que tem dentro.{apps.canais.length ? ` Taxas dos apps: as configuradas no Delivery${apps.origem ? ` (unidade ${apps.origem})` : ""}.` : " Nenhum app configurado no Delivery."}
       </p>
     </div>
   );

@@ -40,7 +40,7 @@ export const MENU_PRINCIPAL = Object.freeze([
         { label: "Fichas técnicas", desc: "Receitas, rendimento e custo", href: "/dashboard/operacao/fichas?dept=cozinha", icone: "BookOpen", curto: "Fichas" },
         { label: "Precificação", desc: "Preço, CMV e lucro de cada prato", href: "/dashboard/operacao/precificacao?dept=cozinha", icone: "Calculator" },
         { label: "Fichas de montagem", desc: "Folha A4 para a praça", href: "/dashboard/operacao/montagem/folha?dept=cozinha", icone: "Salad", curto: "Montagem" },
-        { label: "Bases", desc: "Arroz branco, vatapá, molhos… (base)", href: "/dashboard/operacao/fichas?dept=cozinha&modo=bases", icone: "Layers" },
+        { label: "Receitas", desc: "Arroz branco, vatapá, molhos (as bases)", href: "/dashboard/operacao/fichas?dept=cozinha&modo=bases", icone: "Layers" },
         { label: "Molhos", desc: "Receitas e quanto rende cada um", href: "/dashboard/operacao/molhos?dept=cozinha", icone: "Soup" },
         { label: "Calculadora de salmoura", desc: "Carne, frango ou peixe por quilo", href: "/dashboard/operacao/salmouras?dept=cozinha", icone: "Droplets", curto: "Salmoura" },
         { label: "Empanados", desc: "Farinha temperada e massinha por quilo", href: "/dashboard/operacao/empanados?dept=cozinha", icone: "Wheat" },
@@ -54,7 +54,7 @@ export const MENU_PRINCIPAL = Object.freeze([
         { label: "Embalagens", desc: "Potes, tampas, sacos e sachês, com preço", href: "/dashboard/operacao/ingredientes?dept=embalagens", icone: "PackageOpen" },
         { label: "Estoque de embalagens", desc: "Entrada e retirada", href: "/dashboard/operacao/estoque?area=embalagens", icone: "Package", curto: "Estoque emb." },
         { label: "Lista de compras", desc: "Escolher produtos e quantidades", href: "/dashboard/operacao/listas-de-compras?setor=cozinha", icone: "ShoppingCart", curto: "Compras" },
-        { label: "O que comprar", desc: "Marcar o que comprou e o valor", href: "/dashboard/operacao/o-que-comprar", icone: "CheckSquare" },
+        { label: "O que comprar", desc: "Marcar o que comprou e o valor", href: "/dashboard/operacao/o-que-comprar?setor=cozinha", icone: "CheckSquare" },
         { label: "Pesquisa de preço", desc: "Comparar mercados", href: "/dashboard/operacao/lista-de-compras?dept=cozinha", icone: "Search", mais: true },
       ] },
       { titulo: "Rotina da equipe", cards: [
@@ -95,7 +95,7 @@ export const MENU_PRINCIPAL = Object.freeze([
         { label: "Embalagens", desc: "Copos, tampas, canudos e sacos, com preço", href: "/dashboard/operacao/ingredientes?dept=embalagens", icone: "PackageOpen" },
         { label: "Estoque de bases", desc: "Xaropes e bases prontas", href: "/dashboard/operacao/estoque-bases?dept=bar", icone: "Layers", curto: "Bases prontas" },
         { label: "Lista de compras", desc: "Escolher produtos e quantidades", href: "/dashboard/operacao/listas-de-compras?setor=bar", icone: "ShoppingCart", curto: "Compras" },
-        { label: "O que comprar", desc: "Marcar o que comprou e o valor", href: "/dashboard/operacao/o-que-comprar", icone: "CheckSquare" },
+        { label: "O que comprar", desc: "Marcar o que comprou e o valor", href: "/dashboard/operacao/o-que-comprar?setor=bar", icone: "CheckSquare" },
         { label: "Pesquisa de preço", desc: "Comparar mercados", href: "/dashboard/operacao/lista-de-compras?dept=bar", icone: "Search", mais: true },
       ] },
       { titulo: "Rotina da equipe", cards: [

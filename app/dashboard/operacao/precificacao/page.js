@@ -507,7 +507,8 @@ function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, on
           const partesCusto = (comp?.cmv?.partes || []).map((pt) => ({ rotulo: pt.rotulo, valor: textoReais(centavos(pt.valor)) }));
           const grupoOper = (g, titulo) => (g && g.centavos > 0 ? [{ rotulo: `${titulo}`, valor: textoReais(g.centavos) }, ...g.partes.map((pt) => ({ rotulo: `   · ${pt.rotulo}`, valor: textoReais(centavos(pt.valor)) }))] : []);
           const partesOper = comp?.rateio?.ok ? [
-            ...grupoOper(comp.cmo, "Equipe (CMO)"),
+            // Fixos e extras sempre separados (dono, 01/12/2026).
+            ...(comp.cmo?.partes || []).map((pt) => ({ rotulo: pt.rotulo, valor: textoReais(centavos(pt.valor)) })),
             ...grupoOper(comp.operacionais, "Contas da casa"),
             ...grupoOper(comp.proLabore, "Pró-labore"),
           ] : [];

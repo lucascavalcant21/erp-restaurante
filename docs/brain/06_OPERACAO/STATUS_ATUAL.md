@@ -11,6 +11,7 @@ _Atualizado em 08/10/2026 pela sessão da Missão 000. O bloco "Agente autônomo
 - Precificação: abas por tipo, receita pelo peso (`params.precos_receita_peso`), Balcão (Pix) com imposto e Balcão (Dinheiro) sem nada, linhas dos canais clicáveis.
 - Custo por dia: Restaurante / Delivery / Eventos e Cozinha / Bar / Salão; "vender R$ X/dia para pagar" cada pessoa (ESTIMATIVA).
 - Evidência: TESTADO LOCAL (testes + build + Playwright com dados simulados); deploys READY sem erro de execução. Fluxos com escrita NÃO VALIDADOS no banco real.
+- 01/12 15h30, com o pedido do dono ("atualize você mesmo"): `config_sistema.params` do Seldeestrela, CMO de R$ 20.357,44 para R$ 26.613,00 (folha RH R$ 10.885,60 + extras pagos em novembro R$ 15.727,40; encargos 0). Antes: só `custo_cmo_mes` = 20357.44. TESTADO NO SUPABASE REAL (lido de volta). Atenção: salvar a Pizza do Lucro recalcula pelo mês corrente (extras de dezembro).
 - Achados para o dono: CMO salvo desatualizado (Pizza do Lucro → salvar), encargos 0%, faltam contas (internet, contador, pró-labore); Delivery e Eventos sem custos cadastrados no Financeiro.
 
 ## 24/11/2026 — Um sistema só (BLQ-024)

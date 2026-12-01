@@ -70,11 +70,11 @@ export function cmoDoMes(params = {}) {
   const total = pos(params.custo_cmo_mes);
   const partes = folha + extras + encargos > 0
     ? [
-        { rotulo: "Salários e benefícios (RH)", valor: folha },
-        { rotulo: "Extras e diárias pagas", valor: extras },
+        { rotulo: "Equipe fixa (salários e vales do RH)", valor: folha },
+        { rotulo: "Extras (diárias pagas)", valor: extras },
         { rotulo: "Encargos e provisões (configurado)", valor: encargos },
       ].filter((p) => p.valor > 0)
-    : (total > 0 ? [{ rotulo: "Folha e extras (RH)", valor: total }] : []);
+    : (total > 0 ? [{ rotulo: "Equipe fixa e extras juntos (salve a Pizza do Lucro para separar)", valor: total }] : []);
   return { total: partes.reduce((t, p) => t + p.valor, 0), partes };
 }
 

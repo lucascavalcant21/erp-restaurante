@@ -66,3 +66,11 @@ test("taxa média do app substitui as taxas separadas", () => {
   assert.equal(sem.taxaMediaPct, 0);
   assert.equal(sem.regras[0].nome, "Comissão");
 });
+
+test("balcão: Pix leva o imposto; Dinheiro não leva nada", async () => {
+  const { regrasDoCanalDelivery } = await import("./canais.mjs");
+  const pix = regrasDoCanalDelivery({ id: "balcao", nome: "Balcão", comissao_pct: 0, taxa_pagamento_pct: 1 }, 9.2);
+  assert.deepEqual(pix.regras.map((r) => [r.nome, r.valor]), [["Pagamento online", 1], ["Impostos", 9.2]]);
+  const din = regrasDoCanalDelivery({ id: "balcao_dinheiro" }, 9.2);
+  assert.deepEqual(din.regras, []);
+});

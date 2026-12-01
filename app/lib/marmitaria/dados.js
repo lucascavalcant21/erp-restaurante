@@ -754,3 +754,14 @@ export const produzirPreparo = comFila("marm.produzirPreparo", produzirPreparoOn
 export const registrarProducao = comFila("marm.registrarProducao", registrarProducaoOnline, "Produção de marmitas");
 export const transferir = comFila("marm.transferir", transferirOnline, "Transferência de estoque");
 export const salvarPlanoDaCozinha = comFila("marm.salvarPlanoDaCozinha", salvarPlanoDaCozinhaOnline, "Plano da cozinha");
+
+
+/**
+ * Porção do delivery (dono, 01/12/2026: "no delivery tem receitas, pratos e
+ * porções"). A RPC da ficha não conhece o tipo; ele fica em tipo_base.
+ */
+export async function marcarPorcao(fichaId, porcao) {
+  if (!isSupabaseReady()) return { error: SEM_BANCO };
+  const { error } = await supabase.from("fichas_tecnicas").update({ tipo_base: porcao ? "porcao" : null }).eq("id", fichaId).eq("eh_base", false);
+  return { error: error ? mensagemErro(error) : null };
+}

@@ -11,7 +11,7 @@ import { useMarmitaria } from "./contexto";
 import BuscaItens, { ehEmbalagem } from "./BuscaItens";
 import { NovoProduto, NovoPrePreparo } from "./CadastrosRapidos";
 import { Aviso, Botao, Campo, CampoNumero, Secao, brl, inputCls, pctTxt } from "./ui";
-import { salvarMarmita, novaChave, arquivarPrePreparo } from "../../lib/marmitaria/dados";
+import { salvarMarmita, novaChave, arquivarPrePreparo, marcarPorcao } from "../../lib/marmitaria/dados";
 import { apagarRascunhoNoBanco as apagarRascunho, guardarRascunhoNoBanco } from "../../lib/rascunho-aparelho";
 import { atalhosDeQuantidade, catalogoDePrePreparos, custoDoForm, payloadDoForm, TAMANHOS, TIPOS_EMBALAGEM, unidadeDoItem } from "../../lib/marmitaria/formulario.mjs";
 import { unidadesCompativeis } from "../../lib/marmitaria/nucleo.mjs";
@@ -93,6 +93,12 @@ export default function EditorMarmita({ form: formInicial, onFechar: fecharSemRa
     try {
       const r = await salvarMarmita(payload);
       if (r.error) { setErros([r.error]); return; }
+      const idSalvo = r.data?.id || form.id;
+      const eraPorcao = base.marmitas.find((m) => m.id === idSalvo)?.tipo_base === "porcao";
+      if (!!form.porcao !== eraPorcao) {
+        const t = await marcarPorcao(idSalvo, !!form.porcao);
+        if (t.error) setErros([`Ficha salva, mas não marcou como ${form.porcao ? "porção" : "prato"}: ${t.error}`]);
+      }
       apagarRascunho(chaveRascunhoFicha(unidadeId));
       setForm((f) => ({ ...f, novo: false, codigo: r.data?.codigo || f.codigo }));
       await recarregar();
@@ -145,6 +151,15 @@ export default function EditorMarmita({ form: formInicial, onFechar: fecharSemRa
           <div className="grid gap-3 sm:grid-cols-2">
             <Campo rotulo="Nome" className="sm:col-span-2"><input className={inputCls} value={form.nome} onChange={(e) => set("nome", e.target.value)} placeholder="Ex.: Frango grelhado com arroz e feijão" /></Campo>
             <Campo rotulo="Descrição para o cardápio" className="sm:col-span-2"><textarea className={`${inputCls} min-h-[72px] py-2`} value={form.descricao} onChange={(e) => set("descricao", e.target.value)} /></Campo>
+            <div className="sm:col-span-2">
+              <span className="mb-1 block text-xs font-semibold text-hf-text-2">É um</span>
+              <div className="flex gap-1.5">
+                {[[false, "Prato"], [true, "Porção"]].map(([v, rot]) => (
+                  <button key={rot} type="button" onClick={() => set("porcao", v)} aria-pressed={!!form.porcao === v}
+                    className={`min-h-[40px] rounded-full border px-4 text-sm font-semibold ${!!form.porcao === v ? "border-hf-accent bg-hf-accent text-hf-accent-fg" : "border-hf-border bg-hf-surface text-hf-text-2"}`}>{rot}</button>
+                ))}
+              </div>
+            </div>
             <div className="sm:col-span-2">
               <span className="mb-1 block text-xs font-semibold text-hf-text-2">Categoria</span>
               <div className="flex flex-wrap gap-1.5">

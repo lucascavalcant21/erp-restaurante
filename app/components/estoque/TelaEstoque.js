@@ -177,7 +177,17 @@ export default function TelaEstoque({ inicial = {} }) {
           <button onClick={() => setMov({ livre: true })} aria-label="Lançar outro produto" title="Lançar outro produto" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-hf-accent text-white"><Plus size={20} /></button>
           {podeMinMax && <button onClick={() => setVerRegras((v) => !v)} aria-label="Mínimo e máximo" aria-pressed={verRegras} title="Mínimo e máximo" className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border ${verRegras ? "border-hf-text bg-hf-elevated" : "border-hf-border bg-hf-surface"} text-hf-text`}><Settings2 size={18} /></button>}
         </div>
-        {/* Sem filtros (dono, 28/11/2026: "tire do estoque"): só a busca. */}
+        {/* Sem filtros (dono, 28/11/2026: "tire do estoque"): só a busca. A
+            área fica só quando a tela não veio de uma área (dono, 01/12/2026:
+            "apareceu como estoque cozinha mas é do bar"). */}
+        {!areaTravada && (
+          <div className="grid grid-cols-3 gap-1 rounded-2xl bg-hf-elevated p-1 sm:grid-cols-6">
+            {AREAS.map(([id, rot]) => (
+              <button key={id} type="button" onClick={() => setArea(id)} aria-pressed={area === id}
+                className={`min-h-[40px] rounded-xl text-sm font-bold ${area === id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>{id === "todas" ? "Todas" : rot}</button>
+            ))}
+          </div>
+        )}
 
         {verRegras ? (
           <div className="rounded-2xl border border-hf-border bg-hf-surface p-4">

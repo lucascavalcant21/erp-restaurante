@@ -46,6 +46,8 @@ export function textoSaldo(qtd, unidade) {
   if (q === 0) return `0 ${u === "l" ? "L" : u || "un"}`;
   if (u === "kg") return Math.abs(q) < 1 ? `${fmt(q * 1000, 0)} g` : `${fmt(q)} kg`;
   if (u === "l" || u === "lt") return Math.abs(q) < 1 ? `${fmt(q * 1000, 0)} ml` : `${fmt(q)} L`;
+  if (u === "g" && Math.abs(q) >= 1000) return `${fmt(q / 1000)} kg`;
+  if (u === "ml" && Math.abs(q) >= 1000) return `${fmt(q / 1000)} L`;
   return `${fmt(q)} ${u || "un"}`;
 }
 
@@ -71,3 +73,22 @@ export function filtrarBases(lista, { setor = "todos", busca = "" } = {}) {
   const q = semAcento(busca).trim();
   return lista.filter((b) => (setor === "todos" || b.setor === setor) && (!q || semAcento(b.nome).includes(q)));
 }
+
+const FATOR = { kg: ["massa", 1000], g: ["massa", 1], l: ["volume", 1000], lt: ["volume", 1000], ml: ["volume", 1] };
+/**
+ * Quantidade produzida (na unidade do rendimento da ficha) → unidade do saldo
+ * da base. 2,64 kg produzidos numa base guardada em g = 2640. Unidades que não
+ * conversam (kg × L, un × kg) devolvem null: não se inventa conversão.
+ */
+export function producaoNoSaldo(qtd, unProducao, unSaldo) {
+  const n = Number(qtd);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const a = semAcento(unProducao).trim(), b = semAcento(unSaldo).trim();
+  if (a === b || (!a && !b)) return Math.round(n * 1000) / 1000;
+  const fa = FATOR[a], fb = FATOR[b];
+  if (!fa || !fb || fa[0] !== fb[0]) return null;
+  return Math.round((n * fa[1]) / fb[1] * 1000) / 1000;
+}
+
+/** "Arraia (base)" → "Arraia": na lista do que está pronto o "(base)" é ruído. */
+export const nomeSemBase = (nome) => String(nome || "").replace(/\s*\(base\)\s*/gi, " ").replace(/\s+-\s+Freezer \d+$/i, "").trim();

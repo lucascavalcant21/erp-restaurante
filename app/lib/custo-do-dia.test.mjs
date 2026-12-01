@@ -214,3 +214,18 @@ test("negócios, setor da pessoa e venda para pagar cada um", async () => {
   const r = m.custoDoDia({ params: so, colaboradores: [{ id: "x", nome: "A", salario: 2600, tipo_contrato: "Fixo", horario_entrada: "09:00" }] });
   assert.equal(r.linhas.length, 1); assert.equal(Math.round(r.totalDia), 100);
 });
+
+test("Delivery: custos das Configurações do Delivery entram quando o Financeiro não tem", async () => {
+  const { paramsDoDelivery, custoDoDia } = await import("./custo-do-dia.mjs");
+  const rateio = { dias_operacao_mes: 26, custos_fixos: [{ nome: "Aluguel", valor: 5000 }, { nome: "Pró-labore", valor: 5000 }, { nome: "Água", valor: "" }] };
+  const p = paramsDoDelivery({ meta_cmv: 30 }, rateio, 0);
+  assert.equal(p.dias_operacao_mes, 26);
+  assert.deepEqual(p.custos_proprios.map((c) => [c.nome, c.valor]), [["Aluguel", 5000]]);
+  assert.deepEqual(p.pro_labore, [{ socio: "Pró-labore", valor_mensal: 5000 }]);
+  assert.equal(p.imposto_pct, 0);
+  const r = custoDoDia({ params: p, colaboradores: [], referencia: new Date("2026-12-01T12:00:00Z") });
+  assert.equal(Math.round(r.totalMes), 10000);
+  // o que já está no Financeiro fica
+  const q = paramsDoDelivery({ dias_operacao_mes: 30, custo_aluguel_mes: 900 }, rateio, 6);
+  assert.equal(q.dias_operacao_mes, 30); assert.equal(q.custos_proprios, undefined); assert.equal(q.imposto_pct, 6);
+});

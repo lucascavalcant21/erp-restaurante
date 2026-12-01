@@ -194,6 +194,7 @@ export const MENU_PRINCIPAL = Object.freeze([
 // das áreas acima, os atalhos pessoais e as telas do sistema, em grade de
 // cartões por seção. Cada item passa pelo guard de rotas antes de aparecer.
 export const MENU_ATALHOS = Object.freeze([
+  { label: "Planejamento da semana", desc: "Eventos, reuniões e conversas com aviso", href: "/dashboard/planejamento", icone: "CalendarCheck" },
   { label: "Minhas tarefas", desc: "Checklists e pendências", href: "/dashboard/tarefas", icone: "ListChecks" },
   { label: "Notificações", desc: "Avisos do sistema", href: "/dashboard/notificacoes", icone: "Bell" },
 ]);

@@ -20,6 +20,7 @@ import { DestaqueDegrade, RotuloSecao } from "../ui/Medway";
 import { useMinhaAssinatura } from "../../lib/assinatura";
 import { linkCheckout, rotaLiberada } from "../../lib/planos.mjs";
 import JhonAvisa from "./JhonAvisa";
+import LembretesDaSemana from "../planejamento/LembretesDaSemana";
 import PerguntaDoJhon from "../implantacao/PerguntaDoJhon";
 import { carregarImplantacao, salvarResposta } from "../../lib/implantacao-dados";
 import { statusDasEtapas, proximaPergunta } from "../../lib/implantacao.mjs";
@@ -213,6 +214,8 @@ export default function PainelDonoAoVivo() {
       />
 
       <JhonAvisa liberado={assistenteLiberado} linkTrancado={linkCheckout("/dashboard")} />
+
+      <LembretesDaSemana />
 
       {carregando ? (
         <p className="flex items-center gap-2 px-1 text-[15px] text-mw-sec"><Loader2 size={18} className="animate-spin" aria-hidden="true" /> Carregando as vendas…</p>

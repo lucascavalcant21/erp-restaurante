@@ -7,13 +7,19 @@
 // app/lib/estoque-bases.mjs.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, CheckCircle2, ChefHat, Loader2, Minus, Plus, Search, X } from "lucide-react";
 import CabecalhoTela from "../ui/CabecalhoTela";
 import { useERP } from "../../context/ERPContext";
 import { usePermission } from "../access-control/PermissionGate";
 import { supabase, isSupabaseReady } from "../../lib/supabase";
 import { registrarMovimentoMulti } from "../../lib/estoques-multiplos";
 import { novaChave } from "../../lib/contas-pagar.mjs";
+import RegistrarProducao from "./RegistrarProducao";
+import { fetchFichas } from "../../lib/operacao";
+import { fetchColaboradores } from "../../lib/rh";
+import { itensDaFila, marcarProduzido, SETORES_FILA } from "../../lib/fila-producao.mjs";
+import { fetchFilaProducao, alterarFilaProducao } from "../../lib/fila-producao-dados";
+import { dataOperacional, unidadeProducao } from "../../lib/producao-calculos.mjs";
 import { MOTIVOS_BASE, SLUGS_BASES, filtrarBases, lerQuantidade, montarEstoqueBases, nomeSemBase, paraUnidadeDoSaldo, textoSaldo, unidadesDeDigitar } from "../../lib/estoque-bases.mjs";
 
 const pill = (ativo) => `min-h-[44px] shrink-0 rounded-full px-4 text-sm font-bold ${ativo ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`;
@@ -102,6 +108,21 @@ export default function EstoqueBases() {
   const [abertoId, setAbertoId] = useState(null);
   const [aviso, setAviso] = useState("");
 
+  // Fila de produção do dia (dono, 01/12/2026): o que a Produção do dia pôs
+  // na lista aparece aqui; a equipe produz e marca.
+  const [fichas, setFichas] = useState([]);
+  const [colaboradores, setColaboradores] = useState([]);
+  const [fila, setFila] = useState({ cozinha: {}, bar: {} });
+  const [produzindo, setProduzindo] = useState(null); // { ficha, setor, qtd }
+  const carregarFila = useCallback(async () => {
+    if (!unidadeAtiva || unidadeAtiva === "todas") return;
+    const [rF, rFi, rC] = await Promise.all([fetchFilaProducao(unidadeAtiva, dataOperacional()), fetchFichas(unidadeAtiva), fetchColaboradores(unidadeAtiva)]);
+    setFila(rF.data || { cozinha: {}, bar: {} });
+    setFichas(rFi.data || []);
+    setColaboradores((rC.data || []).filter((c) => c.ativo !== false && c.status !== "inativo"));
+  }, [unidadeAtiva]);
+  useEffect(() => { carregarFila(); }, [carregarFila]);
+
   const carregar = useCallback(async () => {
     if (!isSupabaseReady() || !unidadeAtiva || unidadeAtiva === "todas") { setCarregando(false); return; }
     const { data: est, error: e1 } = await supabase.from("estoques").select("id, slug, nome").eq("unidade_id", unidadeAtiva).in("slug", SLUGS_BASES);
@@ -123,6 +144,11 @@ export default function EstoqueBases() {
   const prontas = visiveis.filter((b) => b.saldo !== 0);
   const zeradas = visiveis.filter((b) => b.saldo === 0);
   const buscando = !!busca.trim();
+  const setoresDaFila = SETORES_FILA.filter((x) => setor === "todos" || setor === x);
+  const aProduzir = setoresDaFila.flatMap((st) => itensDaFila(fila[st], fichas).faltam.map((i) => ({ ...i, setor: st })))
+    .filter((i) => !busca.trim() || nomeSemBase(i.ficha.nome_receita).toLowerCase().includes(busca.trim().toLowerCase()));
+  const jaFeitos = setoresDaFila.flatMap((st) => itensDaFila(fila[st], fichas).feitos.map((i) => ({ ...i, setor: st })));
+  const espelhos = linhas.map((l) => ({ ficha_tecnica_id: l.ficha_tecnica_id, estoque_id: l.estoque_id, insumo_id: l.insumo_id, unidade_medida: l.insumos?.unidade_medida }));
   const localDe = (b) => (setorTravado ? b.local : `${b.setor === "bar" ? "Bar" : "Cozinha"}${b.local ? ` · ${b.local}` : ""}`);
 
   // Uma linha da lista (dono, 01/12/2026: "mude isso" — sem um cartão por
@@ -146,7 +172,7 @@ export default function EstoqueBases() {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-5 sm:px-6">
-      <CabecalhoTela titulo="Estoque de bases" subtitulo="Quanto tem pronto de cada base" />
+      <CabecalhoTela titulo="Estoque de bases" subtitulo="O que produzir hoje e quanto tem pronto" />
       {aviso && <p role="status" className="rounded-full bg-hf-elevated px-4 py-2 text-sm font-bold text-hf-text">{aviso}</p>}
       {erro && <p role="alert" className="rounded-2xl bg-hf-elevated px-4 py-2 text-sm font-bold text-hf-danger">Não consegui carregar: {erro}</p>}
       {!setorTravado && <div className="flex flex-wrap gap-2 pb-1">
@@ -166,6 +192,48 @@ export default function EstoqueBases() {
         </div>
       ) : (
         <>
+          {/* A produzir hoje: vem da Produção do dia. Tocar = produzir. */}
+          <section className="overflow-hidden rounded-2xl border border-hf-border bg-hf-surface">
+            <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
+              <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-hf-text"><ChefHat size={17} /> A produzir hoje</h2>
+              <a href={`/dashboard/operacao/producao${setorTravado ? `?dept=${setorTravado}` : ""}`} className="min-h-[40px] content-center text-[13px] font-semibold text-hf-text-2 underline">Escolher o que produzir</a>
+            </div>
+            {aProduzir.length ? (
+              <ul className="divide-y divide-hf-border">
+                {aProduzir.map((i) => (
+                  <li key={`${i.setor}-${i.fichaId}`}>
+                    <button type="button" disabled={!podeMexer} onClick={() => setProduzindo({ ficha: i.ficha, setor: i.setor, qtd: i.qtd })}
+                      className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left disabled:cursor-default">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[16px] font-semibold text-hf-text">{nomeSemBase(i.ficha.nome_receita)}</span>
+                        <span className="block text-[12px] text-hf-muted">{setorTravado ? "" : `${i.setor === "bar" ? "Bar" : "Cozinha"} · `}{Number(i.qtd).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {unidadeProducao(i.ficha)}</span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-hf-menu px-4 py-2 text-sm font-bold text-white">Produzir</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 pb-4 text-[14px] text-hf-muted">Nada na lista de hoje. Escolha o que produzir na Produção do dia.</p>
+            )}
+            {jaFeitos.length > 0 && (
+              <details className="group border-t border-hf-border">
+                <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between gap-2 px-4 text-[14px] font-semibold text-hf-text-2">
+                  <span className="flex items-center gap-1.5"><CheckCircle2 size={16} className="text-hf-success" /> Já produzido hoje ({jaFeitos.length})</span>
+                  <ChevronDown size={18} className="transition-transform group-open:rotate-180" />
+                </summary>
+                <ul className="divide-y divide-hf-border border-t border-hf-border">
+                  {jaFeitos.map((i) => (
+                    <li key={`f-${i.setor}-${i.fichaId}`} className="flex min-h-[48px] items-center gap-3 px-4 py-2">
+                      <span className="min-w-0 flex-1 truncate text-[15px] text-hf-text-2 line-through">{nomeSemBase(i.ficha.nome_receita)}</span>
+                      <span className="shrink-0 text-[13px] text-hf-muted">{Number(i.feitoQtd || i.qtd).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {unidadeProducao(i.ficha)}{i.quem ? ` · ${i.quem}` : ""}</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+
           <section className="overflow-hidden rounded-2xl border border-hf-border bg-hf-surface">
             <h2 className="flex items-center gap-1.5 px-4 pb-1 pt-3 text-[15px] font-bold text-hf-text"><Check size={17} className="text-hf-success" /> Pronto agora</h2>
             {prontas.length ? (
@@ -185,6 +253,18 @@ export default function EstoqueBases() {
             </details>
           )}
           {podeMexer && <p className="px-1 text-[13px] text-hf-muted">Toque numa base para lançar o que entrou ou saiu.</p>}
+          {produzindo && (
+            <RegistrarProducao ficha={produzindo.ficha} fichas={fichas} colaboradores={colaboradores} deptUrl={produzindo.setor} unidadeAtiva={unidadeAtiva} sessao={sessao}
+              itensPreparo={espelhos} qtdInicial={produzindo.qtd} onFechar={() => setProduzindo(null)}
+              onFeito={async ({ quantidade, quem, mensagem }) => {
+                const { ficha, setor: st } = produzindo;
+                setProduzindo(null);
+                const r = await alterarFilaProducao(unidadeAtiva, dataOperacional(), st, (p) => marcarProduzido(p, ficha.id, { qtd: quantidade, quem }));
+                setAviso(r.error ? `${mensagem} Não marcou na lista: ${r.error}` : mensagem);
+                setTimeout(() => setAviso(""), 7000);
+                await Promise.all([carregar(), carregarFila()]);
+              }} />
+          )}
         </>
       )}
     </div>

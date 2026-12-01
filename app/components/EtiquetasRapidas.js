@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import PreviaEtiqueta60x40 from "./etiquetas/PreviaEtiqueta60x40";
-import { ArrowLeft, Bluetooth, CheckCircle2, ChefHat, FolderOpen, Maximize2, Mic, Minus, Plus, Printer, RefreshCw, Save, Search, Tag, Trash2, UserRound, X, XCircle, List, ChevronRight, ChevronDown } from "lucide-react";
+import { ArrowLeft, Bluetooth, Check, CheckCircle2, SlidersHorizontal, ChefHat, FolderOpen, Maximize2, Mic, Minus, Plus, Printer, RefreshCw, Save, Search, Tag, Trash2, UserRound, X, XCircle, List, ChevronRight, ChevronDown } from "lucide-react";
 import { useERP } from "../context/ERPContext";
 import { fetchColaboradores } from "../lib/rh";
 import { CONSERVACAO, criarEtiqueta, excluirListaEtiquetas, fetchListasEtiquetas, gerarCodigo, salvarListaEtiquetas } from "../lib/etiquetas";
@@ -359,7 +359,7 @@ export default function EtiquetasRapidas() {
   const [recentesIds, setRecentesIds] = useState(() => { try { return JSON.parse(localStorage.getItem("hefisto_etq_recentes") || "[]"); } catch { return []; } });
   const [filtroMenu, setFiltroMenu] = useState("Todos");
   const [filaAberta, setFilaAberta] = useState(false);
-  const [listasRecolhidas, setListasRecolhidas] = useState(true);
+  const [listasRecolhidas, setListasRecolhidas] = useState(false);
 
   const responsavel = funcionarios.find(pessoa => String(pessoa.id) === String(responsavelId));
   const setor = setorDaUrl || areaDoFuncionario(responsavel);
@@ -473,6 +473,18 @@ export default function EtiquetasRapidas() {
 
   function alterar(campo, valor) { setItem(atual => ({ ...atual, [campo]: valor })); }
 
+  // Lista de etiquetas (dono, 01/12/2026): "primeiro seleciona todos os
+  // produtos que quer etiquetar, forma uma lista; depois diz tantas etiquetas
+  // para tantos dias". Tocar no produto põe ou tira da lista, com 1 etiqueta e
+  // a validade padrão; o ajuste fino continua no botão de ajustar.
+  const naLista = useMemo(() => new Set(fila.map(f => String(f.id))), [fila]);
+  function alternarNaLista(produto) {
+    if (naLista.has(String(produto.id))) { setFila(atual => atual.filter(f => String(f.id) !== String(produto.id))); return; }
+    registrarRecente(produto.id);
+    setFila(atual => [...atual, { ...produto, quantidade: "", informarQuantidade: false, copias: 1, dias: validadePadraoDe(produto.nome), conservacao: "Resfriado", codigo: gerarCodigo(), modeloEtiqueta: "validade", tipoEtiqueta, escalaNome, escalaLogo, logoEtiqueta: mostrarLogo ? logoEtiqueta : "" }]);
+  }
+  function mudarNaFila(idx, campo, valor) { setFila(atual => atual.map((f, i) => (i === idx ? { ...f, [campo]: valor } : f))); }
+
   function voltar() {
     if (item) return setItem(null);
     if (responsavelId) { setResponsavelId(""); setFila([]); return; }
@@ -532,7 +544,11 @@ export default function EtiquetasRapidas() {
     const c = confirmacao;
     setConfirmacao(null);
     if (c?.origem === "agora") await imprimirAgora();
-    else if (c) await imprimirFila();
+    else if (c) {
+      // Toda lista impressa fica salva, como os recibos: dá para usar de novo amanhã.
+      await salvarListaAutomatica(c.lista);
+      await imprimirFila();
+    }
   }
 
   function adicionarFila() {
@@ -569,6 +585,19 @@ export default function EtiquetasRapidas() {
       setAviso({ tipo: "ok", texto: "Lista salva offline." });
     } else { setAviso({ tipo: "ok", texto: `Lista ${dados.nome} salva.` }); }
     setSalvandoLista(false); await carregarListas();
+  }
+
+  async function salvarListaAutomatica(lista) {
+    if (!lista?.length) return;
+    const itens = lista.map(({ codigo: _c, logoImagem: _l, ...produto }) => produto);
+    const total = lista.reduce((t, p) => t + Math.max(1, Math.floor(numero(p.copias))), 0);
+    const nome = `Etiquetas ${new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`;
+    const dados = { nome, setor, responsavelId: responsavel?.id, responsavelNome: responsavel?.nome, itens, totalEtiquetas: total, criadoPor: sessao?.nome || responsavel?.nome || null };
+    const r = await salvarListaEtiquetas(dados, unidadeAtiva);
+    if (r.error) {
+      gravarListasLocais(unidadeAtiva, setor, [{ id: `local:${Date.now()}`, unidade_id: unidadeAtiva, ...dados, responsavel_nome: dados.responsavelNome, total_etiquetas: total, created_at: new Date().toISOString() }, ...lerListasLocais(unidadeAtiva, setor)]);
+    }
+    carregarListas();
   }
 
   function carregarListaSalva(lista) {
@@ -684,7 +713,7 @@ export default function EtiquetasRapidas() {
         <div className="ux-header-right">
           <button className="ux-btn-icon" onClick={conectarTomatoBluetooth}><Bluetooth size={19} /></button>
           <button className="ux-btn-icon" onClick={telaCheia}><Maximize2 size={19} /></button>
-          <button className="ux-btn-fila" onClick={() => setFilaAberta(true)}><List size={16}/> {totalEtiquetas}</button>
+          <button className="ux-btn-fila" onClick={() => setFilaAberta(true)} aria-label="Abrir a lista de etiquetas"><List size={16}/> Lista {fila.length ? `(${fila.length})` : ""}</button>
         </div>
       </header>
 
@@ -721,7 +750,7 @@ export default function EtiquetasRapidas() {
             <h3>Usados recentemente</h3>
             <div className="etq2-recentes">
               {produtosRecentes.map(p => (
-                <button key={"rec-"+p.id} className="etq2-recente" onClick={() => abrirProduto(p)}>{p.nome}</button>
+                <button key={"rec-"+p.id} className={`etq2-recente ${naLista.has(String(p.id)) ? "na-lista" : ""}`} onClick={() => alternarNaLista(p)}>{naLista.has(String(p.id)) ? "✓ " : ""}{p.nome}</button>
               ))}
             </div>
           </div>
@@ -732,11 +761,14 @@ export default function EtiquetasRapidas() {
           <h3>{busca ? "Resultados da busca" : filtroMenu}</h3>
           <div className="etq2-lista">
             {visiveis.map(p => (
-              <button key={p.id} className="etq2-item" onClick={() => abrirProduto(p)}>
-                <span className="etq2-nome">{p.nome}</span>
-                <span className={`etq2-origem ${p.origem === "Base" ? "prep" : ""}`}>{p.origem === "Base" ? "Preparo" : p.origem}</span>
-                <ChevronRight size={18} className="etq2-seta" />
-              </button>
+              <div key={p.id} className={`etq2-item ${naLista.has(String(p.id)) ? "na-lista" : ""}`}>
+                <button className="etq2-marcar" onClick={() => alternarNaLista(p)} aria-pressed={naLista.has(String(p.id))} aria-label={naLista.has(String(p.id)) ? `Tirar ${p.nome} da lista` : `Pôr ${p.nome} na lista`}>
+                  <span className="etq2-check">{naLista.has(String(p.id)) && <Check size={16} />}</span>
+                  <span className="etq2-nome">{p.nome}</span>
+                  <span className={`etq2-origem ${p.origem === "Base" ? "prep" : ""}`}>{p.origem === "Base" ? "Preparo" : p.origem}</span>
+                </button>
+                <button className="etq2-ajustar" onClick={() => abrirProduto(p)} aria-label={`Ajustar e imprimir só ${p.nome}`}><SlidersHorizontal size={17} /></button>
+              </div>
             ))}
             {visiveis.length === 0 && <p className="ux-vazio">Nenhum produto encontrado.</p>}
           </div>
@@ -745,7 +777,7 @@ export default function EtiquetasRapidas() {
         {/* LISTAS SALVAS (COMPACTAS) */}
         <div className="ux-listas-recolhivel">
           <button className="ux-listas-toggle" onClick={() => setListasRecolhidas(!listasRecolhidas)}>
-            <List size={18} /> Listas salvas ({listasSalvas.length}) 
+            <List size={18} /> Listas salvas e impressas ({listasSalvas.length}) 
             {listasRecolhidas ? <ChevronRight size={18} /> : <ChevronDown size={18} />}
           </button>
           {!listasRecolhidas && (
@@ -753,8 +785,11 @@ export default function EtiquetasRapidas() {
               {listasSalvas.length === 0 ? <p>Nenhuma lista salva.</p> : listasSalvas.map(l => (
                 <div key={l.id} className="ux-lista-item">
                   <button className="abrir" onClick={() => carregarListaSalva(l)}>
-                    <strong>{l.nome}</strong>
-                    <span>{l.total_etiquetas} etiquetas</span>
+                    <span className="min-w-0">
+                      <strong>{l.nome}</strong>
+                      <span className="block">{(Array.isArray(l.itens) ? l.itens.length : 0)} produtos · {l.total_etiquetas} etiquetas{l.responsavel_nome ? ` · ${l.responsavel_nome}` : ""}</span>
+                    </span>
+                    <span className="usar">Usar de novo</span>
                   </button>
                   <button className="excluir" onClick={() => removerListaSalva(l)}>{String(listaParaExcluir) === String(l.id) ? "Confirmar" : "..."}</button>
                 </div>
@@ -898,27 +933,35 @@ export default function EtiquetasRapidas() {
         <div className="ux-fila-overlay" onClick={() => setFilaAberta(false)}>
           <div className="ux-fila-panel" onClick={e => e.stopPropagation()}>
             <div className="ux-fila-header">
-              <h3>Fila de Impressão ({totalEtiquetas})</h3>
+              <h3>Lista de etiquetas ({totalEtiquetas})</h3>
               <button onClick={() => setFilaAberta(false)}><X size={20}/></button>
             </div>
             <div className="ux-fila-body">
-              {fila.length === 0 ? <p className="ux-vazio">A fila está vazia.</p> : fila.map((f, idx) => (
-                <div key={f.codigo} className="ux-fila-item">
-                  <div className="info">
+              {fila.length === 0 ? <p className="ux-vazio">Toque nos produtos para montar a lista.</p> : fila.map((f, idx) => (
+                <div key={f.codigo} className="ux-fila-item etq-lista-linha">
+                  <div className="linha1">
                     <strong>{f.nome}</strong>
-                    <span>Vence em {f.dias}d</span>
+                    <button aria-label={`Tirar ${f.nome} da lista`} onClick={() => setFila(atual => atual.filter((_, i) => i !== idx))}><X size={18}/></button>
                   </div>
-                  <div className="actions">
-                    <span className="qtd">{f.copias}x</span>
-                    <button onClick={() => setFila(atual => atual.filter((_, i) => i !== idx))}><Trash2 size={16}/></button>
+                  <div className="linha2">
+                    <span className="passo">
+                      <button aria-label="Menos etiquetas" onClick={() => mudarNaFila(idx, "copias", Math.max(1, Math.floor(numero(f.copias)) - 1))}><Minus size={16}/></button>
+                      <b>{Math.max(1, Math.floor(numero(f.copias)))}</b>
+                      <button aria-label="Mais etiquetas" onClick={() => mudarNaFila(idx, "copias", Math.floor(numero(f.copias)) + 1)}><Plus size={16}/></button>
+                      <small>etiqueta{Math.max(1, Math.floor(numero(f.copias))) === 1 ? "" : "s"}</small>
+                    </span>
+                    <label className="dias">para
+                      <input inputMode="numeric" value={f.dias ?? ""} onChange={e => mudarNaFila(idx, "dias", e.target.value.replace(/\D/g, "") === "" ? "" : Number(e.target.value.replace(/\D/g, "")))} aria-label={`Dias de validade de ${f.nome}`} />
+                      dia{Number(f.dias) === 1 ? "" : "s"}
+                    </label>
                   </div>
                 </div>
               ))}
             </div>
             <div className="ux-fila-footer">
               <button className="ux-btn-limpar" onClick={limparFila}>Limpar</button>
-              <button className="ux-btn-salvar" onClick={salvarFilaComoLista}><Save size={18}/></button>
-              <button className="ux-btn-primary" onClick={pedirImpressaoFila} disabled={fila.length===0 || salvando}>{salvando ? "Enviando..." : `Imprimir ${totalEtiquetas}`}</button>
+              <button className="ux-btn-salvar" onClick={salvarFilaComoLista} aria-label="Só salvar a lista"><Save size={18}/></button>
+              <button className="ux-btn-primary" onClick={pedirImpressaoFila} disabled={fila.length===0 || salvando || fila.some(f => numero(f.dias) < 0 || f.dias === "")}>{salvando ? "Enviando..." : `Salvar e imprimir ${totalEtiquetas}`}</button>
             </div>
           </div>
         </div>
@@ -993,6 +1036,25 @@ const ESTILOS = `
   .etq2-origem { flex-shrink: 0; font-size: 12px; font-weight: 600; color: #64748b; }
   .etq2-origem.prep { color: #b45309; }
   .etq2-seta { flex-shrink: 0; color: #94a3b8; }
+  .etq2-item { padding: 0; }
+  .etq2-item.na-lista { background: #f0fdf4; }
+  .etq2-marcar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 6px 10px 14px; text-align: left; }
+  .etq2-check { flex-shrink: 0; width: 26px; height: 26px; border-radius: 999px; border: 2px solid #cbd5e1; display: grid; place-items: center; color: #fff; background: #fff; }
+  .na-lista .etq2-check { border-color: #059669; background: #059669; }
+  .etq2-ajustar { flex-shrink: 0; width: 48px; min-height: 56px; display: grid; place-items: center; color: #64748b; border-left: 1px solid #f1f5f9; }
+  .etq2-recente.na-lista { background: #ecfdf5; border-color: #059669; color: #065f46; }
+  .ux-lista-item .abrir .usar { flex-shrink: 0; font-size: 13px; font-weight: 800; color: #0f172a; text-decoration: underline; }
+  .ux-fila-item.etq-lista-linha { flex-direction: column; align-items: stretch; gap: 8px; }
+  .etq-lista-linha .linha1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .etq-lista-linha .linha1 strong { font-size: 15px; font-weight: 800; color: #0f172a; }
+  .etq-lista-linha .linha1 button { width: 40px; height: 40px; display: grid; place-items: center; color: #94a3b8; }
+  .etq-lista-linha .linha2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .etq-lista-linha .passo { display: inline-flex; align-items: center; gap: 6px; }
+  .etq-lista-linha .passo button { width: 40px; height: 40px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; display: grid; place-items: center; color: #0f172a; }
+  .etq-lista-linha .passo b { min-width: 24px; text-align: center; font-size: 18px; font-weight: 900; color: #0f172a; }
+  .etq-lista-linha .passo small { font-size: 13px; color: #64748b; font-weight: 600; }
+  .etq-lista-linha .dias { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #64748b; font-weight: 600; }
+  .etq-lista-linha .dias input { width: 56px; height: 40px; border-radius: 10px; border: 1px solid #e2e8f0; text-align: center; font-size: 17px; font-weight: 800; color: #0f172a; background: #fff; }
   .etq2-recentes { display: flex; flex-wrap: wrap; gap: 8px; }
   .etq2-recente { min-height: 40px; padding: 0 14px; border-radius: 20px; background: #0f172a; color: #fff; font-size: 14px; font-weight: 700; }
   .etq2-corpo { flex-direction: column !important; }

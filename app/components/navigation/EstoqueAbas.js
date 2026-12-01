@@ -50,7 +50,7 @@ export default function EstoqueAbas() {
                 <MoreHorizontal size={16} /> Mais <ChevronDown size={14} />
               </button>
               {aberto && (
-                <div role="menu" className="absolute right-0 top-12 z-30 w-64 overflow-hidden rounded-2xl border border-hf-border bg-hf-surface py-1 shadow-xl">
+                <div role="menu" className="absolute left-0 top-12 z-30 w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-hf-border bg-hf-surface py-1 shadow-xl">
                   {itens.map((m) => (
                     <Link key={m.href} role="menuitem" href={m.href} aria-current={atual?.href === m.href ? "page" : undefined}
                       className={`block px-4 py-3 text-sm font-semibold hover:bg-hf-elevated ${atual?.href === m.href ? "text-hf-accent" : "text-hf-text"}`}>{m.rotulo}</Link>

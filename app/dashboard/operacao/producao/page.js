@@ -5,6 +5,7 @@ import { custoDeProduzirFicha as custoTotalDaFicha, porcoesParaCusto } from "../
 import { useState, useEffect, Suspense, useRef } from "react";
 import { useTempoReal } from "../../../lib/realtime";
 import { useSearchParams, useRouter } from "next/navigation";
+import { equipeDoSetor } from "../../../lib/equipe-do-setor.mjs";
 import { useERP } from "../../../context/ERPContext";
 import { fetchFichas } from "../../../lib/operacao";
 import { fetchProducoesPeriodo, registrarProducaoSimples } from "../../../lib/estoque";
@@ -313,7 +314,8 @@ function ProducaoRunner() {
   };
 
   const isBar = deptUrl === 'bar';
-  const estoqueHref = `/dashboard/operacao/estoque?dept=${deptUrl}`;
+  // "Pronto" mostra o que já tem pronto (bases e pratos), da área certa (dono, 01/12/2026).
+  const estoqueHref = `/dashboard/operacao/estoque-bases?dept=${deptUrl}`;
   const fichasDoSetor = fichas.filter(f => f.departamento === deptUrl);
   const fichasFiltradas = fichasDoSetor.filter(f => incluirPratos || ehEstoqueavel(f)).filter(ficha => casaBusca(ficha.nome_receita, buscaFicha));
 
@@ -325,19 +327,8 @@ function ProducaoRunner() {
       {/* CABEÇALHO (visual do Nina) */}
       <div className="sticky top-0 z-10 bg-hf-bg/95 backdrop-blur">
         <div className="mx-auto max-w-5xl">
-          <CabecalhoTela titulo="Produção do dia" subtitulo="Baixa automática de estoque">
-            <button onClick={() => router.push("/dashboard/operacao/producao/memorando")} className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full border border-hf-border bg-hf-surface px-4 text-sm font-semibold text-hf-text shadow-none hover:bg-hf-elevated">
-              <ClipboardList size={17}/> <span className="hidden sm:inline">Memorando de amanhã</span><span className="sm:hidden">Memorando</span>
-            </button>
-            <button onClick={() => setModalPlanejar(true)} className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-full bg-hf-menu px-4 text-sm font-semibold text-white shadow-none hover:bg-hf-menu-hover">
-              <ClipboardList size={17}/> <span className="hidden sm:inline">Planejar e imprimir o dia</span><span className="sm:hidden">Planejar</span>
-              {itensPlanejados.length > 0 && <span className="rounded-full bg-hf-accent px-1.5 py-0.5 text-3xs font-bold text-hf-accent-fg">{itensPlanejados.length}</span>}
-            </button>
-            {cmvMedio !== null && (
-              <div className={`hidden rounded-full border px-3.5 py-1.5 sm:block ${corCmv(cmvMedio).bg} ${corCmv(cmvMedio).border}`}>
-                <p className={`text-sm font-semibold ${corCmv(cmvMedio).text}`}>CMV médio {cmvMedio.toFixed(1)}%</p>
-              </div>
-            )}
+          <CabecalhoTela titulo="Produção do dia" subtitulo="O que já tem pronto e o que produzir">
+            {/* Sem Memorando e Planejar aqui (dono, 01/12/2026): a tela é para produzir. */}
             <button onClick={toggleFullscreen} className="hidden h-11 w-11 place-items-center sm:grid rounded-full border border-hf-border bg-hf-surface text-hf-text-2 shadow-none hover:bg-hf-elevated" title="Tela cheia" aria-label="Tela cheia">
               <Maximize size={18}/>
             </button>
@@ -392,25 +383,6 @@ function ProducaoRunner() {
       })()}
 
       <section className="mx-auto mt-4 max-w-5xl space-y-3 px-4 sm:px-6">
-         {/* Três números, uma linha */}
-         <div className="grid grid-cols-3 gap-2">
-            <button onClick={() => setModalPlanejar(true)} className="rounded-2xl border border-hf-border bg-hf-surface p-3 text-left">
-               <span className="block text-[11px] font-semibold text-hf-muted">Planejado</span>
-               <strong className="block text-xl font-black text-hf-text">{itensPlanejados.length}</strong>
-               <span className="block truncate text-[11px] text-hf-muted">{dataPlano ? dataPlano.split("-").reverse().slice(0, 2).join("/") : "hoje"}</span>
-            </button>
-            <button onClick={() => router.push(estoqueHref)} className="rounded-2xl border border-hf-border bg-hf-surface p-3 text-left">
-               <span className="block text-[11px] font-semibold text-hf-muted">Pronto</span>
-               <strong className="block text-xl font-black text-hf-text">{saldosProntos.length}</strong>
-               <span className="block truncate text-[11px] text-hf-muted">itens no estoque</span>
-            </button>
-            <div className="rounded-2xl border border-hf-border bg-hf-surface p-3">
-               <span className="block text-[11px] font-semibold text-hf-muted">Feito em 30 dias</span>
-               <strong className="block text-xl font-black text-hf-text">{producoes.length}</strong>
-               <span className="block truncate text-[11px] text-hf-muted">produções</span>
-            </div>
-         </div>
-
          {/* O que já está pronto: lista que quebra linha, sem arrastar de lado */}
          {saldosProntos.length > 0 && (
             <div className="rounded-2xl border border-hf-border bg-hf-surface p-3">
@@ -433,7 +405,7 @@ function ProducaoRunner() {
             <div className="rounded-2xl border border-hf-border bg-hf-surface p-3">
                <div className="mb-2 flex items-center justify-between gap-2">
                   <h2 className="text-sm font-bold text-hf-text">Para produzir hoje</h2>
-                  <button onClick={() => setModalPlanejar(true)} className="text-xs font-semibold text-hf-text-2 underline">Editar plano</button>
+
                </div>
                <ul className="divide-y divide-hf-border">
                   {itensPlanejados.map(item => (
@@ -579,7 +551,8 @@ function ProducaoRunner() {
                      <label className="text-xs font-bold text-fg uppercase tracking-widest block mb-2">Quem está preparando?</label>
                      <select value={colabSelecionado} onChange={e=>setColabSelecionado(e.target.value)} className="w-full p-4 bg-white border border-line rounded-xl font-bold text-fg-soft outline-none focus:border-slate-800">
                         <option value="">-- Selecione seu nome --</option>
-                        {colaboradores.map(c => <option key={c.id} value={c.id}>{c.nome} ({c.cargo})</option>)}
+                        {/* Só quem é do setor (dono, 01/12/2026). */}
+                        {equipeDoSetor(colaboradores, deptUrl).map(c => <option key={c.id} value={c.id}>{c.nome} ({String(c.cargo || "").trim()})</option>)}
                      </select>
                   </div>
 
@@ -626,49 +599,27 @@ function ProducaoRunner() {
                      )}
                   </div>
 
-                  {/* Valor Total Médio da Produção + CMV desta ficha */}
-                  {(() => {
-                     const custoPorcao = custoTotalDaFicha(fichaAtual, fichas) / Number(fichaAtual.rendimento_porcoes || 1);
-                     const valorTotalProducao = custoPorcao * Number(qtdProd || 0);
-                     const cmv = calcCmv(fichaAtual, fichas, produtoDaFicha);
-                     const cores = cmv !== null ? corCmv(cmv) : null;
-                     return (
-                        <div className="bg-emerald-50 border border-emerald-200 p-5 rounded-2xl flex items-center justify-between gap-4">
-                           <div>
-                              <p className="text-3xs font-bold uppercase tracking-widest text-accent">Valor Total Médio desta Produção</p>
-                              <p className="text-3xs font-bold text-emerald-700/70 mt-0.5">{fmtBRL(custoPorcao)} / {unidadeProducao(fichaAtual)} × {qtdProd || 0}</p>
-                              <p className="text-3xl font-black text-accent mt-1">{fmtBRL(valorTotalProducao)}</p>
-                           </div>
-                           {cmv !== null && (
-                              <div className={`px-3 py-2 rounded-xl border shrink-0 text-center ${cores.bg} ${cores.border}`}>
-                                 <p className={`text-3xs font-bold uppercase tracking-widest ${cores.text}`}>CMV</p>
-                                 <p className={`text-xl font-black ${cores.text}`}>{cmv.toFixed(1)}%</p>
-                              </div>
-                           )}
-                        </div>
-                     );
-                  })()}
-
+                  {/* Sem custo e sem valor da receita aqui (dono, 01/12/2026): só a
+                      quantidade e os ingredientes em g ou ml. */}
                   <div className="space-y-2 text-sm" aria-live="polite">
-                    <a href={`/dashboard/operacao/fichas/${fichaAtual.id}`} className="font-bold text-emerald-700 underline">Ver ficha técnica</a>
                     {erroPrevia && <p role="alert" className="text-red-700 font-bold">{erroPrevia}</p>}
                     {previa && (
                       <div className="rounded-xl border border-line">
-                        <p className="border-b border-line px-3 py-2 text-xs font-bold text-slate-900">
-                          {Number(previa.receitas).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} receita(s) · custo estimado <b>{previa.custo_estimado != null ? fmtBRL(previa.custo_estimado) : "—"}</b>
+                        <p className="border-b border-line px-4 py-3 text-base font-black text-slate-900">
+                          {Number(previa.receitas).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} receita(s)
                         </p>
-                        <p className="px-3 pt-2 text-3xs font-bold uppercase tracking-wider text-subtle">Vai consumir (peso bruto, com a perda)</p>
-                        <ul className="divide-y divide-[color:var(--line-soft)] px-3 pb-1">
+                        <p className="px-4 pt-3 text-xs font-bold uppercase tracking-wider text-subtle">Ingredientes (com a perda)</p>
+                        <ul className="divide-y divide-[color:var(--line-soft)] px-4 pb-2">
                           {previa.itens.map(item => (
-                            <li key={item.chave} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5 text-xs">
-                              <span className="font-bold text-fg-soft">{item.nome}</span>
-                              <span className="ml-auto whitespace-nowrap font-black tabular-nums text-fg">{Number(item.necessario).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {item.unidade}</span>
+                            <li key={item.chave} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5 text-[17px]">
+                              <span className="font-bold text-fg">{item.nome}</span>
+                              <span className="ml-auto whitespace-nowrap font-black tabular-nums text-fg">{qtdEmGramas(item.necessario, item.unidade)}</span>
                             </li>
                           ))}
                         </ul>
                       </div>
                     )}
-                    <p className="text-3xs font-semibold text-subtle">O registro guarda o que foi produzido, por quem e o custo. O estoque não é baixado automaticamente: o CMV real vem da contagem de estoque.</p>
+                    <p className="text-3xs font-semibold text-subtle">O registro guarda o que foi produzido e por quem. O estoque não é baixado automaticamente: o CMV real vem da contagem de estoque.</p>
                   </div>
 
                   <div className="flex gap-3 pt-4 border-t border-line">
@@ -685,6 +636,13 @@ function ProducaoRunner() {
       )}
     </div>
   );
+}
+
+// kg e L viram g e ml na lista do que vai consumir (dono, 01/12/2026).
+function qtdEmGramas(n, un) {
+  const v = Number(n) || 0; const u = String(un || "").toLowerCase();
+  const [q, uu] = u === "kg" ? [v * 1000, "g"] : u === "l" ? [v * 1000, "ml"] : [v, u];
+  return `${(+q.toFixed(u === "kg" || u === "l" ? 0 : 3)).toLocaleString("pt-BR")} ${uu}`;
 }
 
 export default function ProducaoPage() {

@@ -334,3 +334,25 @@ export function paramsSoDaEquipe(params = {}) {
   for (const k of Object.keys(out)) if (/^custo_.*_mes$/.test(k) && k !== "custo_cmo_mes") out[k] = 0;
   return out;
 }
+
+/* Delivery (dono, 01/12/2026): os custos do Delivery foram cadastrados nas
+ * Configurações do Delivery (marmitaria_configuracoes.rateio), não na Pizza
+ * do Lucro. Quando a unidade não tem o dado no Financeiro, usa o de lá:
+ * dias de operação, contas fixas (o item "Pró-labore" vira pró-labore) e o
+ * imposto do Delivery. O que já está no Financeiro não é sobrescrito. */
+export function paramsDoDelivery(params = {}, rateio = {}, tributosPct = null) {
+  const r = rateio && typeof rateio === "object" ? rateio : {};
+  const out = { ...params };
+  if (!(pos(out.dias_operacao_mes) > 0) && pos(r.dias_operacao_mes) > 0) out.dias_operacao_mes = pos(r.dias_operacao_mes);
+  const temContas = Object.keys(out).some((k) => /^custo_.*_mes$/.test(k) && k !== "custo_cmo_mes" && pos(out[k]) > 0)
+    || (Array.isArray(out.custos_proprios) && out.custos_proprios.some((c) => pos(c?.valor) > 0));
+  const fixos = (Array.isArray(r.custos_fixos) ? r.custos_fixos : []).filter((c) => c && pos(c.valor) > 0);
+  if (!temContas && fixos.length) {
+    const ehPL = (c) => /pro.?labore|pró.?labore/i.test(String(c.nome || ""));
+    out.custos_proprios = fixos.filter((c) => !ehPL(c)).map((c, i) => ({ id: `delivery-${i}`, nome: String(c.nome || "Conta"), valor: pos(c.valor) }));
+    const temPL = Array.isArray(out.pro_labore) && out.pro_labore.some((p) => pos(p?.valor_mensal) > 0);
+    if (!temPL) out.pro_labore = fixos.filter(ehPL).map((c) => ({ socio: String(c.nome || "Pró-labore"), valor_mensal: pos(c.valor) }));
+  }
+  if ((out.imposto_pct === undefined || out.imposto_pct === null || out.imposto_pct === "") && tributosPct !== null && tributosPct !== undefined && tributosPct !== "") out.imposto_pct = num(tributosPct);
+  return out;
+}

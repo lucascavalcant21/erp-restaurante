@@ -20,7 +20,7 @@ import CampoDecimal from "../../../components/CampoDecimal";
 import { useERP } from "../../../context/ERPContext";
 import { fetchParamsDaCasa, PARAMS_PADRAO } from "../../../lib/parametros";
 import { fetchColaboradores, fetchRecibosPrestacaoUnidade } from "../../../lib/rh";
-import { custoDoDia, oQueAVendaPagou, extrasDoDia, NEGOCIOS, negocioDaUnidade, unidadesPorNegocio, vendaParaPagar, paramsSoDaEquipe } from "../../../lib/custo-do-dia.mjs";
+import { custoDoDia, oQueAVendaPagou, extrasDoDia, NEGOCIOS, negocioDaUnidade, unidadesPorNegocio, vendaParaPagar, paramsSoDaEquipe, paramsDoDelivery } from "../../../lib/custo-do-dia.mjs";
 import { setorDoColaborador } from "../../../lib/equipe-do-setor.mjs";
 import { regrasDoCanalDelivery } from "../../../lib/financeiro/motor/canais.mjs";
 import { supabase, isSupabaseReady } from "../../../lib/supabase";
@@ -91,6 +91,7 @@ const COR = { pago: "text-hf-success", parcial: "text-hf-warning", falta: "text-
 export default function CustoDoDiaPage() {
   const { unidadeAtiva, unidades, setUnidadeAtiva } = useERP();
   const [setor, setSetor] = useState("juntos");
+  const [rateioDelivery, setRateioDelivery] = useState(null);
   const [params, setParams] = useState(PARAMS_PADRAO);
   const [equipe, setEquipe] = useState([]);
   const [recibos, setRecibos] = useState([]);
@@ -137,7 +138,9 @@ export default function CustoDoDiaPage() {
   // da primeira unidade que tiver apps configurados.
   useEffect(() => {
     if (!isSupabaseReady() || !unidadeAtiva) return;
-    supabase.from("marmitaria_configuracoes").select("unidade_id, canais, tributos_pct").then(({ data }) => {
+    supabase.from("marmitaria_configuracoes").select("unidade_id, canais, tributos_pct, rateio").then(({ data }) => {
+      const propria = (data || []).find((l) => l.unidade_id === unidadeAtiva);
+      setRateioDelivery(propria ? { rateio: propria.rateio, tributos: propria.tributos_pct } : null);
       const linhas = (data || []).filter((l) => Array.isArray(l.canais) && l.canais.length);
       const cfg = linhas.find((l) => l.unidade_id === unidadeAtiva) || linhas[0];
       if (!cfg) return;
@@ -169,7 +172,9 @@ export default function CustoDoDiaPage() {
   useEffect(() => { setSetor("juntos"); }, [unidadeAtiva]);
   const porSetor = negocioAtual === "restaurante" && setor !== "juntos";
   const equipeVista = useMemo(() => (porSetor ? equipe.filter((c) => setorDoColaborador(c) === setor) : equipe), [equipe, porSetor, setor]);
-  const paramsVistos = useMemo(() => (porSetor ? paramsSoDaEquipe(params) : params), [params, porSetor]);
+  // Delivery: o que não está no Financeiro vem das Configurações do Delivery.
+  const paramsDaUnidade = useMemo(() => (negocioAtual === "delivery" && rateioDelivery ? paramsDoDelivery(params, rateioDelivery.rateio, rateioDelivery.tributos) : params), [params, negocioAtual, rateioDelivery]);
+  const paramsVistos = useMemo(() => (porSetor ? paramsSoDaEquipe(paramsDaUnidade) : paramsDaUnidade), [paramsDaUnidade, porSetor]);
   const r = useMemo(() => custoDoDia({ params: paramsVistos, colaboradores: equipeVista, extrasHoje: porSetor ? 0 : extras.total, canal, ticketMedio: Number(ticket) || 0 }),
     [paramsVistos, equipeVista, porSetor, extras.total, canal, ticket]);
   const sim = useMemo(() => oQueAVendaPagou({ venda: Number(venda) || 0, sobraPct: r.descontos.sobraPct, linhas: r.linhasHoje }), [venda, r]);
@@ -356,7 +361,9 @@ export default function CustoDoDiaPage() {
             ) : null}
             <p className="border-t border-hf-border py-2 text-xs text-hf-muted">
               Valores informados por você.{" "}
-              <Link href="/dashboard/financeiro/pizza" className="font-semibold text-hf-text underline">Mudar aluguel, energia, água e dias de operação</Link>
+              {negocioAtual === "delivery" && paramsDaUnidade !== params
+                ? <Link href="/dashboard/marmitaria/configuracoes" className="font-semibold text-hf-text underline">Vêm das Configurações do Delivery: mudar lá</Link>
+                : <Link href="/dashboard/financeiro/pizza" className="font-semibold text-hf-text underline">Mudar aluguel, energia, água e dias de operação</Link>}
             </p>
           </section>}
 

@@ -7,20 +7,20 @@
 // app/lib/estoque-bases.mjs.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Loader2, Minus, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, Minus, Plus, Search, X } from "lucide-react";
 import CabecalhoTela from "../ui/CabecalhoTela";
 import { useERP } from "../../context/ERPContext";
 import { usePermission } from "../access-control/PermissionGate";
 import { supabase, isSupabaseReady } from "../../lib/supabase";
 import { registrarMovimentoMulti } from "../../lib/estoques-multiplos";
 import { novaChave } from "../../lib/contas-pagar.mjs";
-import { MOTIVOS_BASE, SLUGS_BASES, filtrarBases, lerQuantidade, montarEstoqueBases, paraUnidadeDoSaldo, textoSaldo, unidadesDeDigitar } from "../../lib/estoque-bases.mjs";
+import { MOTIVOS_BASE, SLUGS_BASES, filtrarBases, lerQuantidade, montarEstoqueBases, nomeSemBase, paraUnidadeDoSaldo, textoSaldo, unidadesDeDigitar } from "../../lib/estoque-bases.mjs";
 
 const pill = (ativo) => `min-h-[44px] shrink-0 rounded-full px-4 text-sm font-bold ${ativo ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`;
 
-function Movimentar({ base, onFechar, onFeito, nomeUsuario }) {
-  const [tipo, setTipo] = useState("entrada");
-  const [motivo, setMotivo] = useState("producao");
+export function Movimentar({ base, onFechar, onFeito, nomeUsuario, tipoInicial = "entrada" }) {
+  const [tipo, setTipo] = useState(tipoInicial);
+  const [motivo, setMotivo] = useState(MOTIVOS_BASE[tipoInicial]?.[0]?.codigo || "producao");
   const unidades = unidadesDeDigitar(base.unidade);
   const [un, setUn] = useState(unidades[0].id);
   const [qtdTxt, setQtdTxt] = useState("");
@@ -67,6 +67,10 @@ function Movimentar({ base, onFechar, onFeito, nomeUsuario }) {
         <label className="block"><span className="text-[13px] font-medium text-hf-muted">Validade (opcional)</span>
           <input type="date" value={validade} onChange={(e) => setValidade(e.target.value)} className="mt-1 h-12 w-full rounded-full border border-hf-border bg-hf-surface px-4 text-[16px] font-semibold outline-none" />
         </label>
+      )}
+      {tipo === "saida" && base.saldo > 0 && (
+        <button type="button" onClick={() => { setUn(unidades[0].id); setQtdTxt(String(base.saldo).replace(".", ",")); }}
+          className="min-h-[44px] text-[14px] font-semibold text-hf-text-2 underline">Acabou: dar baixa em tudo ({textoSaldo(base.saldo, base.unidade)})</button>
       )}
       {noSaldo && fator !== 1 && <p className="text-[13px] text-hf-muted">= {textoSaldo(noSaldo, base.unidade)} no estoque</p>}
       {erro && <p role="alert" className="text-[14px] font-semibold text-hf-danger">{erro}</p>}
@@ -116,15 +120,35 @@ export default function EstoqueBases() {
   const lista = useMemo(() => montarEstoqueBases(linhas, estoques).map((b) => ({ ...b, unidadeId: unidadeAtiva })), [linhas, estoques, unidadeAtiva]);
   const visiveis = filtrarBases(lista, { setor, busca });
   const temBar = lista.some((b) => b.setor === "bar");
-  const doSetor = setorTravado ? lista.filter((b) => (b.setor === "bar" ? "bar" : "cozinha") === setorTravado) : lista;
-  const comSaldo = doSetor.filter((b) => b.saldo > 0).length;
+  const prontas = visiveis.filter((b) => b.saldo !== 0);
+  const zeradas = visiveis.filter((b) => b.saldo === 0);
+  const buscando = !!busca.trim();
+  const localDe = (b) => (setorTravado ? b.local : `${b.setor === "bar" ? "Bar" : "Cozinha"}${b.local ? ` · ${b.local}` : ""}`);
+
+  // Uma linha da lista (dono, 01/12/2026: "mude isso" — sem um cartão por
+  // base e sem a parede de "0 kg"): nome sem "(base)", quantidade à direita.
+  const linha = (b, miudo = false) => abertoId === b.id ? (
+    <li key={b.id} className="p-2"><Movimentar base={{ ...b, nome: nomeSemBase(b.nome) }} nomeUsuario={sessao?.nome || sessao?.email || ""} onFechar={() => setAbertoId(null)}
+      onFeito={() => { setAbertoId(null); setAviso(`${nomeSemBase(b.nome)}: lançado.`); setTimeout(() => setAviso(""), 3000); carregar(); }} /></li>
+  ) : (
+    <li key={b.id}>
+      <button type="button" disabled={!podeMexer} onClick={() => setAbertoId(b.id)} className={`flex w-full items-center gap-3 px-4 text-left disabled:cursor-default ${miudo ? "min-h-[48px] py-2" : "min-h-[56px] py-2.5"}`}>
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate ${miudo ? "text-[15px] font-medium text-hf-text-2" : "text-[16px] font-semibold text-hf-text"}`}>{nomeSemBase(b.nome)}</span>
+          {!miudo && localDe(b) && <span className="block text-[12px] text-hf-muted">{localDe(b)}</span>}
+        </span>
+        {miudo
+          ? <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-hf-muted"><Plus size={14} /> Lançar</span>
+          : <span className={`shrink-0 text-[17px] font-bold tabular-nums ${b.negativo ? "text-hf-danger" : "text-hf-text"}`}>{textoSaldo(b.saldo, b.unidade)}</span>}
+      </button>
+    </li>
+  );
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-5 sm:px-6">
       <CabecalhoTela titulo="Estoque de bases" subtitulo="Quanto tem pronto de cada base" />
       {aviso && <p role="status" className="rounded-full bg-hf-elevated px-4 py-2 text-sm font-bold text-hf-text">{aviso}</p>}
       {erro && <p role="alert" className="rounded-2xl bg-hf-elevated px-4 py-2 text-sm font-bold text-hf-danger">Não consegui carregar: {erro}</p>}
-      {!carregando && !erro && doSetor.length > 0 && <p className="text-[14px] text-hf-text-2">{comSaldo} de {doSetor.length} bases com saldo. Toque numa base para lançar o que entrou ou saiu.</p>}
       {!setorTravado && <div className="flex flex-wrap gap-2 pb-1">
         {[["todos", "Todas"], ["cozinha", "Cozinha"], ...(temBar ? [["bar", "Bar"]] : [])].map(([id, rot]) => <button key={id} type="button" onClick={() => setSetor(id)} className={pill(setor === id)}>{rot}</button>)}
       </div>}
@@ -141,23 +165,27 @@ export default function EstoqueBases() {
           <p className="mt-1 text-sm text-hf-muted">Toda base da Cozinha e do Bar aparece aqui sozinha depois de criada em Bases.</p>
         </div>
       ) : (
-        <ul className="space-y-2">
-          {visiveis.map((b) => abertoId === b.id ? (
-            <li key={b.id}><Movimentar base={b} nomeUsuario={sessao?.nome || sessao?.email || ""} onFechar={() => setAbertoId(null)}
-              onFeito={() => { setAbertoId(null); setAviso(`${b.nome}: lançado.`); setTimeout(() => setAviso(""), 3000); carregar(); }} /></li>
-          ) : (
-            <li key={b.id}>
-              <button type="button" disabled={!podeMexer} onClick={() => setAbertoId(b.id)} className="flex min-h-[60px] w-full items-center gap-3 rounded-3xl border border-hf-border bg-hf-surface px-4 py-3 text-left disabled:cursor-default">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[16px] font-black text-hf-text">{b.nome}</p>
-                  <p className="text-[13px] text-hf-muted">{setorTravado ? (b.local || (b.setor === "bar" ? "Bar" : "Cozinha")) : `${b.setor === "bar" ? "Bar" : "Cozinha"}${b.local ? ` · ${b.local}` : ""}`}</p>
-                </div>
-                <span className={`shrink-0 text-right text-[18px] font-black tabular-nums ${b.negativo ? "text-hf-danger" : b.saldo > 0 ? "text-hf-text" : "text-hf-muted"}`}>{textoSaldo(b.saldo, b.unidade)}</span>
-              </button>
-            </li>
-          ))}
-          {!visiveis.length && <li className="py-6 text-center text-sm font-semibold text-hf-muted">Nenhuma base com esse nome.</li>}
-        </ul>
+        <>
+          <section className="overflow-hidden rounded-2xl border border-hf-border bg-hf-surface">
+            <h2 className="flex items-center gap-1.5 px-4 pb-1 pt-3 text-[15px] font-bold text-hf-text"><Check size={17} className="text-hf-success" /> Pronto agora</h2>
+            {prontas.length ? (
+              <ul className="divide-y divide-hf-border">{prontas.map((b) => linha(b))}</ul>
+            ) : (
+              <p className="px-4 pb-4 text-[14px] text-hf-muted">{buscando ? "Nenhuma base pronta com esse nome." : "Nada pronto agora. Quando produzir na Produção do dia, entra aqui sozinho."}</p>
+            )}
+          </section>
+
+          {zeradas.length > 0 && (
+            <details open={buscando} className="group overflow-hidden rounded-2xl border border-hf-border bg-hf-surface">
+              <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-2 px-4 text-[15px] font-semibold text-hf-text-2">
+                Sem estoque ({zeradas.length})
+                <ChevronDown size={18} className="transition-transform group-open:rotate-180" />
+              </summary>
+              <ul className="divide-y divide-hf-border border-t border-hf-border">{zeradas.map((b) => linha(b, true))}</ul>
+            </details>
+          )}
+          {podeMexer && <p className="px-1 text-[13px] text-hf-muted">Toque numa base para lançar o que entrou ou saiu.</p>}
+        </>
       )}
     </div>
   );

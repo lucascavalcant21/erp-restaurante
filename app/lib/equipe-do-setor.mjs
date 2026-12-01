@@ -13,7 +13,20 @@ export function daEquipeDoSetor(colaborador, setor = "cozinha") {
   return re.test(sem(colaborador?.cargo));
 }
 
-export function equipeDoSetor(colaboradores = [], setor = "cozinha") {
-  const lista = (colaboradores || []).filter((c) => daEquipeDoSetor(c, setor));
-  return lista.length ? lista : (colaboradores || []);
+/**
+ * Fixo da casa (dono, 01/12/2026, tablet do Nico: "só pessoas que são fixas
+ * da cozinha, contratadas, não extras"). Freelancer, extra, diarista e
+ * intermitente ficam de fora; cargo "Extra" também.
+ */
+export function ehFixo(colaborador) {
+  const contrato = sem(colaborador?.tipo_contrato);
+  if (/freelanc|extra|diar|avuls|intermit|temporar/.test(contrato)) return false;
+  return !/^extra\b/.test(sem(colaborador?.cargo));
+}
+
+export function equipeDoSetor(colaboradores = [], setor = "cozinha", { soFixos = false } = {}) {
+  const lista = (colaboradores || []).filter((c) => daEquipeDoSetor(c, setor) && (!soFixos || ehFixo(c)));
+  if (lista.length) return lista;
+  if (soFixos) return (colaboradores || []).filter((c) => daEquipeDoSetor(c, setor));
+  return colaboradores || [];
 }

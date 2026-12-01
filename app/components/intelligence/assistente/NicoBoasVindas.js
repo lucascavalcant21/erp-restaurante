@@ -35,7 +35,7 @@ export default function NicoBoasVindas({ unidadeId, quem, onEscolher, bateponto 
     fetchColaboradores(unidadeId).then((r) => {
       if (!vivo) return;
       const ativos = (r.data || []).filter((c) => c.status !== "inativo" && c.ativo !== false && !c.data_desligamento);
-      setEquipe(equipeDoSetor(ativos, area));
+      setEquipe(equipeDoSetor(ativos, area, { soFixos: true }));
     });
     return () => { vivo = false; };
   }, [area, unidadeId]);

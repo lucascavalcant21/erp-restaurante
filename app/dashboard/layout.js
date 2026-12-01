@@ -4,6 +4,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { lerSessao, sairDoSistema } from "../lib/auth";
 import { canAccessRoute, permittedRoutes } from "../lib/permissions-catalog.mjs";
 import { universoLiberado } from "../lib/menu-principal.mjs";
+import { ehTabletDoNico } from "../lib/assistentes.mjs";
 import { HefistoPageContextProvider } from "../context/HefistoPageContext";
 import TopNavigation from "../components/layout/TopNavigation";
 import { Loader2 } from "lucide-react";
@@ -116,7 +117,16 @@ export default function DashboardLayout({ children }) {
     router.replace("/login");
   }
 
-  const interfaceTelaCheia = pathname === "/dashboard/operacao/etiquetas/tablet" || pathname === "/dashboard/rh/ponto";
+  // Tablet do Nico (dono, 01/12/2026): tela fixa do assistente, sem barra,
+  // abas nem voltar. Cair no painel ou na Central volta para o Nico.
+  const tabletDoNico = ehTabletDoNico(sessao);
+  const ROTA_NICO = "/dashboard/inteligencia/assistente";
+  useEffect(() => {
+    if (tabletDoNico && (pathname === "/dashboard" || pathname === "/dashboard/inteligencia")) router.replace(ROTA_NICO);
+  }, [tabletDoNico, pathname, router]);
+
+  const interfaceTelaCheia = pathname === "/dashboard/operacao/etiquetas/tablet" || pathname === "/dashboard/rh/ponto"
+    || (tabletDoNico && pathname === ROTA_NICO);
 
   if (interfaceTelaCheia) {
     return (

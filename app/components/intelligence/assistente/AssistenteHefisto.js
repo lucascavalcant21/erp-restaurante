@@ -14,9 +14,11 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useERP } from "../../../context/ERPContext";
-import { assistenteDaSessao } from "../../../lib/assistentes.mjs";
+import { assistenteDaSessao, ehTabletDoNico } from "../../../lib/assistentes.mjs";
 import { canAccessRoute } from "../../../lib/permissions-catalog.mjs";
 import { ChevronLeft, ChevronRight, Mic, Send, Square, Volume2, VolumeX, X, Bot, CheckCheck, Check, AlertTriangle, ShieldAlert, ExternalLink, Camera, Plus, Receipt, Smartphone, Store, ChefHat, Martini, UtensilsCrossed, Package, SprayCan, Wallet, Users, TrendingUp, Rocket, Clock, History, ShieldCheck, Sparkles } from "lucide-react";
+import NicoBoasVindas, { gravarQuemUsa, lerQuemUsa } from "./NicoBoasVindas";
+import SairDoTablet from "./SairDoTablet";
 import { perguntarAoHefisto, confirmarAcao, cancelarAcao, novaChaveDeEnvio } from "../../../lib/intelligence/client/api";
 import { provedorDeVoz } from "../../../lib/intelligence/voice/voice-provider";
 import { fetchComSessao } from "../../../lib/api-sessao";
@@ -70,6 +72,22 @@ const CORES = {
   "--wa-aviso": "#182229",
   "--wa-barra": "rgba(32,44,51,0.97)",
   "--wa-linha": "#2A3942",
+};
+
+// Nico em fundo branco (dono, 01/12/2026): "o fundo branco, com letras".
+const CORES_CLARO = {
+  "--wa-fundo": "#FFFFFF",
+  "--wa-topo": "#FFFFFF",
+  "--wa-eu": "#D9FDD3",
+  "--wa-ele": "#F0F2F5",
+  "--wa-texto": "#111B21",
+  "--wa-meta": "#667781",
+  "--wa-verde": "#00A884",
+  "--wa-verde-escuro": "#008069",
+  "--wa-lido": "#53BDEB",
+  "--wa-aviso": "#FFF5C4",
+  "--wa-barra": "rgba(255,255,255,0.97)",
+  "--wa-linha": "#E9EDEF",
 };
 
 // Papel de parede: rabiscos leves repetidos (SVG inline, sem imagem externa).
@@ -401,6 +419,11 @@ const AssistenteHefisto = forwardRef(function AssistenteHefisto({ unidadeId, uni
   const { sessao } = useERP() || {};
   const nomeAssistente = assistenteDaSessao(sessao).nome;
   const ehNico = nomeAssistente !== "Jhon";
+  // Tablet do Nico: tela fixa, sem voltar; sai só pelo logo (dono, 01/12/2026).
+  const tablet = ehTabletDoNico(sessao);
+  // Quem está usando o Nico agora (escolhe Cozinha/Bar e o nome antes de perguntar).
+  const [quem, setQuem] = useState(null);
+  useEffect(() => { setQuem(ehNico ? lerQuemUsa(unidadeId) : null); }, [unidadeId, ehNico]);
   // Tablet do Nico + ponto: o ponto é um botão do Nico (decisão do dono, 14/11/2026).
   const bateponto = !!sessao && canAccessRoute(sessao, "/dashboard/rh/ponto", "");
   // tela de origem (atalho Alt+H de outra página): rota e registro aberto viram contexto da conversa
@@ -709,23 +732,34 @@ const AssistenteHefisto = forwardRef(function AssistenteHefisto({ unidadeId, uni
   const status = ouvindo ? (voz.nome === "gravada" ? "gravando áudio…" : "ouvindo…") : transcrevendo ? "transcrevendo áudio…" : lendoNota ? "lendo a nota…" : lendoCardapio ? "lendo o cardápio…" : ocupado ? "digitando…" : "online";
 
   return (
-    <div className="wa-escuro flex h-full min-h-0 flex-col" style={{ ...CORES, background: "var(--wa-fundo)", color: "var(--wa-texto)" }}>
+    <div className={`${ehNico ? "" : "wa-escuro "}flex h-full min-h-0 flex-col`} style={{ ...(ehNico ? CORES_CLARO : CORES), background: "var(--wa-fundo)", color: "var(--wa-texto)" }}>
       {/* topo */}
       <header className="flex min-h-[58px] shrink-0 items-center gap-2.5 border-b px-2.5 backdrop-blur-md" style={{ background: "var(--wa-barra)", borderColor: "var(--wa-linha)", color: "var(--wa-texto)", paddingTop: "var(--erp-safe-top, env(safe-area-inset-top, 0px))" }}>
+        {!tablet && (
         <button type="button" onClick={onVoltar || (() => router.back())} aria-label="Voltar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)] active:bg-black/5">
           <ChevronLeft size={26} strokeWidth={2.2} />
         </button>
+        )}
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style={{ background: "var(--wa-verde)" }}><Bot size={22} /></span>
         <div className="min-w-0 flex-1 leading-tight">
           <p className="truncate text-[18px] font-semibold">{nomeAssistente}</p>
-          <p className="truncate text-[14.5px]" style={{ color: "var(--wa-meta)" }} aria-live="polite">{status}{unidadeNome ? ` · ${unidadeNome}` : ""}</p>
+          <p className="truncate text-[14.5px]" style={{ color: "var(--wa-meta)" }} aria-live="polite">{status}{ehNico && quem ? ` · ${quem.nome ? quem.nome.split(" ")[0] : quem.area === "bar" ? "Bar" : "Cozinha"}` : unidadeNome ? ` · ${unidadeNome}` : ""}</p>
         </div>
+        {ehNico && quem && (
+          <button type="button" onClick={() => { gravarQuemUsa(unidadeId, null); setQuem(null); setMensagens([]); setResolvidas({}); referenciaRef.current = null; }}
+            className="min-h-[40px] shrink-0 rounded-full border px-3 text-[14px] font-medium" style={{ borderColor: "var(--wa-linha)", color: "var(--wa-texto)" }}>
+            Trocar pessoa
+          </button>
+        )}
         {/* histórico das conversas (dono, 17/11/2026: "nenhuma é apagada, vejo tudo como histórico") */}
+        {!tablet && (
         <button type="button" onClick={() => router.push("/dashboard/inteligencia/historico")} aria-label="Histórico das conversas"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/85 active:bg-white/10">
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${ehNico ? "text-[#54656F] active:bg-black/5" : "text-white/85 active:bg-white/10"}`}>
           <History size={21} />
         </button>
-        {vozOk && voz.sinteseDisponivel?.() && (
+        )}
+        {tablet && <SairDoTablet />}
+        {!ehNico && vozOk && voz.sinteseDisponivel?.() && (
           <button type="button" onClick={() => { setLerEmVoz((v) => !v); voz.calar(); }} aria-label={lerEmVoz ? "Parar de ler as respostas em voz alta" : "Ler as respostas de voz em voz alta"} className="grid h-10 w-12 shrink-0 place-items-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)] active:bg-black/5">
             {lerEmVoz ? <Volume2 size={21} /> : <VolumeX size={21} />}
           </button>
@@ -733,9 +767,9 @@ const AssistenteHefisto = forwardRef(function AssistenteHefisto({ unidadeId, uni
       </header>
 
       {/* conversa */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2" style={{ backgroundImage: PAPEL }} aria-live="polite">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2" style={{ backgroundImage: ehNico ? "none" : PAPEL }} aria-live="polite">
         <div className="mx-auto w-full max-w-4xl space-y-1.5">
-          <div className="flex justify-center pt-1">
+          <div className={`justify-center pt-1 ${ehNico && vazio ? "hidden" : "flex"}`}>
             <span className="rounded-full px-3 py-1 text-[14px] font-medium shadow-[0_1px_0.5px_rgba(11,20,26,0.13)]" style={{ background: "var(--wa-ele)", color: "var(--wa-meta)" }}>Hoje</span>
           </div>
           {rotuloOrigem && (
@@ -744,7 +778,11 @@ const AssistenteHefisto = forwardRef(function AssistenteHefisto({ unidadeId, uni
             </div>
           )}
 
-          {vazio && (
+          {vazio && ehNico && (
+            <NicoBoasVindas unidadeId={unidadeId} quem={quem} bateponto={bateponto} onPonto={() => router.push("/dashboard/rh/ponto")}
+              onEscolher={(q) => { gravarQuemUsa(unidadeId, q); setQuem(q); }} />
+          )}
+          {vazio && !ehNico && (
             <div className="space-y-2 px-3 pt-1 sm:px-[6%]">
               <section className="w-full rounded-3xl border p-4 text-white sm:max-w-[640px]" style={{ background: "linear-gradient(160deg, rgba(62,125,214,0.22), rgba(11,36,86,0.35))", borderColor: "rgba(255,255,255,0.10)" }}>
                 <div className="flex items-center gap-3">
@@ -790,8 +828,8 @@ const AssistenteHefisto = forwardRef(function AssistenteHefisto({ unidadeId, uni
         </div>
       </div>
 
-      {/* campo de mensagem */}
-      <div className="shrink-0 border-t px-2 pt-1.5 backdrop-blur-md" style={{ background: "var(--wa-barra)", borderColor: "var(--wa-linha)", paddingBottom: "max(8px, env(safe-area-inset-bottom, 0px))" }}>
+      {/* campo de mensagem (no Nico, só depois de escolher a área e o nome) */}
+      <div className={`${ehNico && !quem ? "hidden " : ""}shrink-0 border-t px-2 pt-1.5 backdrop-blur-md`} style={{ background: "var(--wa-barra)", borderColor: "var(--wa-linha)", paddingBottom: "max(8px, env(safe-area-inset-bottom, 0px))" }}>
         <div className="mx-auto w-full max-w-4xl">
           {respondendo && (
             <div className="mx-1 mb-1 flex items-start gap-2 rounded-lg border-l-4 bg-white px-2.5 py-1.5" style={{ borderColor: "var(--wa-verde)" }}>
@@ -855,12 +893,12 @@ const AssistenteHefisto = forwardRef(function AssistenteHefisto({ unidadeId, uni
                 maxLength={500}
                 onChange={(e) => setTexto(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submeter(); } }}
-                placeholder={respondendo ? "Sua resposta" : ""}
+                placeholder={respondendo ? "Sua resposta" : ehNico ? "Escreva sua pergunta" : ""}
                 aria-label={`Mensagem para o ${nomeAssistente}`}
                 className="mb-[3px] block min-h-[38px] min-w-0 flex-1 resize-none rounded-[20px] border bg-white px-3.5 py-[8px] text-[17px] leading-5 outline-none"
                 style={{ color: "var(--wa-texto)", borderColor: "var(--wa-linha)" }}
               />
-              {texto.trim() || !vozOk ? (
+              {texto.trim() || !vozOk || ehNico ? (
                 <button type="submit" disabled={!texto.trim() || ocupado} aria-label="Enviar" className="mb-[1px] grid h-11 w-11 shrink-0 place-items-center rounded-full text-white transition active:scale-95 disabled:opacity-60" style={{ background: "var(--wa-verde)" }}>
                   <Send size={19} className="translate-x-px" />
                 </button>

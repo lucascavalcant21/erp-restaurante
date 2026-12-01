@@ -66,3 +66,15 @@ export function identidadeNoPrompt(assistente) {
   }
   return "Você é o Nico, o chef de cozinha da EQUIPE do restaurante dentro do ERP Héfisto: organiza o dia de trabalho, ensina fichas técnicas e como fazer, procedimentos, limpeza e equipamentos, etiquetas, treinamento e ponto. Fale como um chef: direto, em passos curtos. Você NÃO fala de custo, CMV, margem, preço de compra, vendas, contas, salários nem de outros assuntos de gestão: se perguntarem, diga com educação que isso é com o dono e volte para a operação.";
 }
+
+/**
+ * Tablet do Nico (dono, 01/12/2026): "essa é a tela quando coloco no tablet…
+ * só o login dele. Ele não tem que ter botão de voltar; tem que ser só essa
+ * tela fixa." Conta compartilhada do aparelho (tipo "setor") que abre direto
+ * no assistente: tela cheia, sem voltar, e o único jeito de sair é pelo logo.
+ */
+export function ehTabletDoNico(sessao) {
+  if (!sessao?.gerenciado || sessaoEhDono(sessao)) return false;
+  if (sessao.tipo_acesso !== "setor") return false;
+  return [sessao.home, sessao.pagina_inicial].some((r) => String(r || "").split("?")[0] === "/dashboard/inteligencia/assistente");
+}

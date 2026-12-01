@@ -24,3 +24,14 @@ test("o Jhon sabe o que o Nico sabe; o Nico não entra na gestão", () => {
   assert.match(identidadeNoPrompt(JHON), /Jhon, o consultor do DONO.*tudo o que o Nico.*sabe.*combina com o Nico/s);
   assert.match(identidadeNoPrompt(NICO), /Nico, o chef de cozinha.*NÃO fala de custo, CMV, margem/s);
 });
+
+test("ehTabletDoNico: só a conta compartilhada que abre no assistente", async () => {
+  const { ehTabletDoNico } = await import("./assistentes.mjs");
+  const base = { gerenciado: true, tipo_acesso: "setor", pagina_inicial: "/dashboard/inteligencia/assistente", permissions: ["dashboard.intelligence.view"] };
+  assert.equal(ehTabletDoNico(base), true);
+  assert.equal(ehTabletDoNico({ ...base, pagina_inicial: "/dashboard/cozinha" }), false);
+  assert.equal(ehTabletDoNico({ ...base, tipo_acesso: "funcionario" }), false);
+  assert.equal(ehTabletDoNico({ ...base, gerenciado: false }), false);
+  assert.equal(ehTabletDoNico({ ...base, permissions: "*" }), false);
+  assert.equal(ehTabletDoNico(null), false);
+});

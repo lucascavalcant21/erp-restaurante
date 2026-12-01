@@ -33,3 +33,16 @@ test("registro: o que, quanto, quem, custo e retrato da receita", () => {
   assert.equal(r.receita_snapshot.itens.length, 2);
   assert.equal(r.chave_operacao, "k1");
 });
+
+test("produzir pelo que tem: 4 L de leite numa receita de 500 ml escala 8 vezes", async () => {
+  const { producaoPeloIngrediente, emGramas } = await import("./producao-calculos.mjs");
+  const leite = { necessario: 0.5, unidade: "L" };
+  assert.equal(producaoPeloIngrediente(leite, 1.06, 4000), 8.48);
+  const queijo = { necessario: 300, unidade: "g" };
+  assert.equal(producaoPeloIngrediente(queijo, 1.06, 1300), 4.593);
+  const arroz = { necessario: 1, unidade: "kg" };
+  assert.equal(producaoPeloIngrediente(arroz, 2.5, 2000), 5);
+  assert.equal(producaoPeloIngrediente(arroz, 2.5, 0), null);
+  assert.equal(producaoPeloIngrediente({ necessario: 0, unidade: "g" }, 1, 10), null);
+  assert.deepEqual(emGramas(1.2, "kg"), { valor: 1200, unidade: "g" });
+});

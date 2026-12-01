@@ -268,10 +268,12 @@ function custoUnitBase(base, todasFichas) {
   return custoTotalDaFicha(base, todasFichas) / (base.rendimento_porcoes || 1);
 }
 
+// Rendimento em gramas ou ml (dono, 01/12/2026: "sempre por grama, nunca por quilo").
 function textoRendimentoPadronizado(ficha) {
   const padrao = rendimentoPadronizado(ficha);
-  const unidade = padrao.unidade === "l" ? "L" : "kg";
-  return `${padrao.valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${unidade}`;
+  if (!(padrao.totalBase > 0)) return `${padrao.valor.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${String(ficha?.rendimento_unidade || "un")}`;
+  const unidade = padrao.unidade === "l" ? "ml" : "g";
+  return `${(padrao.valor * 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${unidade}`;
 }
 
 // Info de peso de uma ficha: peso total produzido (g), custo por kg, peso por
@@ -503,7 +505,10 @@ function FichasRunner() {
   // pizza mostra so o que a propria ficha sabe.
   const [paramsSis, setParamsSis] = useState(PARAMS_PADRAO);
   const [pagina, setPagina] = useState(1);
-  const [porPagina, setPorPagina] = useState(12);
+  // Imprimir pelo cartão (dono, 01/12/2026): só esta ou mais fichas, 2 por folha.
+  const [imprimirDe, setImprimirDe] = useState(null); // { ficha, mais, ids, busca }
+  // 24 por página, fixo (dono, 01/12/2026: "deixa obrigatório 24 por página").
+  const porPagina = 24;
   const [modalImpressao, setModalImpressao] = useState(null);
   // Etapas, equipamentos, alergênicos e armazenamento das fichas que vão para a
   // impressão. Ficam fora da listagem porque só a impressão precisa deles.
@@ -1068,7 +1073,7 @@ function FichasRunner() {
 
   const abrirNova = () => {
     if (!podeEditarFichas) return;
-    setRendMiudo(deptUrl === "bar"); // bar digita o rendimento em ml
+    setRendMiudo(true); // rendimento sempre em g/ml (dono, 01/12/2026: "sempre por grama, nunca por quilo")
     const criandoPreparo = modoFicha === "preparos";
     const categoriaInicial = criandoPreparo
       ? (deptUrl === "bar" ? CATEGORIAS_PREPARO_BAR[0] : CATEGORIAS_PREPARO_COZINHA[0])
@@ -1156,7 +1161,7 @@ function FichasRunner() {
 
   const abrirEditar = (ficha) => {
     if (!podeEditarFichas) return;
-    setRendMiudo(ficha.departamento === "bar"); // bar digita o rendimento em ml
+    setRendMiudo(true); // rendimento sempre em g/ml (dono, 01/12/2026)
     setAutoSoma(false);
     const produtoFicha = produtos.find(x => x.ficha_id === ficha.id || String(x.nome_produto || "").toLowerCase() === String(ficha.nome_receita || "").toLowerCase());
     setForm({
@@ -1932,8 +1937,8 @@ function FichasRunner() {
     imprimirFichas([f]);
   };
 
-  const imprimirFichas = (listaDeFichas) => {
-    const html = montarHtmlFichas(listaDeFichas);
+  const imprimirFichas = (listaDeFichas, opcoes = {}) => {
+    const html = montarHtmlFichas(listaDeFichas, opcoes);
     const win = window.open('', '_blank');
     if(!win) return alert("Habilite pop-ups para imprimir a ficha.");
     win.document.write(comFecharImpressao(html));
@@ -2086,7 +2091,7 @@ function FichasRunner() {
       if (cat === 'sucos') return 'Sucos';
       return 'Preparos';
     };
-    const ehLivro = !!opcoes.livro || listaDeFichas.length >= 6;
+    const ehLivro = !opcoes.duasPorFolha && (!!opcoes.livro || listaDeFichas.length >= 6);
     const lista = [...listaDeFichas];
 
     const dados = lista.map((f) => {
@@ -2429,6 +2434,14 @@ function FichasRunner() {
       });
       // Receita/página maior que a folha? Comprime até caber — nunca vaza.
       conteudoHTML += `<script>addEventListener('load',function(){document.querySelectorAll('.pagina-livro').forEach(function(pg){var c=pg.querySelector('.conteudo-pg');if(!c)return;if(c.scrollHeight>c.clientHeight+4){c.style.zoom=Math.max(0.5,c.clientHeight/c.scrollHeight);}});});<\/script>`;
+    } else if (opcoes.duasPorFolha) {
+      // Duas fichas por folha A4 (dono, 01/12/2026: "quer somente essa ou adicionar
+      // mais fichas? Então daria 2 por página"). Cada metade encolhe para caber.
+      const pares = [];
+      for (let k = 0; k < dados.length; k += 2) pares.push(dados.slice(k, k + 2));
+      conteudoHTML += `<style>.folha2{height:262mm;display:flex;flex-direction:column;justify-content:space-between}.meia{height:128mm;overflow:hidden}.meia .ficha{margin:0}.corte{border-top:1.5px dashed #999;height:0}</style>`;
+      conteudoHTML += pares.map((par, pi) => `<div class="folha2${pi < pares.length - 1 ? " quebra" : ""}">${par.map(x => `<div class="meia"><div class="meia-corpo"><div class="ficha">${x.corpo}</div></div></div>`).join('<div class="corte"></div>')}</div>`).join('');
+      conteudoHTML += `<script>addEventListener('load',function(){document.querySelectorAll('.meia').forEach(function(m){var c=m.querySelector('.meia-corpo');if(c&&c.scrollHeight>m.clientHeight+2){c.style.zoom=Math.max(0.4,m.clientHeight/c.scrollHeight);}});});<\/script>`;
     } else {
       // Ficha(s) avulsa(s): logo da marca no topo de cada folha impressa.
       conteudoHTML += dados.map((x, indice) => `<div class="ficha${dados.length > 1 && indice < dados.length - 1 ? " quebra" : ""}"><div style="display:flex;justify-content:center;margin-bottom:10px">${logoSeldeestrelaSVG(40)}</div>${x.corpo}</div>`).join('');
@@ -2998,13 +3011,15 @@ function FichasRunner() {
                         {!resumo.semReceita && Number(f.rendimento_porcoes) > 0 && <span className="text-[11px] text-hf-text-2">Rende {textoRendimentoPadronizado(f)}</span>}
                         {/* Valor de 1 kg (dono, 28/11/2026) */}
                         {podeVerCustos && (() => { const p = infoPesoFicha(f, fichas); return p && Number.isFinite(p.custoKg) && p.custoKg > 0
-                          ? <span className="text-[12px] font-bold tabular-nums text-hf-text">{fmtBRL(p.custoKg)} <span className="font-medium text-hf-text-2">por {p.liquido ? "litro" : "kg"}</span></span> : null; })()}
+                          ? <span className="text-[12px] font-bold tabular-nums text-hf-text">{fmtBRL(p.custoKg)} <span className="font-medium text-hf-text-2">por {(() => { const u = String(f.rendimento_unidade || "").toLowerCase(); return u === "l" || u === "ml" ? "litro" : u === "kg" || u === "g" ? "kg" : p.liquido ? "litro" : "kg"; })()}</span></span> : null; })()}
                         {statusDaFicha(f) === "inativa" && <span className="text-[11px] text-hf-muted">Inativa</span>}
                       </span>
                     </button>
                     {podeEditarFichas && (
                       // Sem foto, os botões ficam embaixo e o nome usa a largura toda (dono, 28/11/2026).
                       <span className={`absolute flex gap-1.5 ${img ? "right-2 top-2 flex-col" : "bottom-2 right-2 flex-row"}`}>
+                        <button type="button" onClick={() => setImprimirDe({ ficha: f, mais: false, ids: [f.id], busca: "" })} aria-label={`Imprimir ${f.nome_receita}`}
+                          className="grid h-10 w-10 place-items-center rounded-full bg-hf-elevated text-hf-text shadow-sm"><Printer size={16} /></button>
                         <button type="button" onClick={() => abrirEditar(f)} aria-label={`Editar ${f.nome_receita}`}
                           className="grid h-10 w-10 place-items-center rounded-full bg-hf-elevated text-hf-text shadow-sm"><Edit3 size={16} /></button>
                         <button type="button" onClick={() => pedirExclusao([f])} aria-label={`Excluir ${f.nome_receita}`}
@@ -3077,9 +3092,6 @@ function FichasRunner() {
                Mostrando {(pagina - 1) * porPagina + 1} a {Math.min(pagina * porPagina, filtradas.length)} de {filtradas.length} fichas
              </p>
              <div className="flex flex-wrap items-center justify-center gap-2">
-               <select value={porPagina} onChange={e => setPorPagina(Number(e.target.value))} className="rounded-xl border border-line bg-card px-3 py-2 text-xs font-bold text-fg-soft outline-none">
-                 {[8, 12, 24, 48].map(valor => <option key={valor} value={valor}>{valor} por página</option>)}
-               </select>
                <button onClick={() => setPagina(p => Math.max(1, p - 1))} disabled={pagina <= 1} title="Página anterior" className="rounded-xl border border-line p-2 text-slate-900 disabled:opacity-30"><ChevronLeft size={17}/></button>
                <span className="min-w-24 text-center text-xs font-bold text-fg-soft">Página {pagina} de {totalPaginas}</span>
                <button onClick={() => setPagina(p => Math.min(totalPaginas, p + 1))} disabled={pagina >= totalPaginas} title="Próxima página" className="rounded-xl border border-line p-2 text-slate-900 disabled:opacity-30"><ChevronRight size={17}/></button>
@@ -3087,6 +3099,56 @@ function FichasRunner() {
            </div>
          )}
       </main>
+
+      {imprimirDe && (() => {
+        const t = normalizarNome(imprimirDe.busca || "");
+        const outras = fichas.filter(x => x.id !== imprimirDe.ficha.id && statusDaFicha(x) !== "inativa" && (!t || normalizarNome(x.nome_receita).includes(t)))
+          .sort((a, b) => String(a.nome_receita).localeCompare(String(b.nome_receita), "pt-BR")).slice(0, 80);
+        const escolhidas = imprimirDe.ids.map(id => fichas.find(x => x.id === id)).filter(Boolean);
+        const alternar = (id) => setImprimirDe(v => ({ ...v, ids: v.ids.includes(id) ? v.ids.filter(x => x !== id) : [...v.ids, id] }));
+        return (
+          <div role="dialog" aria-modal="true" aria-label="Imprimir ficha" className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setImprimirDe(null)}>
+            <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-3xl bg-hf-surface p-5 sm:rounded-3xl" onClick={e => e.stopPropagation()}>
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[13px] font-medium text-hf-muted">Imprimir ficha</p>
+                  <h3 className="text-[18px] font-semibold text-hf-text">{imprimirDe.ficha.nome_receita}</h3>
+                </div>
+                <button type="button" onClick={() => setImprimirDe(null)} aria-label="Fechar" className="grid h-11 w-11 place-items-center rounded-full text-hf-muted"><X size={20} /></button>
+              </div>
+              {!imprimirDe.mais ? (
+                <div className="grid gap-2">
+                  <button type="button" onClick={() => { imprimirFichas([imprimirDe.ficha]); setImprimirDe(null); }}
+                    className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl bg-hf-menu px-4 text-[16px] font-semibold text-white"><Printer size={18} /> Só esta ficha</button>
+                  <button type="button" onClick={() => setImprimirDe(v => ({ ...v, mais: true }))}
+                    className="flex min-h-[56px] items-center justify-center gap-2 rounded-2xl border border-hf-border px-4 text-[16px] font-semibold text-hf-text"><Plus size={18} /> Adicionar mais fichas (2 por folha)</button>
+                </div>
+              ) : (
+                <>
+                  <label className="mb-2 flex h-11 items-center gap-2 rounded-full border border-hf-border px-4">
+                    <Search size={16} className="text-hf-muted" />
+                    <input value={imprimirDe.busca} onChange={e => setImprimirDe(v => ({ ...v, busca: e.target.value }))} placeholder="Procurar ficha" aria-label="Procurar ficha" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none" />
+                  </label>
+                  <ul className="min-h-0 flex-1 divide-y divide-hf-border overflow-y-auto rounded-2xl border border-hf-border">
+                    {outras.map(x => (
+                      <li key={x.id}>
+                        <label className="flex min-h-[48px] cursor-pointer items-center gap-3 px-4 py-2">
+                          <input type="checkbox" checked={imprimirDe.ids.includes(x.id)} onChange={() => alternar(x.id)} className="h-5 w-5" />
+                          <span className="min-w-0 flex-1 truncate text-[15px] text-hf-text">{x.nome_receita}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  <button type="button" disabled={escolhidas.length < 1} onClick={() => { imprimirFichas(escolhidas, { duasPorFolha: escolhidas.length > 1 }); setImprimirDe(null); }}
+                    className="mt-3 flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-hf-menu px-4 text-[16px] font-semibold text-white disabled:opacity-50">
+                    <Printer size={18} /> Imprimir {escolhidas.length} {escolhidas.length === 1 ? "ficha" : `fichas · ${Math.ceil(escolhidas.length / 2)} folha${Math.ceil(escolhidas.length / 2) > 1 ? "s" : ""}`}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* PRÉVIA E CONFIGURAÇÃO DA IMPRESSÃO / PDF */}
       {modalImpressao && configImpressao && (
@@ -3736,7 +3798,7 @@ function FichasRunner() {
                            )}
                         </div>
                         <div className="flex-1">
-                           <label className="text-xs font-bold text-fg uppercase tracking-widest">{form.produto_pronto || form.so_produto ? "Nome do produto" : "Nome da receita"}</label>
+                           <label className="text-xs font-bold text-fg uppercase tracking-widest">{form.produto_pronto || form.so_produto ? "Nome do produto" : form.eh_base ? "Nome da receita" : form.porcao ? "Nome da porção" : deptUrl === "bar" ? "Nome do drink" : "Nome do prato"}</label>
                            <input type="text" placeholder={form.produto_pronto || form.so_produto ? "Ex: Água com gás 500 ml" : deptUrl === "bar" ? "Ex: Caipirinha de Morango" : "Ex: Arroz branco"} value={form.nome_receita} onChange={e=>setForm({...form, nome_receita: e.target.value})} className="w-full p-4 mt-1 bg-card border border-line rounded-xl font-bold text-slate-800 outline-none focus:border-emerald-500 shadow-sm"/>
                            {form.imagem && <button type="button" onClick={() => setForm({ ...form, imagem: "" })} className="text-2xs font-bold text-rose-500 hover:text-rose-600 mt-1.5">Remover foto</button>}
                         </div>
@@ -3776,7 +3838,26 @@ function FichasRunner() {
                            cerveja não são receituário e não aparecem mais na ficha
                            técnica. Criar por aqui só geraria registro invisível.
                            Esses itens se cadastram no Cardápio e no Estoque. */}
-                     </div> : null /* Ao editar, o cartão "Tipo da ficha" saiu (dono, 28/11/2026: "Tirar isso"). */}
+                     </div> : (
+                       /* Ao editar, o cartão grande saiu (28/11: "Tirar isso"); o tipo volta como
+                          pílulas para trocar (dono, 01/12/2026: "eu que vou selecionar, também posso alterar"). */
+                       <div>
+                         <p className="mb-2 text-xs font-bold uppercase tracking-widest text-fg">Tipo</p>
+                         <div className="flex flex-wrap gap-2">
+                           {[
+                             ["receita", "Receita", form.eh_base, { eh_base: true, produto_pronto: false, so_produto: false, porcao: false, tipo_base: "pre", categoria: categoriasPreparoDisponiveis.includes(form.categoria) ? form.categoria : categoriasPreparoDisponiveis[0] || "" }],
+                             ["prato", deptUrl === "bar" ? "Drink" : "Prato", !form.eh_base && !form.porcao && !form.produto_pronto && !form.so_produto, { eh_base: false, produto_pronto: false, so_produto: false, porcao: false, tipo_base: null, categoria: categoriasPrincipaisDisponiveis.includes(form.categoria) ? form.categoria : "" }],
+                             ...(deptUrl === "bar" ? [] : [["porcao", "Porção", !form.eh_base && !!form.porcao, { eh_base: false, produto_pronto: false, so_produto: false, porcao: true, tipo_base: "porcao", categoria: categoriasPrincipaisDisponiveis.includes(form.categoria) ? form.categoria : "" }]]),
+                           ].map(([id, rot, ativo, mudar]) => (
+                             <button key={id} type="button" aria-pressed={ativo}
+                               onClick={() => { if (!ativo && (id === "receita" || form.eh_base) && !window.confirm(id === "receita" ? "Virar receita? Ela passa a poder entrar em outras fichas e ganha lugar no estoque das bases." : "Deixar de ser receita? Ela sai da lista de receitas e do estoque das bases (o que tiver pronto dela deixa de contar lá). As fichas que já usam esta receita continuam com ela.")) return; setForm({ ...form, ...mudar }); }}
+                               className={`min-h-[44px] rounded-full px-5 text-sm font-bold ${ativo ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`}>
+                               {rot}
+                             </button>
+                           ))}
+                         </div>
+                       </div>
+                     )}
                       {form.produto_pronto && (
                         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                            <label className="text-xs font-bold text-emerald-800 uppercase tracking-widest">Tipo de produto pronto</label>

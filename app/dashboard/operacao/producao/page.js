@@ -16,7 +16,7 @@ import { fetchEstoques, fetchItensEstoque, fetchMovimentosMulti, registrarMovime
 import { Movimentar } from "../../../components/cozinha/EstoqueBases";
 import { historicoDeProducao, nomeSemBase, producaoNoSaldo, textoSaldo } from "../../../lib/estoque-bases.mjs";
 import { X, Maximize, Printer, ClipboardList, Search, CheckCircle2 } from "lucide-react";
-import { dataOperacional, ehEstoqueavel, unidadeProducao, previaProducaoSimples, registroDeProducao } from "../../../lib/producao-calculos.mjs";
+import { dataOperacional, ehEstoqueavel, unidadeProducao, previaProducaoSimples, registroDeProducao, producaoPeloIngrediente, emGramas } from "../../../lib/producao-calculos.mjs";
 import { salvarPlanoProducao } from "../../../lib/memorandos";
 import { casaBusca } from "../../../lib/busca.mjs";
 import CabecalhoTela from "../../../components/ui/CabecalhoTela";
@@ -76,6 +76,10 @@ function ProducaoRunner() {
   const [planoCarregado, setPlanoCarregado] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [previa, setPrevia] = useState(null);
+  // Produzir pelo que tem: ingrediente tocado e quanto tem dele (g/ml).
+  const [tenhoDe, setTenhoDe] = useState(null);
+  const [tenhoValor, setTenhoValor] = useState("");
+  const [baseDoCalculo, setBaseDoCalculo] = useState(null);
   const [erroPrevia, setErroPrevia] = useState("");
   const [carregandoPrevia, setCarregandoPrevia] = useState(false);
   const [erroCarga, setErroCarga] = useState("");
@@ -270,6 +274,7 @@ function ProducaoRunner() {
     try { ultimo = localStorage.getItem(`producao_responsavel_${unidadeAtiva}`) || ""; } catch {}
     setColabSelecionado(planejado?.id || colaboradores.find(item => String(item.id) === String(ultimo))?.id || "");
     setLocalArmazenamento(deptUrl === "bar" ? "Geladeira do Bar" : "Freezer 1");
+    setTenhoDe(null); setTenhoValor(""); setBaseDoCalculo(null);
     setModalProduzir(true);
   };
 
@@ -636,16 +641,16 @@ function ProducaoRunner() {
 
                   {/* Quantidade */}
                   <div className="bg-white p-6 rounded-2xl border border-line">
-                     <label className="text-xs font-bold text-fg uppercase tracking-widest block text-center mb-4">Quantidade produzida ({unidadeProducao(fichaAtual)})</label>
+                     <label className="text-xs font-bold text-fg uppercase tracking-widest block text-center mb-4">Vai render ({unidadeProducao(fichaAtual)})</label>
                      <div className="flex items-center justify-center gap-4">
-                        <button onClick={()=>setQtdProd(p => Math.max(0.001, Number(p)-1))} className="w-14 h-14 rounded-full bg-card border border-line flex items-center justify-center text-3xl font-black text-fg hover:text-slate-800">-</button>
+                        <button onClick={()=>{ setQtdProd(p => Math.max(0.001, Number(p)-1)); setBaseDoCalculo(null); }} className="w-14 h-14 rounded-full bg-card border border-line flex items-center justify-center text-3xl font-black text-fg hover:text-slate-800">-</button>
                         <input 
                            type="number" 
                            value={qtdProd} 
-                           onChange={e=>setQtdProd(e.target.value)} 
+                           onChange={e=>{ setQtdProd(e.target.value); setBaseDoCalculo(null); }} 
                            className="w-24 p-2 text-center text-4xl font-black text-slate-800 bg-transparent outline-none"
                         />
-                        <button onClick={()=>setQtdProd(p => Number(p)+1)} className="w-14 h-14 rounded-full bg-card border border-line flex items-center justify-center text-3xl font-black text-fg hover:text-slate-800">+</button>
+                        <button onClick={()=>{ setQtdProd(p => Number(p)+1); setBaseDoCalculo(null); }} className="w-14 h-14 rounded-full bg-card border border-line flex items-center justify-center text-3xl font-black text-fg hover:text-slate-800">+</button>
                      </div>
                      {/* Pela receita (dono, 28/11/2026: "a quantidade é baseada no
                          rendimento de cada receita"). */}
@@ -655,7 +660,7 @@ function ProducaoRunner() {
                               const v = +(Number(fichaAtual.rendimento_porcoes) * m).toFixed(3);
                               const ativo = Math.abs(Number(String(qtdProd).replace(",", ".")) - v) < 0.0005;
                               return (
-                                 <button key={m} type="button" onClick={() => setQtdProd(String(v))}
+                                 <button key={m} type="button" onClick={() => { setQtdProd(String(v)); setBaseDoCalculo(null); }}
                                     className={`min-h-[52px] rounded-xl border px-1 text-center ${ativo ? "border-hf-menu bg-hf-menu text-white" : "border-line bg-card text-slate-800"}`}>
                                     <b className="block text-sm">{m === 0.5 ? "½" : m} {m > 1 ? "receitas" : "receita"}</b>
                                     <span className="block text-[11px]">{v.toLocaleString("pt-BR")} {unidadeProducao(fichaAtual)}</span>
@@ -673,16 +678,52 @@ function ProducaoRunner() {
                     {previa && (
                       <div className="rounded-xl border border-line">
                         <p className="border-b border-line px-4 py-3 text-base font-black text-slate-900">
-                          {Number(previa.receitas).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} receita(s)
+                          {Number(previa.receitas).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} receita(s) · rende {Number(String(qtdProd).replace(",", ".")).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {unidadeProducao(fichaAtual)}
                         </p>
                         <p className="px-4 pt-3 text-xs font-bold uppercase tracking-wider text-subtle">Ingredientes (com a perda)</p>
+                        {/* Produzir pelo que tem (dono, 01/12/2026): toca no
+                            ingrediente, diz quanto tem, e o resto se ajusta. */}
+                        <p className="px-4 pt-1 text-xs font-semibold text-subtle">Toque num ingrediente para calcular pelo que você tem dele.</p>
+                        {baseDoCalculo && (
+                          <p className="mx-4 mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
+                            Calculado por {baseDoCalculo.nome}: {Number(baseDoCalculo.valor).toLocaleString("pt-BR")} {baseDoCalculo.unidade}
+                          </p>
+                        )}
                         <ul className="divide-y divide-[color:var(--line-soft)] px-4 pb-2">
-                          {previa.itens.map(item => (
-                            <li key={item.chave} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5 text-[17px]">
-                              <span className="font-bold text-fg">{item.nome}</span>
-                              <span className="ml-auto whitespace-nowrap font-black tabular-nums text-fg">{qtdEmGramas(item.necessario, item.unidade)}</span>
-                            </li>
-                          ))}
+                          {previa.itens.map(item => {
+                            const exib = emGramas(item.necessario, item.unidade);
+                            const aberto = tenhoDe === item.chave;
+                            const ehBase = baseDoCalculo?.chave === item.chave;
+                            const aplicar = () => {
+                              const nova = producaoPeloIngrediente(item, qtdProd, tenhoValor);
+                              if (!nova) return alert("Informe quanto você tem, maior que zero.");
+                              setQtdProd(String(nova));
+                              setBaseDoCalculo({ chave: item.chave, nome: item.nome, valor: Number(String(tenhoValor).replace(",", ".")), unidade: exib.unidade });
+                              setTenhoDe(null); setTenhoValor("");
+                            };
+                            return (
+                              <li key={item.chave} className="py-1">
+                                <button type="button" onClick={() => { setTenhoDe(aberto ? null : item.chave); setTenhoValor(""); }}
+                                  className={`flex w-full min-h-11 flex-wrap items-baseline justify-between gap-x-3 rounded-lg px-1 py-1.5 text-left text-[17px] ${ehBase ? "bg-amber-50" : ""}`}>
+                                  <span className="font-bold text-fg">{item.nome}</span>
+                                  <span className="ml-auto whitespace-nowrap font-black tabular-nums text-fg">{qtdEmGramas(item.necessario, item.unidade)}</span>
+                                </button>
+                                {aberto && (
+                                  <div className="mt-1 mb-2 rounded-xl border border-line bg-card p-3">
+                                    <label className="block text-xs font-bold text-fg">Quanto você tem de {item.nome}? ({exib.unidade})</label>
+                                    <div className="mt-2 flex gap-2">
+                                      <input autoFocus type="number" inputMode="decimal" value={tenhoValor}
+                                        onChange={e => setTenhoValor(e.target.value)}
+                                        onKeyDown={e => { if (e.key === "Enter") aplicar(); }}
+                                        placeholder={`Ex.: ${(+exib.valor.toFixed(0) * 2).toLocaleString("pt-BR")}`}
+                                        className="min-w-0 flex-1 rounded-xl border border-line bg-white p-3 text-lg font-black outline-none focus:border-slate-800" />
+                                      <button type="button" onClick={aplicar} className="min-h-11 rounded-xl bg-hf-menu px-4 font-black text-white">Calcular</button>
+                                    </div>
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}

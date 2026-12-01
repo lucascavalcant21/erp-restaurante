@@ -130,3 +130,23 @@ export function registroDeProducao({ unidadeId, ficha, quantidade, colaboradorId
     chave_operacao: chave || null,
   };
 }
+
+// Produzir pelo que tem (dono, 01/12/2026: "eu tenho 4 litros de leite, quanto
+// vou precisar de queijo?"). O consumo é proporcional à quantidade produzida,
+// então basta a regra de três sobre um ingrediente. `tenho` vem em g/ml
+// quando o insumo é kg/L (é como a tela mostra). Devolve a nova quantidade
+// produzida, ou null se não der para calcular.
+export function emGramas(valor, unidade) {
+  const v = Number(valor) || 0; const u = String(unidade || "").toLowerCase();
+  if (u === "kg") return { valor: v * 1000, unidade: "g" };
+  if (u === "l") return { valor: v * 1000, unidade: "ml" };
+  return { valor: v, unidade: u || "un" };
+}
+
+export function producaoPeloIngrediente(item, quantidadeAtual, tenho) {
+  const atual = n(quantidadeAtual); const t = n(tenho);
+  if (!item || !(atual > 0) || !(t > 0)) return null;
+  const precisa = emGramas(item.necessario, item.unidade).valor;
+  if (!(precisa > 0)) return null;
+  return Math.round((atual * t / precisa) * 1000) / 1000;
+}

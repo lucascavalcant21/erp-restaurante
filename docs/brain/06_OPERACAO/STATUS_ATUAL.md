@@ -2,6 +2,17 @@
 
 _Atualizado em 08/10/2026 pela sessão da Missão 000. O bloco "Agente autônomo" no fim é regenerado pelo runner._
 
+## 01/12/2026 — Pedidos do dono do dia (PRs #356–#368, todos em produção)
+
+- Planejamento da semana; produção do dia com histórico; estoque de bases redesenhado; tablet do Nico (só equipe fixa do setor).
+- Compras por setor (lista → "O que comprar" → compra oficial); etiquetas em lista; CMV pelo consumo a partir de 01/12.
+- Fichas: Receitas / Pratos (Drinks) / Porções, troca de tipo ao editar, impressão 2 por folha, rendimento em g/ml.
+- Produção: "calcular pelo que tem" de um ingrediente; **fila do dia** (escolhe na Produção do dia, produz no Estoque de bases). A fila mora em `memorandos_operacao` (a RPC `salvar_plano_producao` **não existe** no banco).
+- Precificação: abas por tipo, receita pelo peso (`params.precos_receita_peso`), Balcão (Pix) com imposto e Balcão (Dinheiro) sem nada, linhas dos canais clicáveis.
+- Custo por dia: Restaurante / Delivery / Eventos e Cozinha / Bar / Salão; "vender R$ X/dia para pagar" cada pessoa (ESTIMATIVA).
+- Evidência: TESTADO LOCAL (testes + build + Playwright com dados simulados); deploys READY sem erro de execução. Fluxos com escrita NÃO VALIDADOS no banco real.
+- Achados para o dono: CMO salvo desatualizado (Pizza do Lucro → salvar), encargos 0%, faltam contas (internet, contador, pró-labore); Delivery e Eventos sem custos cadastrados no Financeiro.
+
 ## 24/11/2026 — Um sistema só (BLQ-024)
 
 - O código do novo sistema (`hefisto-teste`) roda no **app.hefisto.com.br** sobre o **banco do restaurante** (PR #287, deploy `dpl_79qpaEg27W7Mi9Yk1aRvtpNXH1vF`). RH, ponto, fichas e demais dados ficaram onde estavam.

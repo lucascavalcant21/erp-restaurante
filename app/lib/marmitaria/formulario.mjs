@@ -32,12 +32,13 @@ export function quantidadeParaTela(qtd, unidadeCadastro) {
 
 export function formDaMarmita(m, ctx) {
   if (!m) {
-    return { id: novaChave(), novo: true, codigo: "", nome: "", descricao: "", foto: "", categoria: "", tamanho: "M", peso: "", ativo: true, preco: "",
+    return { id: novaChave(), novo: true, codigo: "", nome: "", descricao: "", foto: "", categoria: "", tamanho: "M", peso: "", ativo: true, preco: "", porcao: false,
       itens: [], embalagens: [], precos: {} };
   }
   return {
     id: m.id, novo: false, codigo: m.codigo || "", nome: m.nome_receita || "", descricao: m.descricao_comercial || m.descricao || "",
     foto: m.imagem || "", categoria: m.categoria || "", tamanho: m.tamanho_marmita || "M", peso: texto(m.peso_final_g), ativo: m.ativo !== false,
+    porcao: m.tipo_base === "porcao",
     // campos que a tela não mostra, mas o salvar regrava: voltam iguais (dono, 17/11/2026: "mudar uma coisa não apaga o que já está lá")
     validade_dias: m.validade_dias ?? null,
     preco: texto(m.preco_venda),

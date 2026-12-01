@@ -31,6 +31,7 @@ import { casaBusca } from "../../../lib/busca.mjs";
 import { tipoNoBar, ROTULO_NO_BAR } from "../../../lib/ficha-calculos.mjs";
 import { supabase, isSupabaseReady } from "../../../lib/supabase";
 import { ehPorcao } from "../../../lib/ficha-modos.mjs";
+import { comBalcaoDinheiro, normalizarCanal } from "../../../lib/marmitaria/nucleo.mjs";
 import { fichaDaReceitaPorPeso, precoDaQuantidade, comPrecoDaReceita, textoPeso, unidadeDaReceita } from "../../../lib/preco-receita-peso.mjs";
 import { centavos, compararCanais, precoParaMesmaSobra, regrasDoCanalDelivery, regrasDoSalao, textoReais } from "../../../lib/financeiro/motor/index.mjs";
 
@@ -187,14 +188,7 @@ function Precificacao() {
           </button>
         ))}
       </div>
-      {categoria !== "receitas" && <div className="grid grid-cols-3 gap-2">
-        {[["todos", "Todos"], ["sem_preco", "Sem preço"], ["cmv_alto", "CMV alto"]].map(([id, rot]) => (
-          <button key={id} type="button" onClick={() => setFiltro(id)} aria-pressed={filtro === id}
-            className={`min-h-[40px] rounded-full px-2 text-sm font-semibold ${filtro === id ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`}>
-            {rot} <span className="opacity-60">({contagem[id]})</span>
-          </button>
-        ))}
-      </div>}
+      {/* Sem os filtros Todos / Sem preço / CMV alto (dono, 01/12/2026). */}
 
       {erro && <p role="alert" className="rounded-2xl bg-hf-elevated px-4 py-2 text-sm font-bold text-hf-danger">{erro}</p>}
       {carregando ? (
@@ -443,7 +437,9 @@ function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, on
   const precoDoCanal = (id) => (Number(fixos[id]) > 0 ? Number(fixos[id]) : precoAtual);
   const canais = [
     { ...regrasDoSalao({ taxaCartaoPct: params.taxa_cartao_pct, impostoPct: params.imposto_pct }), precoAtualC: centavos(precoAtual) },
-    ...apps.canais.map((c) => { const rc = regrasDoCanalDelivery(c, apps.tributosPct); return { ...rc, nome: c.ativo === false ? `${rc.nome} (desligado no Delivery)` : rc.nome, precoAtualC: centavos(precoDoCanal(rc.id)) }; }),
+    // Balcão do restaurante (dono, 01/12/2026): o Pix paga o imposto da casa
+    // e a taxa do Pix; o Dinheiro não paga nada. Os apps usam o imposto do Delivery.
+    ...comBalcaoDinheiro(apps.canais.map(normalizarCanal)).map((c) => { const rc = regrasDoCanalDelivery(c, /^balcao/.test(c.id) ? (Number(params.imposto_pct) || apps.tributosPct) : apps.tributosPct); return { ...rc, nome: c.ativo === false ? `${rc.nome} (desligado no Delivery)` : rc.nome, precoAtualC: centavos(precoDoCanal(rc.id)) }; }),
   ];
   const porId = Object.fromEntries(canais.map((c) => [c.id, c]));
   const gravarPreco = async (id, valor) => {
@@ -570,6 +566,8 @@ function TaxasDaCasa({ params, aberto, setAberto, podeEditar, unidadeId, onSalvo
     setSalvando(false);
     if (r?.error) { setMsg(`Não salvou: ${r.error}`); return; }
     onSalvo(novo); setMsg("Salvo");
+    // Salvou: recolhe (dono, 01/12/2026).
+    setAberto(false);
   };
   return (
     <section className="rounded-2xl border border-hf-border bg-hf-surface">

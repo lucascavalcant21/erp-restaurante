@@ -21,8 +21,10 @@ const n = (v) => (v === null || v === undefined || v === "" ? 0 : Number(v) || 0
  * - taxa fixa por pedido e entrega paga pela loja, divididas pelos itens do pedido;
  * - com "usar fatura": ofertas e taxas observadas na fatura (HIPÓTESE do período).
  */
-export function regrasDoCanalDelivery(canalBruto, tributosPct = 0) {
+export function regrasDoCanalDelivery(canalBruto, tributosPctBruto = 0) {
   const c = normalizarCanal(canalBruto);
+  // Balcão (Dinheiro): sem imposto e sem taxa (dono, 01/12/2026).
+  const tributosPct = c.sem_tributos ? 0 : tributosPctBruto;
   // Taxa média do extrato (dono, 28/11/2026: "tem que ter sempre uma média"):
   // quando existe, é tudo o que o app leva (comissão, pagamento, entrega e
   // promoção), em % do preço. Não soma as taxas separadas de novo.

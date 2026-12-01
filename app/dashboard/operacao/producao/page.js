@@ -14,6 +14,9 @@ import { fetchMemorandoOperacao } from "../../../lib/memorandos";
 import { fetchProdutos } from "../../../lib/vendas";
 import { fetchEstoques, fetchItensEstoque, fetchMovimentosMulti, registrarMovimentoMulti } from "../../../lib/estoques-multiplos";
 import { Movimentar } from "../../../components/cozinha/EstoqueBases";
+import RegistrarProducao from "../../../components/cozinha/RegistrarProducao";
+import { comItemNaFila, marcarProduzido, itensDaFila } from "../../../lib/fila-producao.mjs";
+import { fetchFilaProducao, alterarFilaProducao } from "../../../lib/fila-producao-dados";
 import { historicoDeProducao, nomeSemBase, producaoNoSaldo, textoSaldo } from "../../../lib/estoque-bases.mjs";
 import { X, Maximize, Printer, ClipboardList, Search, CheckCircle2 } from "lucide-react";
 import { dataOperacional, ehEstoqueavel, unidadeProducao, previaProducaoSimples, registroDeProducao, producaoPeloIngrediente, emGramas } from "../../../lib/producao-calculos.mjs";
@@ -265,67 +268,24 @@ function ProducaoRunner() {
 
   const abrirProduzir = (ficha) => {
     setFichaAtual(ficha);
-    setQtdProd(String(Number(plano[ficha.id]?.qtd) || Number(ficha.rendimento_porcoes) || 1));
-    chaveProducao.current = crypto.randomUUID();
-    setPrevia(null);
-    const responsavelPlanejado = plano[ficha.id]?.resp;
-    const planejado = colaboradores.find(item => item.nome === responsavelPlanejado);
-    let ultimo = "";
-    try { ultimo = localStorage.getItem(`producao_responsavel_${unidadeAtiva}`) || ""; } catch {}
-    setColabSelecionado(planejado?.id || colaboradores.find(item => String(item.id) === String(ultimo))?.id || "");
-    setLocalArmazenamento(deptUrl === "bar" ? "Geladeira do Bar" : "Freezer 1");
-    setTenhoDe(null); setTenhoValor(""); setBaseDoCalculo(null);
     setModalProduzir(true);
   };
 
-  // Prévia do consumo calculada aqui, pela mesma conta das fichas (perda do
-  // ingrediente, subfichas). É conferência: não trava por saldo de estoque.
-  useEffect(() => {
-    if (!modalProduzir || !fichaAtual || !(Number(String(qtdProd).replace(",", ".")) > 0)) { setPrevia(null); setErroPrevia(""); return; }
-    const p = previaProducaoSimples(fichaAtual, qtdProd, fichas);
-    setPrevia(p.erros.length ? null : p);
-    setErroPrevia(p.erros.join(" "));
-    setCarregandoPrevia(false);
-  }, [modalProduzir, fichaAtual, qtdProd, fichas]);
-
-  const handleConfirmar = async () => {
-    if (travaConfirmacao.current) return;
-    if (!colabSelecionado) return alert("Selecione quem está produzindo.");
-    const numQtd = Number(String(qtdProd).replace(",", "."));
-    if (!Number.isFinite(numQtd) || numQtd <= 0) return alert("Informe uma quantidade maior que zero.");
-    if (!previa) return alert(erroPrevia || "A ficha tem um problema que impede calcular a produção.");
-    travaConfirmacao.current = true; setSalvando(true);
-    try {
-      const res = await registrarProducaoSimples(registroDeProducao({
-        unidadeId: unidadeAtiva, ficha: fichaAtual, quantidade: numQtd, colaboradorId: colabSelecionado,
-        previa, departamento: deptUrl, localArmazenamento, chave: chaveProducao.current,
-      }));
-      if (res.error) return alert("Produção não registrada: " + res.error);
-      // O que foi produzido entra no "Pronto para usar" (estoque das bases),
-      // pelo motor do estoque. Sem item espelho ou com unidade que não
-      // conversa, a produção fica registrada e o aviso diz o que faltou.
-      const espelho = itensPreparo.find(item => String(item.ficha_tecnica_id || "") === String(fichaAtual.id));
-      const noSaldo = espelho ? producaoNoSaldo(numQtd, unidadeProducao(fichaAtual), espelho.unidade_medida) : null;
-      let entrouPronto = "";
-      if (espelho && noSaldo) {
-        const quem = colaboradores.find(c => String(c.id) === String(colabSelecionado))?.nome || "";
-        const mov = await registrarMovimentoMulti({
-          unidadeId: unidadeAtiva, estoqueId: espelho.estoque_id, insumoId: espelho.insumo_id, tipo: "entrada", quantidade: noSaldo,
-          motivo: "producao", origem: "producao", chave: `${chaveProducao.current}-pronto`,
-          observacao: `Produção do dia${quem ? ` (${quem})` : ""}`, usuarioNome: sessao?.nome || "",
-          quantidadeInformada: numQtd, unidadeInformada: unidadeProducao(fichaAtual),
-        });
-        entrouPronto = mov?.error ? ` Não entrou no Pronto para usar: ${mov.error}` : " Já está no Pronto para usar.";
-      } else {
-        entrouPronto = espelho ? " Não entrou no Pronto para usar: a unidade da receita não bate com a do estoque." : " Esta receita não tem lugar no Pronto para usar.";
-      }
-      setAviso(`Produção registrada: ${textoSaldo(numQtd, unidadeProducao(fichaAtual))} de ${nomeSemBase(fichaAtual.nome_receita)}.${entrouPronto}`);
-      setTimeout(() => setAviso(""), 7000);
-      try { localStorage.setItem(`producao_responsavel_${unidadeAtiva}`, String(colabSelecionado)); } catch {}
-      setModalProduzir(false);
-      await carregar(true);
-    } catch (e) { alert("Não foi possível confirmar: " + e.message + ". Confira o histórico antes de iniciar outra produção."); }
-    finally { travaConfirmacao.current = false; setSalvando(false); }
+  // Fila de produção do dia (dono, 01/12/2026): aqui se escolhe o que
+  // produzir; no Estoque de bases a equipe vai produzindo e marcando.
+  const [fila, setFila] = useState({});
+  const [erroFila, setErroFila] = useState("");
+  const recarregarFila = async () => {
+    const r = await fetchFilaProducao(unidadeAtiva, dataOperacional());
+    setErroFila(r.error || "");
+    setFila(r.data[deptUrl === "bar" ? "bar" : "cozinha"] || {});
+  };
+  useEffect(() => { if (unidadeAtiva) recarregarFila(); }, [unidadeAtiva, deptUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mudarFila = async (alterar) => {
+    setFila((p) => alterar(p));
+    const r = await alterarFilaProducao(unidadeAtiva, dataOperacional(), deptUrl, alterar);
+    if (r.error) { setErroFila(`A fila não foi salva: ${r.error}`); await recarregarFila(); return; }
+    setErroFila(""); setFila(r.data || {});
   };
 
   const salvarPlanejamento = async () => {
@@ -368,49 +328,6 @@ function ProducaoRunner() {
       {/* Tela limpa (dono, 28/11/2026: "deixe mais limpa, simples, que eu consiga
           visualizar tudo assim que eu entrar"): a data do plano fica no
           planejador; os 4 passos explicativos saíram. */}
-      {/* MEMORANDO DE HOJE: o que a gerência planejou para este setor */}
-      {(() => {
-         if (!memoHoje) return null;
-         const setorChave = deptUrl === "bar" ? "bar" : "cozinha";
-         const plano = memoHoje[setorChave] || {};
-         const itens = Object.entries(plano)
-            .map(([fichaId, dados]) => ({ ficha: fichas.find(f => String(f.id) === String(fichaId)), ...dados }))
-            .filter(item => item.ficha && Number(item.qtd) > 0);
-         if (!itens.length) return null;
-         return (
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 mt-6">
-               <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 p-4 sm:p-5">
-                  <div className="flex items-center justify-between gap-3 mb-3">
-                     <div>
-                        <p className="text-2xs font-bold uppercase tracking-widest text-accent">Produção planejada para hoje</p>
-                        <p className="text-sm font-bold text-slate-900">{itens.length} preparação(ões) no memorando de {deptUrl === "bar" ? "Bar" : "Cozinha"}</p>
-                     </div>
-                     <button onClick={() => router.push("/dashboard/operacao/producao/memorando")}
-                        className="shrink-0 rounded-xl border border-emerald-300 bg-card px-3 py-2 text-xs font-bold text-accent-strong hover:bg-accent-soft">
-                        Abrir memorando
-                     </button>
-                  </div>
-                  <div className="space-y-2">
-                     {itens.map((item, i) => (
-                        <div key={i} className="flex items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-card px-3 py-2.5">
-                           <div className="min-w-0">
-                              <p className="text-[15px] font-black text-slate-800 truncate">{item.ficha.nome_receita}</p>
-                              {(item.responsavel || item.observacao) && (
-                                 <p className="text-xs font-bold text-fg truncate">
-                                    {item.responsavel || ""}{item.responsavel && item.observacao ? " · " : ""}{item.observacao || ""}
-                                 </p>
-                              )}
-                           </div>
-                           <span className="shrink-0 rounded-lg bg-accent px-2.5 py-1 text-sm font-black text-accent-fg">
-                              {Number(item.qtd).toLocaleString("pt-BR")} porções
-                           </span>
-                        </div>
-                     ))}
-                  </div>
-               </div>
-            </div>
-         );
-      })()}
 
       <section className="mx-auto mt-4 max-w-5xl space-y-3 px-4 sm:px-6">
          {/* Pronto para usar (dono, 01/12/2026): lista simples, quantidade grande
@@ -451,33 +368,25 @@ function ProducaoRunner() {
             </div>
          )}
 
-         {/* Plano do dia, se houver */}
-         {itensPlanejados.length > 0 && (
-            <div className="rounded-2xl border border-hf-border bg-hf-surface p-3">
-               <div className="mb-2 flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-hf-text">Para produzir hoje</h2>
-
-               </div>
-               <ul className="divide-y divide-hf-border">
-                  {itensPlanejados.map(item => (
-                     <li key={item.ficha.id} className="flex items-center justify-between gap-2 py-2">
-                        <span className="min-w-0 truncate text-sm font-semibold text-hf-text">{item.ficha.nome_receita}</span>
-                        <span className="flex shrink-0 items-center gap-2">
-                           <b className="text-sm tabular-nums text-hf-text">{Number(String(item.qtd).replace(",", ".")).toLocaleString("pt-BR")} {unidadeProducao(item.ficha)}</b>
-                           <button onClick={() => abrirProduzir(item.ficha)} className="min-h-[36px] rounded-full bg-hf-menu px-3 text-xs font-bold text-white">Produzir</button>
-                        </span>
-                     </li>
-                  ))}
-               </ul>
-            </div>
-         )}
       </section>
 
       {/* Receitas: busca + lista compacta, cada uma com o rendimento */}
       <div className="mx-auto mt-4 max-w-5xl px-4 sm:px-6">
          <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-base font-black text-hf-text">Produzir</h2>
+            <h2 className="text-base font-black text-hf-text">O que produzir hoje</h2>
+            <a href={`/dashboard/operacao/estoque-bases?dept=${deptUrl}`} className="min-h-[40px] content-center text-[13px] font-semibold text-hf-text-2 underline">Ir produzir →</a>
          </div>
+         <p className="mb-2 text-[13px] text-hf-muted">Toque nas receitas para pôr na lista de hoje. A equipe produz no Estoque de bases e vai marcando o que já fez.</p>
+         {erroFila && <p role="alert" className="mb-2 rounded-xl bg-hf-elevated px-3 py-2 text-sm font-bold text-hf-danger">{erroFila}</p>}
+         {(() => {
+            const { faltam, feitos } = itensDaFila(fila, fichas);
+            if (!faltam.length && !feitos.length) return null;
+            return (
+               <p className="mb-2 rounded-xl bg-hf-elevated px-3 py-2 text-[13px] font-semibold text-hf-text">
+                  Na lista de hoje: {faltam.length} para produzir{feitos.length ? ` · ${feitos.length} já ${feitos.length === 1 ? "feita" : "feitas"}` : ""}
+               </p>
+            );
+         })()}
          <label className="relative mb-2 block"><Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-hf-muted"/><input value={buscaFicha} onChange={e => setBuscaFicha(e.target.value)} placeholder="Buscar receita" className="h-12 w-full rounded-xl border border-hf-border bg-hf-surface pl-10 pr-4 text-base outline-none focus:border-hf-accent"/></label>
 
          {loading ? (
@@ -496,18 +405,26 @@ function ProducaoRunner() {
                {fichasFiltradas.map(f => {
                   const rend = Number(f.rendimento_porcoes) || 0;
                   return (
-                     <li key={f.id}>
-                        <button onClick={() => abrirProduzir(f)} className="flex min-h-[60px] w-full items-center gap-3 px-3 py-2 text-left hover:bg-hf-elevated">
-                           <span className="min-w-0 flex-1">
+                     <li key={f.id} className={fila[f.id] ? "bg-hf-elevated" : ""}>
+                        <div className="flex min-h-[60px] w-full items-center gap-3 px-3 py-2">
+                           <button type="button" onClick={() => mudarFila((p) => p[f.id] && !p[f.id].feito ? comItemNaFila(p, f.id, 0) : comItemNaFila(p, f.id, rend || 1))} className="min-w-0 flex-1 text-left">
                               <span className="block truncate text-[15px] font-semibold text-hf-text">{f.nome_receita}</span>
                               <span className="block truncate text-xs text-hf-muted">
-                                 {rend > 0 ? `Rende ${rend.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${unidadeProducao(f)} por receita` : "Rendimento não informado"} · {f.fichas_ingredientes?.length || 0} ingredientes
+                                 {fila[f.id]?.feito ? `Já produzido hoje${fila[f.id].quem ? ` por ${fila[f.id].quem}` : ""}` : rend > 0 ? `Rende ${rend.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${unidadeProducao(f)} por receita` : "Rendimento não informado"}
                               </span>
-                           </span>
-                           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-hf-menu px-3 py-2 text-xs font-bold text-white">
-                              Produzir
-                           </span>
-                        </button>
+                           </button>
+                           {fila[f.id] && !fila[f.id].feito ? (
+                              <span className="flex shrink-0 items-center gap-1">
+                                 <button type="button" aria-label={`Menos ${f.nome_receita}`} onClick={() => mudarFila((p) => comItemNaFila(p, f.id, Math.max(0, (Number(p[f.id]?.qtd) || 0) - (rend || 1))))} className="grid h-10 w-10 place-items-center rounded-full border border-hf-border bg-hf-surface text-lg font-bold">−</button>
+                                 <span className="min-w-[64px] text-center text-sm font-bold tabular-nums text-hf-text">{Number(fila[f.id].qtd).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {unidadeProducao(f)}</span>
+                                 <button type="button" aria-label={`Mais ${f.nome_receita}`} onClick={() => mudarFila((p) => comItemNaFila(p, f.id, (Number(p[f.id]?.qtd) || 0) + (rend || 1)))} className="grid h-10 w-10 place-items-center rounded-full border border-hf-border bg-hf-surface text-lg font-bold">+</button>
+                              </span>
+                           ) : fila[f.id]?.feito ? (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-hf-success/10 px-3 py-2 text-xs font-bold text-hf-success"><CheckCircle2 size={14} /> Feito</span>
+                           ) : (
+                              <button type="button" onClick={() => mudarFila((p) => comItemNaFila(p, f.id, rend || 1))} className="shrink-0 rounded-full bg-hf-menu px-3 py-2 text-xs font-bold text-white">+ Pôr na lista</button>
+                           )}
+                        </div>
                      </li>
                   );
                })}
@@ -607,151 +524,19 @@ function ProducaoRunner() {
       )}
 
       {modalProduzir && fichaAtual && (
-         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-            <div className="bg-card rounded-[32px] w-full max-w-lg p-5 sm:p-8 max-h-[calc(100dvh-1rem)] overflow-y-auto shadow-2xl animate-in zoom-in-95">
-               <div className="flex justify-between items-center mb-6">
-                  <div>
-                     <h2 className="font-black text-2xl text-slate-800">Registrar Produção</h2>
-                     <p className="text-sm font-bold text-fg mt-1">{fichaAtual.nome_receita}</p>
-                  </div>
-                  <button onClick={() => setModalProduzir(false)} className="w-10 h-10 bg-card rounded-full flex items-center justify-center text-fg hover:bg-slate-200"><X size={20}/></button>
-               </div>
-
-               <div className="space-y-6">
-                  {/* Quem fez? */}
-                  <div>
-                     <label className="text-xs font-bold text-fg uppercase tracking-widest block mb-2">Quem está preparando?</label>
-                     <select value={colabSelecionado} onChange={e=>setColabSelecionado(e.target.value)} className="w-full p-4 bg-white border border-line rounded-xl font-bold text-fg-soft outline-none focus:border-slate-800">
-                        <option value="">-- Selecione seu nome --</option>
-                        {/* Só quem é do setor (dono, 01/12/2026). */}
-                        {equipeDoSetor(colaboradores, deptUrl).map(c => <option key={c.id} value={c.id}>{c.nome} ({String(c.cargo || "").trim()})</option>)}
-                     </select>
-                  </div>
-
-                  {fichaAtual.eh_base && <div>
-                     <label className="text-xs font-bold text-fg uppercase tracking-widest block mb-2">Onde será guardado?</label>
-                     <div className="grid grid-cols-2 gap-2 mb-2">
-                        {(isBar ? ["Geladeira do Bar", "Prateleira do Bar", "Freezer do Bar", "Câmara fria"] : ["Freezer 1", "Freezer 2", "Geladeira", "Câmara fria"]).map(local => (
-                           <button type="button" key={local} onClick={() => setLocalArmazenamento(local)} className={`min-h-11 rounded-xl border px-3 text-sm font-black ${localArmazenamento === local ? "border-amber-600 bg-amber-600 text-white" : "border-line bg-card text-slate-900"}`}>{local}</button>
-                        ))}
-                     </div>
-                     <input value={localArmazenamento} onChange={e => setLocalArmazenamento(e.target.value)} placeholder={isBar ? "Ex.: Geladeira dos xaropes" : "Ex.: Freezer 3"} className="w-full p-4 bg-white border border-line rounded-xl font-bold text-fg-soft outline-none focus:border-amber-600" />
-                     <p className="mt-2 text-xs font-semibold text-amber-700">O local será registrado junto à produção e ao item de estoque.</p>
-                  </div>}
-
-                  {/* Quantidade */}
-                  <div className="bg-white p-6 rounded-2xl border border-line">
-                     <label className="text-xs font-bold text-fg uppercase tracking-widest block text-center mb-4">Vai render ({unidadeProducao(fichaAtual)})</label>
-                     <div className="flex items-center justify-center gap-4">
-                        <button onClick={()=>{ setQtdProd(p => Math.max(0.001, Number(p)-1)); setBaseDoCalculo(null); }} className="w-14 h-14 rounded-full bg-card border border-line flex items-center justify-center text-3xl font-black text-fg hover:text-slate-800">-</button>
-                        <input 
-                           type="number" 
-                           value={qtdProd} 
-                           onChange={e=>{ setQtdProd(e.target.value); setBaseDoCalculo(null); }} 
-                           className="w-24 p-2 text-center text-4xl font-black text-slate-800 bg-transparent outline-none"
-                        />
-                        <button onClick={()=>{ setQtdProd(p => Number(p)+1); setBaseDoCalculo(null); }} className="w-14 h-14 rounded-full bg-card border border-line flex items-center justify-center text-3xl font-black text-fg hover:text-slate-800">+</button>
-                     </div>
-                     {/* Pela receita (dono, 28/11/2026: "a quantidade é baseada no
-                         rendimento de cada receita"). */}
-                     {Number(fichaAtual.rendimento_porcoes) > 0 && (
-                        <div className="mt-4 grid grid-cols-4 gap-2">
-                           {[0.5, 1, 2, 3].map(m => {
-                              const v = +(Number(fichaAtual.rendimento_porcoes) * m).toFixed(3);
-                              const ativo = Math.abs(Number(String(qtdProd).replace(",", ".")) - v) < 0.0005;
-                              return (
-                                 <button key={m} type="button" onClick={() => { setQtdProd(String(v)); setBaseDoCalculo(null); }}
-                                    className={`min-h-[52px] rounded-xl border px-1 text-center ${ativo ? "border-hf-menu bg-hf-menu text-white" : "border-line bg-card text-slate-800"}`}>
-                                    <b className="block text-sm">{m === 0.5 ? "½" : m} {m > 1 ? "receitas" : "receita"}</b>
-                                    <span className="block text-[11px]">{v.toLocaleString("pt-BR")} {unidadeProducao(fichaAtual)}</span>
-                                 </button>
-                              );
-                           })}
-                        </div>
-                     )}
-                  </div>
-
-                  {/* Sem custo e sem valor da receita aqui (dono, 01/12/2026): só a
-                      quantidade e os ingredientes em g ou ml. */}
-                  <div className="space-y-2 text-sm" aria-live="polite">
-                    {erroPrevia && <p role="alert" className="text-red-700 font-bold">{erroPrevia}</p>}
-                    {previa && (
-                      <div className="rounded-xl border border-line">
-                        <p className="border-b border-line px-4 py-3 text-base font-black text-slate-900">
-                          {Number(previa.receitas).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} receita(s) · rende {Number(String(qtdProd).replace(",", ".")).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} {unidadeProducao(fichaAtual)}
-                        </p>
-                        <p className="px-4 pt-3 text-xs font-bold uppercase tracking-wider text-subtle">Ingredientes (com a perda)</p>
-                        {/* Produzir pelo que tem (dono, 01/12/2026): toca no
-                            ingrediente, diz quanto tem, e o resto se ajusta. */}
-                        <p className="px-4 pt-1 text-xs font-semibold text-subtle">Toque num ingrediente para calcular pelo que você tem dele.</p>
-                        {baseDoCalculo && (
-                          <p className="mx-4 mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
-                            Calculado por {baseDoCalculo.nome}: {Number(baseDoCalculo.valor).toLocaleString("pt-BR")} {baseDoCalculo.unidade}
-                          </p>
-                        )}
-                        <ul className="divide-y divide-[color:var(--line-soft)] px-4 pb-2">
-                          {previa.itens.map(item => {
-                            const exib = emGramas(item.necessario, item.unidade);
-                            const aberto = tenhoDe === item.chave;
-                            const ehBase = baseDoCalculo?.chave === item.chave;
-                            const aplicar = () => {
-                              const nova = producaoPeloIngrediente(item, qtdProd, tenhoValor);
-                              if (!nova) return alert("Informe quanto você tem, maior que zero.");
-                              setQtdProd(String(nova));
-                              setBaseDoCalculo({ chave: item.chave, nome: item.nome, valor: Number(String(tenhoValor).replace(",", ".")), unidade: exib.unidade });
-                              setTenhoDe(null); setTenhoValor("");
-                            };
-                            return (
-                              <li key={item.chave} className="py-1">
-                                <button type="button" onClick={() => { setTenhoDe(aberto ? null : item.chave); setTenhoValor(""); }}
-                                  className={`flex w-full min-h-11 flex-wrap items-baseline justify-between gap-x-3 rounded-lg px-1 py-1.5 text-left text-[17px] ${ehBase ? "bg-amber-50" : ""}`}>
-                                  <span className="font-bold text-fg">{item.nome}</span>
-                                  <span className="ml-auto whitespace-nowrap font-black tabular-nums text-fg">{qtdEmGramas(item.necessario, item.unidade)}</span>
-                                </button>
-                                {aberto && (
-                                  <div className="mt-1 mb-2 rounded-xl border border-line bg-card p-3">
-                                    <label className="block text-xs font-bold text-fg">Quanto você tem de {item.nome}? ({exib.unidade})</label>
-                                    <div className="mt-2 flex gap-2">
-                                      <input autoFocus type="number" inputMode="decimal" value={tenhoValor}
-                                        onChange={e => setTenhoValor(e.target.value)}
-                                        onKeyDown={e => { if (e.key === "Enter") aplicar(); }}
-                                        placeholder={`Ex.: ${(+exib.valor.toFixed(0) * 2).toLocaleString("pt-BR")}`}
-                                        className="min-w-0 flex-1 rounded-xl border border-line bg-white p-3 text-lg font-black outline-none focus:border-slate-800" />
-                                      <button type="button" onClick={aplicar} className="min-h-11 rounded-xl bg-hf-menu px-4 font-black text-white">Calcular</button>
-                                    </div>
-                                  </div>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    )}
-                    <p className="text-3xs font-semibold text-subtle">O registro guarda o que foi produzido e por quem. O estoque não é baixado automaticamente: o CMV real vem da contagem de estoque.</p>
-                  </div>
-
-                  <div className="flex gap-3 pt-4 border-t border-line">
-                     <button type="button" onClick={() => setModalProduzir(false)} className="flex-1 py-4 bg-slate-100 hover:bg-slate-200 rounded-2xl font-bold text-slate-900 transition-colors">
-                        Cancelar
-                     </button>
-                     <button type="button" onClick={handleConfirmar} disabled={salvando || !previa} className="flex-1 py-4 bg-accent hover:bg-accent text-accent-fg rounded-2xl font-black transition-colors disabled:opacity-50">
-                        {salvando ? "Confirmando..." : "Confirmar Produção"}
-                     </button>
-                  </div>
-               </div>
-            </div>
-         </div>
+        <RegistrarProducao ficha={fichaAtual} fichas={fichas} colaboradores={colaboradores} deptUrl={deptUrl} unidadeAtiva={unidadeAtiva} sessao={sessao}
+          itensPreparo={itensPreparo} qtdInicial={fila[fichaAtual.id]?.qtd} onFechar={() => setModalProduzir(false)}
+          onFeito={async ({ quantidade, quem, mensagem }) => {
+            setModalProduzir(false);
+            if (fila[fichaAtual.id]) await mudarFila((p) => marcarProduzido(p, fichaAtual.id, { qtd: quantidade, quem }));
+            setAviso(mensagem); setTimeout(() => setAviso(""), 7000);
+            await carregar(true);
+          }} />
       )}
     </div>
   );
 }
 
-// kg e L viram g e ml na lista do que vai consumir (dono, 01/12/2026).
-function qtdEmGramas(n, un) {
-  const v = Number(n) || 0; const u = String(un || "").toLowerCase();
-  const [q, uu] = u === "kg" ? [v * 1000, "g"] : u === "l" ? [v * 1000, "ml"] : [v, u];
-  return `${(+q.toFixed(u === "kg" || u === "l" ? 0 : 3)).toLocaleString("pt-BR")} ${uu}`;
-}
 
 export default function ProducaoPage() {
   return (

@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import { salvarAjusteDiaCompleto } from "../../../lib/ponto";
 import { fetchPins } from "../../../lib/seguranca";
+import { montarRegistro, TITULOS_RAPIDOS } from "../../../lib/ficha-funcionario.mjs";
+import { registrarNaFicha, anularRegistro } from "../../../lib/ficha-funcionario-dados";
 
 const DIAS_SEMANA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 
@@ -41,7 +43,12 @@ export default function ModalAjustePonto({
   unidadeId,
   sessao,
   onSalvo,
+  faltaDoDia = null, // registro de falta já lançado neste dia (ficha do funcionário)
 }) {
+  // Marcar falta (dono, 01/12/2026): vira registro na ficha e aparece no
+  // espelho. Não desconta nada sozinho: desconto é com o contador.
+  const [faltaTipo, setFaltaTipo] = useState("falta_injustificada");
+  const [faltaMotivo, setFaltaMotivo] = useState("");
   const [entrada, setEntrada] = useState("");
   const [saidaInt, setSaidaInt] = useState("");
   const [retornoInt, setRetornoInt] = useState("");
@@ -68,6 +75,8 @@ export default function ModalAjustePonto({
     setSucesso("");
     setPinDigitado("");
     setMotivo("");
+    setFaltaMotivo("");
+    setFaltaTipo("falta_injustificada");
 
     if (registroPonto) {
       const entH = extrairHHMM(registroPonto.hora_entrada);
@@ -151,6 +160,41 @@ export default function ModalAjustePonto({
     setSaida("");
     setPassouMeiaNoite(false);
     setMotivo("Limpeza de batidas do dia");
+  };
+
+  const pinOk = () => {
+    const temSessao = Boolean(sessao?.user || sessao?.email || sessao?.nome);
+    if (!temSessao && pinGerente && pinDigitado !== pinGerente) { setErro("PIN do gerente incorreto. Digite o PIN de 4 dígitos para autorizar."); return false; }
+    if (temSessao && pinDigitado && pinDigitado !== pinGerente) { setErro("PIN do gerente incorreto."); return false; }
+    return true;
+  };
+  const marcarFalta = async () => {
+    setErro(""); setSucesso("");
+    if (!pinOk()) return;
+    const temBatida = Boolean(registroPonto && (registroPonto.hora_entrada || registroPonto.hora_saida));
+    if (temBatida && !window.confirm("Este dia tem batidas de ponto. Marcar falta mesmo assim?")) return;
+    const autor = sessao?.nome || sessao?.user?.email || sessao?.email || "Gerente";
+    const m = montarRegistro({ tipo: faltaTipo, titulo: faltaMotivo, data: dataReferencia }, { colaboradorId: colaborador?.id, registradoPor: autor });
+    if (m.erros) { setErro(m.erros.titulo ? "Diga o motivo da falta (toque numa opção ou escreva)." : Object.values(m.erros)[0]); return; }
+    setSalvando(true);
+    const r = await registrarNaFicha(m.registro);
+    setSalvando(false);
+    if (r.error) { setErro(`Falta não lançada: ${r.error}`); return; }
+    setSucesso("Falta lançada. Aparece no espelho e na ficha do funcionário.");
+    setTimeout(() => { if (onSalvo) onSalvo(); onClose(); }, 700);
+  };
+  const anularFalta = async () => {
+    if (!faltaDoDia) return;
+    setErro(""); setSucesso("");
+    if (!pinOk()) return;
+    const motivoAnular = window.prompt("Por que anular esta falta?", "Lançada por engano");
+    if (!motivoAnular || motivoAnular.trim().length < 3) return;
+    setSalvando(true);
+    const r = await anularRegistro(faltaDoDia.id, motivoAnular);
+    setSalvando(false);
+    if (r.error) { setErro(`Não anulou: ${r.error}`); return; }
+    setSucesso("Falta anulada. O registro continua na ficha como anulado.");
+    setTimeout(() => { if (onSalvo) onSalvo(); onClose(); }, 700);
   };
 
   const handleSalvar = async (apenasLimpar = false) => {
@@ -406,6 +450,37 @@ export default function ModalAjustePonto({
               placeholder="Digite o motivo ou selecione uma opção acima..."
               className="w-full rounded-xl border border-line bg-card p-3 font-semibold text-slate-800 text-xs outline-none focus:border-emerald-500"
             />
+          </div>
+
+          {/* Falta do dia */}
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-3 sm:p-4 space-y-2">
+            <span className="text-2xs font-black uppercase tracking-wider text-rose-700 block">Falta</span>
+            {faltaDoDia ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-800">{faltaDoDia.tipo === "falta_justificada" ? "Falta justificada" : "Falta sem justificativa"} lançada: {faltaDoDia.titulo}</p>
+                <button type="button" onClick={anularFalta} disabled={salvando} className="min-h-[40px] rounded-xl border border-rose-300 bg-card px-3 text-xs font-bold text-rose-700">Anular falta</button>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  {[["falta_injustificada", "Sem justificativa"], ["falta_justificada", "Justificada"]].map(([id, rot]) => (
+                    <button key={id} type="button" onClick={() => { setFaltaTipo(id); setFaltaMotivo(""); }} aria-pressed={faltaTipo === id}
+                      className={`min-h-[40px] rounded-xl border px-2 text-xs font-bold ${faltaTipo === id ? "border-rose-600 bg-rose-600 text-white" : "border-line bg-card text-slate-700"}`}>{rot}</button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(TITULOS_RAPIDOS[faltaTipo] || []).map((m) => (
+                    <button key={m} type="button" onClick={() => setFaltaMotivo(m)}
+                      className={`rounded-lg border px-2 py-1 text-3xs font-bold ${faltaMotivo === m ? "border-rose-500 bg-rose-50 text-rose-800" : "border-line bg-card text-subtle"}`}>{m}</button>
+                  ))}
+                </div>
+                <input value={faltaMotivo} onChange={(e) => setFaltaMotivo(e.target.value)} placeholder="Motivo da falta"
+                  className="w-full rounded-xl border border-line bg-card p-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-rose-500" />
+                <button type="button" onClick={marcarFalta} disabled={salvando}
+                  className="min-h-[44px] w-full rounded-xl bg-rose-600 text-sm font-black text-white disabled:opacity-50">Marcar falta neste dia</button>
+                <p className="text-3xs text-subtle">Fica na ficha do funcionário e no espelho. Não desconta do salário sozinho: o desconto é com o contador.</p>
+              </>
+            )}
           </div>
 
           {/* Autorização: PIN do Gerente */}

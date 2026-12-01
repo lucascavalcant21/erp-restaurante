@@ -108,3 +108,12 @@ test("termo de uniforme e de advertência para imprimir e assinar", () => {
   const q = termoParaAssinar({ tipo: "quebra", data: "2026-11-14", titulo: "Copo quebrado", item: "Taça", quantidade: 1, valor_centavos: 1890 }, { funcionario: { nome: "Ana" } });
   assert.ok(q.paragrafos.some((p) => /art\. 462/.test(p)));
 });
+
+test("falta: monta o registro e aparece por dia (anulada não conta)", async () => {
+  const { montarRegistro, faltasPorDia, tipoPorId } = await import("./ficha-funcionario.mjs");
+  const r = montarRegistro({ tipo: "falta_injustificada", titulo: "Faltou sem avisar", data: "2026-12-01" }, { colaboradorId: "c1", registradoPor: "Lucas" });
+  assert.equal(r.registro.tipo, "falta_injustificada"); assert.equal(r.registro.data, "2026-12-01");
+  assert.equal(tipoPorId("falta_justificada").grupo, "faltas");
+  const m = faltasPorDia([{ tipo: "falta_justificada", data: "2026-12-02" }, { tipo: "falta_injustificada", data: "2026-12-03", anulado_em: "x" }, { tipo: "elogio", data: "2026-12-04" }]);
+  assert.deepEqual([...m.keys()], ["2026-12-02"]);
+});

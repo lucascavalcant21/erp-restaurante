@@ -111,7 +111,7 @@ test("despesas variáveis: cada uma separada, sobre o preço; a da ficha substit
 
 test("CMO: partes do RH + encargos, em grupo próprio (fora das despesas operacionais)", () => {
   assert.deepEqual(cmoDoMes({ cmo_folha_mes: 20000, cmo_extras_mes: 3000, cmo_encargos_mes: 2000, custo_cmo_mes: 25000 }).partes.map((p) => p.rotulo),
-    ["Salários e benefícios (RH)", "Extras e diárias pagas", "Encargos e provisões (configurado)"]);
+    ["Equipe fixa (salários e vales do RH)", "Extras (diárias pagas)", "Encargos e provisões (configurado)"]);
   // retrato antigo (só o total gravado) continua valendo
   assert.equal(cmoDoMes({ custo_cmo_mes: 7830 }).total, 7830);
   const c = composicaoDoPreco(ACAI);

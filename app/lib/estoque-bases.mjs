@@ -92,3 +92,46 @@ export function producaoNoSaldo(qtd, unProducao, unSaldo) {
 
 /** "Arraia (base)" → "Arraia": na lista do que está pronto o "(base)" é ruído. */
 export const nomeSemBase = (nome) => String(nome || "").replace(/\s*\(base\)\s*/gi, " ").replace(/\s+-\s+Freezer \d+$/i, "").trim();
+
+const FUSO = "America/Sao_Paulo";
+const diaSP = (iso) => new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+const horaSP = (iso) => new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const ACAO = { consumo: "Usou", perda: "Perdeu", vencimento: "Venceu", devolucao: "Voltou", producao: "Produziu" };
+
+/**
+ * Histórico de produção (dono, 01/12/2026: "conforme eu vou produzindo eu vou
+ * clicando e dando baixa… crie nosso histórico de produção"). Junta o que foi
+ * produzido (producao_diaria) com as baixas e devoluções das bases (movimentos
+ * do estoque das bases). A entrada "producao" do estoque não entra de novo:
+ * ela é a mesma produção já contada. Dias do mais novo para o mais velho.
+ */
+export function historicoDeProducao(producoes = [], movimentos = [], nomeDoInsumo = new Map()) {
+  const ev = [];
+  for (const p of producoes || []) {
+    if (!p?.created_at) continue;
+    ev.push({
+      id: `p-${p.id}`, quando: p.created_at, acao: "Produziu", entrada: true,
+      nome: nomeSemBase(p.fichas_tecnicas?.nome_receita || "Base"),
+      qtd: textoSaldo(p.quantidade_produzida, p.fichas_tecnicas?.rendimento_unidade || p.unidade_medida || "un"),
+      quem: p.colaboradores?.nome || "",
+    });
+  }
+  for (const m of movimentos || []) {
+    if (!m?.data_movimento || (m.tipo === "entrada" && m.motivo === "producao")) continue;
+    if (!ACAO[m.motivo]) continue;
+    ev.push({
+      id: `m-${m.id}`, quando: m.data_movimento, acao: ACAO[m.motivo], entrada: m.tipo === "entrada",
+      nome: nomeSemBase(nomeDoInsumo.get(m.insumo_id) || "Base"),
+      qtd: textoSaldo(m.quantidade, m.unidade_medida),
+      quem: m.responsavel_nome || m.usuario_nome || "",
+    });
+  }
+  ev.sort((a, b) => String(b.quando).localeCompare(String(a.quando)));
+  const dias = new Map();
+  for (const e of ev) {
+    const d = diaSP(e.quando);
+    if (!dias.has(d)) dias.set(d, []);
+    dias.get(d).push({ ...e, hora: horaSP(e.quando) });
+  }
+  return [...dias.entries()].map(([dia, itens]) => ({ dia, itens, produziu: itens.filter((i) => i.acao === "Produziu").length, baixas: itens.filter((i) => !i.entrada).length }));
+}

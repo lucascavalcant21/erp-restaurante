@@ -46,3 +46,18 @@ test("producaoNoSaldo: converte kg↔g e L↔ml; unidades que não conversam nã
   assert.equal(nomeSemBase("Arraia (base)"), "Arraia");
   assert.equal(nomeSemBase("Arroz branco baião - Freezer 1"), "Arroz branco baião");
 });
+
+test("historicoDeProducao: produção + baixas por dia, sem contar a entrada da produção duas vezes", async () => {
+  const { historicoDeProducao } = await import("./estoque-bases.mjs");
+  const prod = [{ id: 1, created_at: "2026-12-01T11:30:00Z", quantidade_produzida: 2.5, fichas_tecnicas: { nome_receita: "Arroz Branco (base)", rendimento_unidade: "kg" }, colaboradores: { nome: "Ana" } }];
+  const movs = [
+    { id: "a", tipo: "entrada", motivo: "producao", quantidade: 2.5, unidade_medida: "kg", insumo_id: "arroz", data_movimento: "2026-12-01T11:30:01Z" },
+    { id: "b", tipo: "saida", motivo: "consumo", quantidade: 0.8, unidade_medida: "kg", insumo_id: "arroz", data_movimento: "2026-12-01T18:10:00Z", responsavel_nome: "Lucas" },
+    { id: "c", tipo: "saida", motivo: "vencimento", quantidade: 1, unidade_medida: "l", insumo_id: "molho", data_movimento: "2026-11-30T02:00:00Z" },
+  ];
+  const h = historicoDeProducao(prod, movs, new Map([["arroz", "Arroz Branco (base)"], ["molho", "Molho branco (base)"]]));
+  assert.deepEqual(h.map((d) => d.dia), ["2026-12-01", "2026-11-29"]);
+  assert.deepEqual(h[0].itens.map((i) => [i.hora, i.acao, i.nome, i.qtd, i.quem]), [["15:10", "Usou", "Arroz Branco", "800 g", "Lucas"], ["08:30", "Produziu", "Arroz Branco", "2,5 kg", "Ana"]]);
+  assert.deepEqual([h[0].produziu, h[0].baixas], [1, 1]);
+  assert.equal(h[1].itens[0].acao, "Venceu");
+});

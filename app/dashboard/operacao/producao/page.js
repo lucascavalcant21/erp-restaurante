@@ -12,8 +12,9 @@ import { fetchProducoesPeriodo, registrarProducaoSimples } from "../../../lib/es
 import { fetchColaboradores } from "../../../lib/rh";
 import { fetchMemorandoOperacao } from "../../../lib/memorandos";
 import { fetchProdutos } from "../../../lib/vendas";
-import { fetchEstoques, fetchItensEstoque, registrarMovimentoMulti } from "../../../lib/estoques-multiplos";
-import { nomeSemBase, producaoNoSaldo, textoSaldo } from "../../../lib/estoque-bases.mjs";
+import { fetchEstoques, fetchItensEstoque, fetchMovimentosMulti, registrarMovimentoMulti } from "../../../lib/estoques-multiplos";
+import { Movimentar } from "../../../components/cozinha/EstoqueBases";
+import { historicoDeProducao, nomeSemBase, producaoNoSaldo, textoSaldo } from "../../../lib/estoque-bases.mjs";
 import { X, Maximize, Printer, ClipboardList, Search, CheckCircle2 } from "lucide-react";
 import { dataOperacional, ehEstoqueavel, unidadeProducao, previaProducaoSimples, registroDeProducao } from "../../../lib/producao-calculos.mjs";
 import { salvarPlanoProducao } from "../../../lib/memorandos";
@@ -59,6 +60,9 @@ function ProducaoRunner() {
   // espelho com ficha_tecnica_id. A produção entra aqui como "producao".
   const [itensPreparo, setItensPreparo] = useState([]);
   const saldosProntos = itensPreparo.filter(item => Number(item.quantidade_atual || 0) > 0);
+  const [movimentosPreparo, setMovimentosPreparo] = useState([]);
+  const [baixaAberta, setBaixaAberta] = useState(null); // id do item do "Pronto para usar" em baixa
+  const [diasHistorico, setDiasHistorico] = useState(3);
   const [buscaFicha, setBuscaFicha] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -233,9 +237,10 @@ function ProducaoRunner() {
     setProducoes((resProducoes.data || []).filter(item => idsDoSetor.has(String(item.ficha_id))));
     const estoquePreparo = (resEstoques.data || []).find(item => String(item.slug || "").toLowerCase() === `pre-preparos-${deptUrl}`);
     if (estoquePreparo?.id) {
-      const saldos = await fetchItensEstoque(estoquePreparo.id, unidadeAtiva);
+      const [saldos, movs] = await Promise.all([fetchItensEstoque(estoquePreparo.id, unidadeAtiva), fetchMovimentosMulti(unidadeAtiva, estoquePreparo.id, 300)]);
       setItensPreparo((saldos.data || []).map(item => ({ ...item, estoque_id: item.estoque_id || estoquePreparo.id })));
-    } else setItensPreparo([]);
+      setMovimentosPreparo(movs.data || []);
+    } else { setItensPreparo([]); setMovimentosPreparo([]); }
     setLoading(false);
   };
 
@@ -415,13 +420,22 @@ function ProducaoRunner() {
                   <p className="px-4 pb-4 text-[14px] text-hf-muted">Nada pronto agora. O que for produzido aqui aparece nesta lista.</p>
                ) : (
                   <ul className="divide-y divide-hf-border">
-                     {saldosProntos.slice(0, 8).map(item => (
-                        <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
-                           <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[15px] font-semibold text-hf-text">{nomeSemBase(item.nome)}</span>
-                              {item.local_interno && <span className="block text-[12px] text-hf-muted">{item.local_interno}</span>}
-                           </span>
-                           <span className="shrink-0 text-[17px] font-bold tabular-nums text-hf-text">{textoSaldo(item.quantidade_atual, item.unidade_medida)}</span>
+                     {saldosProntos.slice(0, 8).map(item => baixaAberta === item.id ? (
+                        <li key={item.id} className="p-2">
+                           <Movimentar tipoInicial="saida" nomeUsuario={sessao?.nome || sessao?.email || ""}
+                              base={{ id: item.id, nome: nomeSemBase(item.nome), saldo: Number(item.quantidade_atual) || 0, unidade: item.unidade_medida, unidadeId: unidadeAtiva, estoqueId: item.estoque_id, insumoId: item.insumo_id }}
+                              onFechar={() => setBaixaAberta(null)}
+                              onFeito={() => { setBaixaAberta(null); setAviso(`${nomeSemBase(item.nome)}: baixa lançada.`); setTimeout(() => setAviso(""), 4000); carregar(true); }} />
+                        </li>
+                     ) : (
+                        <li key={item.id}>
+                           <button type="button" onClick={() => setBaixaAberta(item.id)} className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left">
+                              <span className="min-w-0 flex-1">
+                                 <span className="block truncate text-[15px] font-semibold text-hf-text">{nomeSemBase(item.nome)}</span>
+                                 <span className="block text-[12px] text-hf-muted">{item.local_interno ? `${item.local_interno} · ` : ""}toque para dar baixa</span>
+                              </span>
+                              <span className="shrink-0 text-[17px] font-bold tabular-nums text-hf-text">{textoSaldo(item.quantidade_atual, item.unidade_medida)}</span>
+                           </button>
                         </li>
                      ))}
                      {saldosProntos.length > 8 && (
@@ -495,19 +509,43 @@ function ProducaoRunner() {
             </ul>
          )}
 
-         {producoes.length > 0 && (
-            <details className="mt-3 rounded-2xl border border-hf-border bg-hf-surface">
-               <summary className="flex min-h-[48px] cursor-pointer items-center px-3 text-sm font-semibold text-hf-text">Últimas produções ({producoes.length})</summary>
-               <ul className="divide-y divide-hf-border px-3">
-                  {producoes.slice(0, 10).map(item => (
-                     <li key={item.id} className="flex items-center justify-between gap-2 py-2">
-                        <span className="min-w-0"><b className="block truncate text-sm text-hf-text">{item.fichas_tecnicas?.nome_receita || "Base"}</b><small className="text-xs text-hf-muted">{new Date(item.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {item.colaboradores?.nome || "sem responsável"}</small></span>
-                        <b className="shrink-0 text-sm tabular-nums text-hf-text">{Number(item.quantidade_produzida || 0).toLocaleString("pt-BR")} {item.fichas_tecnicas?.rendimento_unidade || ""}</b>
-                     </li>
-                  ))}
-               </ul>
-            </details>
-         )}
+         {/* Histórico de produção (dono, 01/12/2026): o que foi produzido e as
+             baixas (usou, perdeu, venceu), por dia, do mais novo ao mais velho. */}
+         {(() => {
+            const dias = historicoDeProducao(producoes, movimentosPreparo, new Map(movimentosPreparo.map(m => [m.insumo_id, m.insumo?.nome || ""])));
+            if (!dias.length) return null;
+            const fmtDia = (iso) => { const t = new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+            return (
+               <section className="mt-4">
+                  <h2 className="mb-2 text-base font-black text-hf-text">Histórico de produção</h2>
+                  <div className="space-y-3">
+                     {dias.slice(0, diasHistorico).map(d => (
+                        <div key={d.dia} className="overflow-hidden rounded-2xl border border-hf-border bg-hf-surface">
+                           <p className="flex items-baseline justify-between gap-2 border-b border-hf-border bg-hf-elevated px-4 py-2">
+                              <span className="text-[14px] font-bold text-hf-text">{fmtDia(d.dia)}</span>
+                              <span className="text-[12px] text-hf-muted">{d.produziu} produç{d.produziu === 1 ? "ão" : "ões"} · {d.baixas} baixa{d.baixas === 1 ? "" : "s"}</span>
+                           </p>
+                           <ul className="divide-y divide-hf-border">
+                              {d.itens.map(e => (
+                                 <li key={e.id} className="flex items-center gap-3 px-4 py-2">
+                                    <span className="w-11 shrink-0 text-[13px] tabular-nums text-hf-muted">{e.hora}</span>
+                                    <span className="min-w-0 flex-1">
+                                       <span className="block truncate text-[15px] text-hf-text"><b className={e.acao === "Produziu" ? "text-hf-success" : e.entrada ? "text-hf-text" : "text-hf-warning"}>{e.acao}</b> {e.nome}</span>
+                                       {e.quem && <span className="block truncate text-[12px] text-hf-muted">{e.quem}</span>}
+                                    </span>
+                                    <span className="shrink-0 text-[15px] font-semibold tabular-nums text-hf-text">{e.qtd}</span>
+                                 </li>
+                              ))}
+                           </ul>
+                        </div>
+                     ))}
+                  </div>
+                  {dias.length > diasHistorico && (
+                     <button type="button" onClick={() => setDiasHistorico(n => n + 7)} className="mt-2 min-h-[44px] w-full rounded-full border border-hf-border text-[14px] font-semibold text-hf-text-2">Ver dias anteriores</button>
+                  )}
+               </section>
+            );
+         })()}
       </div>
 
       {/* Modal: planejar a produção do dia e imprimir a planilha */}

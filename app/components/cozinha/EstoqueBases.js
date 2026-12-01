@@ -18,9 +18,9 @@ import { MOTIVOS_BASE, SLUGS_BASES, filtrarBases, lerQuantidade, montarEstoqueBa
 
 const pill = (ativo) => `min-h-[44px] shrink-0 rounded-full px-4 text-sm font-bold ${ativo ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`;
 
-function Movimentar({ base, onFechar, onFeito, nomeUsuario }) {
-  const [tipo, setTipo] = useState("entrada");
-  const [motivo, setMotivo] = useState("producao");
+export function Movimentar({ base, onFechar, onFeito, nomeUsuario, tipoInicial = "entrada" }) {
+  const [tipo, setTipo] = useState(tipoInicial);
+  const [motivo, setMotivo] = useState(MOTIVOS_BASE[tipoInicial]?.[0]?.codigo || "producao");
   const unidades = unidadesDeDigitar(base.unidade);
   const [un, setUn] = useState(unidades[0].id);
   const [qtdTxt, setQtdTxt] = useState("");
@@ -67,6 +67,10 @@ function Movimentar({ base, onFechar, onFeito, nomeUsuario }) {
         <label className="block"><span className="text-[13px] font-medium text-hf-muted">Validade (opcional)</span>
           <input type="date" value={validade} onChange={(e) => setValidade(e.target.value)} className="mt-1 h-12 w-full rounded-full border border-hf-border bg-hf-surface px-4 text-[16px] font-semibold outline-none" />
         </label>
+      )}
+      {tipo === "saida" && base.saldo > 0 && (
+        <button type="button" onClick={() => { setUn(unidades[0].id); setQtdTxt(String(base.saldo).replace(".", ",")); }}
+          className="min-h-[44px] text-[14px] font-semibold text-hf-text-2 underline">Acabou: dar baixa em tudo ({textoSaldo(base.saldo, base.unidade)})</button>
       )}
       {noSaldo && fator !== 1 && <p className="text-[13px] text-hf-muted">= {textoSaldo(noSaldo, base.unidade)} no estoque</p>}
       {erro && <p role="alert" className="text-[14px] font-semibold text-hf-danger">{erro}</p>}

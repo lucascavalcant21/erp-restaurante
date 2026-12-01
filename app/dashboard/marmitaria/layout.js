@@ -31,6 +31,9 @@ const AREAS = [
   { href: `${FICHA}/lucro`, rotulo: "Vendas e faturamento", icone: TrendingUp },
   { href: `${ESTOQUE}/cozinha`, rotulo: "Produção do dia", tambem: [`${ESTOQUE}/producoes`], icone: ChefHat },
   { href: `${ESTOQUE}/compras`, rotulo: "Compras", icone: ShoppingCart },
+  // Lista de compras do delivery, separada do restaurante (dono, 01/12/2026)
+  { href: "/dashboard/operacao/listas-de-compras?setor=delivery", rotulo: "Lista de compras", icone: ShoppingCart },
+  { href: "/dashboard/operacao/o-que-comprar?setor=delivery", rotulo: "O que comprar", icone: ShoppingCart },
   { href: ESTOQUE, rotulo: "Estoque", exceto: [`${ESTOQUE}/compras`, `${ESTOQUE}/producoes`, `${ESTOQUE}/cozinha`, `${ESTOQUE}/bases`], icone: Warehouse },
   { href: `${ESTOQUE}/bases`, rotulo: "Estoque de bases", icone: Layers },
   { href: FICHA, rotulo: "Ficha técnica", exceto: [`${FICHA}/cardapio`, `${FICHA}/combos`, `${FICHA}/bebidas`, `${FICHA}/embalagens`, `${FICHA}/lucro`, `${FICHA}/simulador`, `${FICHA}/processos`, `${FICHA}/produtos`, `${FICHA}/organizador`, `${FICHA}/salmouras`, `${FICHA}/empanados`, `${FICHA}/posicionamento`, `${FICHA}/molhos`], icone: ClipboardList },
@@ -72,6 +75,8 @@ function areasDaJornada(jornada) {
       tambem: p.id === "fichas" ? [`${FICHA}/nova`, `${FICHA}/editar`] : [],
     })),
     { href: `${ESTOQUE}/compras`, rotulo: "Compras", icone: ShoppingCart },
+    { href: "/dashboard/operacao/listas-de-compras?setor=delivery", rotulo: "Lista de compras", icone: ShoppingCart },
+    { href: "/dashboard/operacao/o-que-comprar?setor=delivery", rotulo: "O que comprar", icone: ShoppingCart },
     { href: ESTOQUE, rotulo: "Estoque", exceto: [`${ESTOQUE}/compras`, `${ESTOQUE}/producoes`, `${ESTOQUE}/cozinha`, `${ESTOQUE}/bases`], icone: Warehouse },
   { href: `${ESTOQUE}/bases`, rotulo: "Estoque de bases", icone: Layers },
     // ferramentas que valem desde o começo (dono, 17/11/2026: "onde está o simulador?")

@@ -30,6 +30,8 @@ import { salvarPrecoDaFicha } from "../../../lib/preco-da-ficha";
 import { casaBusca } from "../../../lib/busca.mjs";
 import { tipoNoBar, ROTULO_NO_BAR } from "../../../lib/ficha-calculos.mjs";
 import { supabase, isSupabaseReady } from "../../../lib/supabase";
+import { ehPorcao } from "../../../lib/ficha-modos.mjs";
+import { fichaDaReceitaPorPeso, precoDaQuantidade, comPrecoDaReceita, textoPeso, unidadeDaReceita } from "../../../lib/preco-receita-peso.mjs";
 import { centavos, compararCanais, precoParaMesmaSobra, regrasDoCanalDelivery, regrasDoSalao, textoReais } from "../../../lib/financeiro/motor/index.mjs";
 
 const pct = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? "—" : `${Number(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`);
@@ -51,6 +53,9 @@ function Precificacao() {
   const [erro, setErro] = useState("");
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState("todos");
+  // Separado por tipo (dono, 01/12/2026): pratos, porções, drinks e receitas.
+  const CATEGORIAS = dept === "bar" ? [["drinks", "Drinks"], ["produtos", "Produtos"], ["receitas", "Receitas"]] : [["pratos", "Pratos"], ["porcoes", "Porções"], ["receitas", "Receitas"]];
+  const [categoria, setCategoria] = useState(CATEGORIAS[0][0]);
   const [taxasAbertas, setTaxasAbertas] = useState(false);
   // Equipe para abrir o CMO pessoa por pessoa na composição (dono, 28/11/2026).
   const [equipe, setEquipe] = useState({ colaboradores: [], recibos: [] });
@@ -129,12 +134,24 @@ function Precificacao() {
   const naRevenda = new Set(revendas.map((f) => String(f.insumo_id)));
   const podeEntrar = insumosBar.filter((i) => !naRevenda.has(String(i.id))).sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
 
-  const contagem = {
-    todos: linhas.length,
-    sem_preco: linhas.filter((l) => !(l.r.preco > 0)).length,
-    cmv_alto: linhas.filter((l) => l.r.cmvPct !== null && l.r.cmvPct > (l.r.meta || 30)).length,
+  const catDe = (f) => (dept === "bar" ? (f.revenda || tipoNoBar(f) === "produto" ? "produtos" : "drinks") : (ehPorcao(f) ? "porcoes" : "pratos"));
+  const receitas = fichas.filter((f) => f.eh_base && f.ativo !== false && f.status !== "arquivada" && f.tipo_base !== "produto_pronto")
+    .sort((a, b) => String(a.nome_receita).localeCompare(String(b.nome_receita), "pt-BR"));
+  const porCategoria = Object.fromEntries(CATEGORIAS.map(([id]) => [id, id === "receitas" ? receitas.length : linhas.filter((l) => catDe(l.f) === id).length]));
+  const daCategoria = linhas.filter((l) => catDe(l.f) === categoria);
+  const salvarPrecoReceita = async (baseId, preco, qtd) => {
+    const novo = comPrecoDaReceita(params.precos_receita_peso, baseId, preco, qtd);
+    const res = await salvarParams(unidadeAtiva, { precos_receita_peso: novo });
+    if (res?.error) return res.error;
+    setParams((p) => ({ ...p, precos_receita_peso: novo }));
+    return null;
   };
-  const visiveis = linhas.filter((l) => (!busca || casaBusca(l.f.nome_receita, busca))
+  const contagem = {
+    todos: daCategoria.length,
+    sem_preco: daCategoria.filter((l) => !(l.r.preco > 0)).length,
+    cmv_alto: daCategoria.filter((l) => l.r.cmvPct !== null && l.r.cmvPct > (l.r.meta || 30)).length,
+  };
+  const visiveis = daCategoria.filter((l) => (!busca || casaBusca(l.f.nome_receita, busca))
     && (filtro === "todos" || (filtro === "sem_preco" ? !(l.r.preco > 0) : l.r.cmvPct !== null && l.r.cmvPct > (l.r.meta || 30))));
 
   if (!podeVer) {
@@ -162,18 +179,34 @@ function Precificacao() {
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={dept === "bar" ? "Procurar drink" : "Procurar prato"} aria-label="Procurar" className="min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
         </label>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="flex gap-1 overflow-x-auto rounded-full bg-hf-elevated p-1" role="tablist" aria-label="Tipo">
+        {CATEGORIAS.map(([id, rot]) => (
+          <button key={id} type="button" role="tab" aria-selected={categoria === id} onClick={() => { setCategoria(id); setFiltro("todos"); }}
+            className={`min-h-[40px] flex-1 whitespace-nowrap rounded-full px-3 text-sm font-bold ${categoria === id ? "bg-hf-menu text-white" : "text-hf-text-2"}`}>
+            {rot} <span className="opacity-60">({porCategoria[id]})</span>
+          </button>
+        ))}
+      </div>
+      {categoria !== "receitas" && <div className="grid grid-cols-3 gap-2">
         {[["todos", "Todos"], ["sem_preco", "Sem preço"], ["cmv_alto", "CMV alto"]].map(([id, rot]) => (
           <button key={id} type="button" onClick={() => setFiltro(id)} aria-pressed={filtro === id}
             className={`min-h-[40px] rounded-full px-2 text-sm font-semibold ${filtro === id ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`}>
             {rot} <span className="opacity-60">({contagem[id]})</span>
           </button>
         ))}
-      </div>
+      </div>}
 
       {erro && <p role="alert" className="rounded-2xl bg-hf-elevated px-4 py-2 text-sm font-bold text-hf-danger">{erro}</p>}
       {carregando ? (
         <p className="py-8 text-center font-bold text-hf-text-2"><Loader2 className="mr-2 inline animate-spin" size={18} />Carregando…</p>
+      ) : categoria === "receitas" ? (
+        <ul className="space-y-2">
+          <li className="text-[13px] text-hf-text-2">Escolha a receita e diga quanto quer vender (ex.: 1 kg de vatapá, 1,8 kg de arroz pronto).</li>
+          {receitas.filter((f) => !busca || casaBusca(f.nome_receita, busca)).map((f) => (
+            <LinhaReceitaPeso key={f.id} base={f} params={params} fichas={fichas} podeEditar={podeEditar} pesosEquipe={pesosEquipe} onSalvar={salvarPrecoReceita} />
+          ))}
+          {!receitas.length && <li className="rounded-2xl border border-dashed border-hf-border px-4 py-8 text-center text-sm text-hf-text-2">Nenhuma receita cadastrada.</li>}
+        </ul>
       ) : !visiveis.length ? (
         <p className="rounded-2xl border border-dashed border-hf-border px-4 py-8 text-center text-sm text-hf-text-2">Nada para mostrar aqui.</p>
       ) : (
@@ -203,6 +236,75 @@ function Precificacao() {
         </div>
       )}
     </div>
+  );
+}
+
+// Receita vendida pelo peso (dono, 01/12/2026): escolhe a quantidade e vê a
+// mesma precificação de um prato. O preço fica guardado por kg/L.
+function LinhaReceitaPeso({ base, params, fichas, podeEditar, pesosEquipe, onSalvar }) {
+  const un = unidadeDaReceita(base);
+  const rotUn = un === "kg" ? "kg" : un === "l" ? "L" : "un";
+  const [aberto, setAberto] = useState(false);
+  const [qtd, setQtd] = useState("1");
+  const q = num(qtd);
+  const salvo = precoDaQuantidade(params, base.id, q);
+  const [valor, setValor] = useState("");
+  useEffect(() => { setValor(salvo ? String(salvo.toFixed(2)).replace(".", ",") : ""); }, [salvo]);
+  const [msg, setMsg] = useState("");
+  const [detalhe, setDetalhe] = useState(false);
+  const ficha = useMemo(() => fichaDaReceitaPorPeso(base, q), [base, q]);
+  const preco = num(valor) || 0;
+  const r = useMemo(() => (ficha ? resumoFinanceiroDaFicha(ficha, { fichas: [...fichas, ficha], params, produtos: preco > 0 ? produtosComPrecoSalvo([], { fichaId: ficha.id, nome: ficha.nome_receita, preco }) : [] }) : null), [ficha, fichas, params, preco]);
+  const mudou = preco > 0 && Math.abs(preco - (salvo || 0)) > 0.004;
+  const margem = r?.composicao?.temPreco ? r.composicao.margemContribuicao : null;
+  const cmvAlto = r && r.cmvPct !== null && r.cmvPct > (r.meta || 30);
+  const nome = String(base.nome_receita || "").replace(/\s*\(base\)\s*$/i, "");
+  const porUn = Number(params?.precos_receita_peso?.[base.id]) || 0;
+  return (
+    <li className="rounded-2xl border border-hf-border bg-hf-elevated p-3">
+      <button type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} className="flex w-full min-h-11 items-center justify-between gap-2 text-left">
+        <span className="min-w-0 text-lg font-black leading-snug text-hf-text">{nome}</span>
+        <span className="shrink-0 text-sm font-semibold text-hf-muted">{porUn > 0 ? `${fmtReais(porUn)} / ${rotUn}` : "sem preço"} <ChevronDown size={16} className={`inline ${aberto ? "rotate-180" : ""}`} /></span>
+      </button>
+      {aberto && <>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="block">
+            <span className="text-[11px] font-semibold text-hf-muted">Quantidade ({rotUn})</span>
+            <input value={qtd} inputMode="decimal" onChange={(e) => setQtd(e.target.value.replace(/[^0-9.,]/g, ""))}
+              className="h-11 w-full rounded-xl border border-hf-border bg-hf-bg px-2 text-right text-[16px] font-black tabular-nums outline-none focus:border-hf-accent" />
+            <span className="text-xs font-bold text-hf-text-2">{q > 0 ? textoPeso(q, un) : "—"}</span>
+          </label>
+          <label className="block">
+            <span className="text-[11px] font-semibold text-hf-muted">Preço dessa quantidade (R$)</span>
+            <input value={valor} disabled={!podeEditar} inputMode="decimal" onChange={(e) => setValor(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="0,00"
+              className="h-11 w-full rounded-xl border border-hf-border bg-hf-bg px-2 text-right text-[16px] font-black tabular-nums outline-none focus:border-hf-accent" />
+          </label>
+        </div>
+        {r && (r.cmvValor > 0 ? <>
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
+            <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5"><p className="text-[11px] font-semibold text-hf-muted">Custo</p><p className="truncate text-sm font-black tabular-nums">{fmtReais(r.cmvValor)}</p></div>
+            <div className={`min-w-0 rounded-xl px-2 py-1.5 ${cmvAlto ? "bg-hf-danger/10" : "bg-hf-surface"}`}><p className="text-[11px] font-semibold text-hf-muted">CMV</p><p className={`truncate text-sm font-black tabular-nums ${cmvAlto ? "text-hf-danger" : ""}`}>{pct(r.cmvPct)}</p></div>
+            <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5"><p className="text-[11px] font-semibold text-hf-muted">Markup</p><p className="truncate text-sm font-black tabular-nums">{preco > 0 ? `${((preco / r.cmvValor - 1) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%` : "—"}</p></div>
+            <div className="min-w-0 rounded-xl bg-hf-surface px-2 py-1.5"><p className="text-[11px] font-semibold text-hf-muted">Contribuição</p><p className={`truncate text-sm font-black tabular-nums ${margem && margem.valor < 0 ? "text-hf-danger" : ""}`}>{margem ? fmtReais(margem.valor) : "—"}</p></div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            {r.precoSugerido > 0 && (
+              <button type="button" disabled={!podeEditar} onClick={() => setValor(String(r.precoSugerido.toFixed(2)).replace(".", ","))} className="rounded-full bg-hf-surface px-3 py-1.5 font-semibold text-hf-text-2">
+                Preço para lucro de {r.metaLucro || 0}%: <b className="text-hf-text">{fmtReais(r.precoSugerido)}</b> · <span className="underline">usar</span>
+              </button>
+            )}
+            {mudou && podeEditar && (
+              <button type="button" onClick={async () => { const e = await onSalvar(base.id, valor, q); setMsg(e ? e : "Salvo"); window.setTimeout(() => setMsg(""), 2000); }}
+                className="min-h-[36px] rounded-full bg-hf-menu px-4 font-bold text-white">Salvar preço ({fmtReais(preco / q)} / {rotUn})</button>
+            )}
+            {msg && <span className={`font-bold ${msg === "Salvo" ? "text-hf-success" : "text-hf-danger"}`}>{msg}</span>}
+          </div>
+          <button type="button" onClick={() => setDetalhe(!detalhe)} aria-pressed={detalhe}
+            className={`mt-2 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-full text-xs font-bold ${detalhe ? "bg-hf-menu text-white" : "bg-hf-surface text-hf-text-2"}`}><PieChart size={14} /> Detalhado</button>
+          {detalhe && r.composicao && <ComposicaoDoPreco c={r.composicao} pesosEquipe={pesosEquipe} />}
+        </> : <p className="mt-2 rounded-xl bg-hf-surface px-3 py-2 text-[13px] font-semibold text-hf-warning">DADOS INSUFICIENTES: a receita está sem custo ou sem rendimento na ficha técnica.</p>)}
+      </>}
+    </li>
   );
 }
 

@@ -216,7 +216,10 @@ export const PERMISSION_MODULES = [
   {
     id: "compras", label: "Compras",
     pages: [
-      { id: "price_research", label: "Lista de compras com pesquisa de preço", route: "/dashboard/operacao/lista-de-compras", actions: ["view", "create", "edit", "view_costs"] },
+      // Lista de compras salva + O que comprar (dono, 01/12/2026).
+      { id: "shopping_lists", label: "Lista de compras (montar e salvar)", route: "/dashboard/operacao/listas-de-compras", actions: ["view", "create", "edit", "delete"] },
+      { id: "shopping_run", label: "O que comprar (marcar compras e lançar)", route: "/dashboard/operacao/o-que-comprar", actions: ["view", "edit", "confirm", "view_costs"] },
+      { id: "price_research", label: "Pesquisa de preço por mercado", route: "/dashboard/operacao/lista-de-compras", actions: ["view", "create", "edit", "view_costs"] },
       { id: "orders", label: "Pedidos aos fornecedores", route: "/dashboard/operacao/compras", actions: [...CRUD, "approve", "reject", "confirm", "view_costs", "export"] },
       { id: "invoices", label: "Entrada de notas", route: "/dashboard/operacao/notas", actions: [...CRUD, "confirm", "cancel", "view_costs"] },
       { id: "suppliers", label: "Fornecedores", route: "/dashboard/operacao/fornecedores", actions: CRUD },

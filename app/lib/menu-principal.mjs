@@ -53,7 +53,9 @@ export const MENU_PRINCIPAL = Object.freeze([
         { label: "Ingredientes", desc: "Produtos usados nas receitas", href: "/dashboard/operacao/ingredientes?dept=cozinha", icone: "Carrot" },
         { label: "Embalagens", desc: "Potes, tampas, sacos e sachês, com preço", href: "/dashboard/operacao/ingredientes?dept=embalagens", icone: "PackageOpen" },
         { label: "Estoque de embalagens", desc: "Entrada e retirada", href: "/dashboard/operacao/estoque?area=embalagens", icone: "Package", curto: "Estoque emb." },
-        { label: "Lista de compras", desc: "Pesquisa de preço por mercado", href: "/dashboard/operacao/lista-de-compras?dept=cozinha", icone: "ShoppingCart", curto: "Compras" },
+        { label: "Lista de compras", desc: "Escolher produtos e quantidades", href: "/dashboard/operacao/listas-de-compras?setor=cozinha", icone: "ShoppingCart", curto: "Compras" },
+        { label: "O que comprar", desc: "Marcar o que comprou e o valor", href: "/dashboard/operacao/o-que-comprar", icone: "CheckSquare" },
+        { label: "Pesquisa de preço", desc: "Comparar mercados", href: "/dashboard/operacao/lista-de-compras?dept=cozinha", icone: "Search", mais: true },
       ] },
       { titulo: "Rotina da equipe", cards: [
         { label: "Checklist operacional", desc: "Abertura e fechamento", href: "/dashboard/operacao/rotina?dept=cozinha", icone: "CheckSquare", curto: "Checklists" },
@@ -92,7 +94,9 @@ export const MENU_PRINCIPAL = Object.freeze([
         { label: "Produtos do bar", desc: "Bebidas e insumos", href: "/dashboard/operacao/ingredientes?dept=bar", icone: "Wine", curto: "Produtos" },
         { label: "Embalagens", desc: "Copos, tampas, canudos e sacos, com preço", href: "/dashboard/operacao/ingredientes?dept=embalagens", icone: "PackageOpen" },
         { label: "Estoque de bases", desc: "Xaropes e bases prontas", href: "/dashboard/operacao/estoque-bases?dept=bar", icone: "Layers", curto: "Bases prontas" },
-        { label: "Lista de compras", desc: "Pesquisa de preço por mercado", href: "/dashboard/operacao/lista-de-compras?dept=bar", icone: "ShoppingCart", curto: "Compras" },
+        { label: "Lista de compras", desc: "Escolher produtos e quantidades", href: "/dashboard/operacao/listas-de-compras?setor=bar", icone: "ShoppingCart", curto: "Compras" },
+        { label: "O que comprar", desc: "Marcar o que comprou e o valor", href: "/dashboard/operacao/o-que-comprar", icone: "CheckSquare" },
+        { label: "Pesquisa de preço", desc: "Comparar mercados", href: "/dashboard/operacao/lista-de-compras?dept=bar", icone: "Search", mais: true },
       ] },
       { titulo: "Rotina da equipe", cards: [
         { label: "Checklist operacional", desc: "Abertura e fechamento", href: "/dashboard/operacao/rotina?dept=bar", icone: "CheckSquare", curto: "Checklists" },

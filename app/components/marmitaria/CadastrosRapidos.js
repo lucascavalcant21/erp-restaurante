@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Trash2, X } from "lucide-react";
-import { criarProduto, salvarPrePreparo, salvarModoDePreparo, novaChave } from "../../lib/marmitaria/dados";
+import { criarProduto, salvarPrePreparo, salvarModoDePreparo, novaChave, mudarTipoDaFicha } from "../../lib/marmitaria/dados";
 import { fetchComSessao } from "../../lib/api-sessao";
 import { apagarRascunhoNoBanco as apagarRascunho, guardarRascunhoNoBanco, lerRascunho } from "../../lib/rascunho-aparelho";
 import { numerarPassos, pesoDosIngredientes } from "../../lib/marmitaria/modo-preparo.mjs";
@@ -186,6 +186,22 @@ export function NovoPrePreparo({ unidadeId, base, nomeInicial = "", ficha = null
   return (
     <Painel titulo={ficha ? `Editar ${ficha.nome_receita}` : "Novo subproduto"} onFechar={onFechar}>
       {rascunho && <Aviso className="mb-3">Recuperei o que você estava preenchendo antes da tela recarregar. Confira e salve.</Aviso>}
+      {/* Trocar o tipo (dono, 01/12/2026): receita pode virar prato ou porção do delivery. */}
+      {ficha && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-hf-text-2">É uma</span>
+          <span className="min-h-[40px] rounded-full border border-hf-accent bg-hf-accent px-4 py-2 text-sm font-semibold text-hf-accent-fg">Receita</span>
+          {[["prato", "Prato"], ["porcao", "Porção"]].map(([tipo, rot]) => (
+            <button key={tipo} type="button" onClick={async () => {
+              if (!window.confirm(`Transformar "${ficha.nome_receita}" em ${rot.toLowerCase()} do delivery? Ela sai da lista de receitas e do estoque das bases (o que tiver pronto dela deixa de contar lá).`)) return;
+              const r = await mudarTipoDaFicha(ficha.id, tipo);
+              if (r.error) { window.alert(`Não mudou: ${r.error}`); return; }
+              await onCriado?.();
+              onFechar();
+            }} className="min-h-[40px] rounded-full border border-hf-border bg-hf-surface px-4 text-sm font-semibold text-hf-text-2">{rot}</button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-4">
         <Campo rotulo="Nome" className="sm:col-span-2"><input className={inputCls} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder="Ex.: Arroz branco cozido" /></Campo>
         {/* rendimento e unidade juntos (dono, 17/11/2026: "no rendimento não está a unidade de medida") */}

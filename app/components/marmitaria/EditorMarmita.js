@@ -11,7 +11,7 @@ import { useMarmitaria } from "./contexto";
 import BuscaItens, { ehEmbalagem } from "./BuscaItens";
 import { NovoProduto, NovoPrePreparo } from "./CadastrosRapidos";
 import { Aviso, Botao, Campo, CampoNumero, Secao, brl, inputCls, pctTxt } from "./ui";
-import { salvarMarmita, novaChave, arquivarPrePreparo, marcarPorcao } from "../../lib/marmitaria/dados";
+import { salvarMarmita, novaChave, arquivarPrePreparo, marcarPorcao, mudarTipoDaFicha } from "../../lib/marmitaria/dados";
 import { apagarRascunhoNoBanco as apagarRascunho, guardarRascunhoNoBanco } from "../../lib/rascunho-aparelho";
 import { atalhosDeQuantidade, catalogoDePrePreparos, custoDoForm, payloadDoForm, TAMANHOS, TIPOS_EMBALAGEM, unidadeDoItem } from "../../lib/marmitaria/formulario.mjs";
 import { unidadesCompativeis } from "../../lib/marmitaria/nucleo.mjs";
@@ -158,6 +158,14 @@ export default function EditorMarmita({ form: formInicial, onFechar: fecharSemRa
                   <button key={rot} type="button" onClick={() => set("porcao", v)} aria-pressed={!!form.porcao === v}
                     className={`min-h-[40px] rounded-full border px-4 text-sm font-semibold ${!!form.porcao === v ? "border-hf-accent bg-hf-accent text-hf-accent-fg" : "border-hf-border bg-hf-surface text-hf-text-2"}`}>{rot}</button>
                 ))}
+                {!form.novo && (
+                  <button type="button" onClick={async () => {
+                    if (!window.confirm(`Transformar "${form.nome}" em receita? Ela sai do cardápio do delivery e passa a ser usada dentro de outras fichas, com lugar no estoque das bases. Preço e embalagens deixam de valer.`)) return;
+                    const r = await mudarTipoDaFicha(form.id, "receita");
+                    if (r.error) { setErros([`Não mudou: ${r.error}`]); return; }
+                    await recarregar(); fecharSemRascunho?.();
+                  }} className="min-h-[40px] rounded-full border border-hf-border bg-hf-surface px-4 text-sm font-semibold text-hf-text-2">Receita</button>
+                )}
               </div>
             </div>
             <div className="sm:col-span-2">

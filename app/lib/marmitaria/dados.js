@@ -765,3 +765,18 @@ export async function marcarPorcao(fichaId, porcao) {
   const { error } = await supabase.from("fichas_tecnicas").update({ tipo_base: porcao ? "porcao" : null }).eq("id", fichaId).eq("eh_base", false);
   return { error: error ? mensagemErro(error) : null };
 }
+
+/**
+ * Trocar o tipo da ficha do delivery (dono, 01/12/2026: "posso alterar se é
+ * receita, prato ou porção"). Receita = base da cozinha (eh_base, ganha lugar
+ * no estoque das bases pelo gatilho); prato e porção = fichas do delivery.
+ * Ao deixar de ser receita, o gatilho tira a base do estoque das bases.
+ */
+export async function mudarTipoDaFicha(fichaId, tipo) {
+  if (!isSupabaseReady()) return { error: SEM_BANCO };
+  const campos = tipo === "receita" ? { eh_base: true, tipo_base: "pre", departamento: "cozinha" }
+    : tipo === "porcao" ? { eh_base: false, tipo_base: "porcao", departamento: "marmitaria" }
+    : { eh_base: false, tipo_base: null, departamento: "marmitaria" };
+  const { error } = await supabase.from("fichas_tecnicas").update({ ...campos, atualizado_em: new Date().toISOString() }).eq("id", fichaId);
+  return { error: error ? mensagemErro(error) : null };
+}

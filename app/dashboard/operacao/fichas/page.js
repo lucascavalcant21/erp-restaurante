@@ -1,5 +1,6 @@
 "use client";
 import { useRascunho } from "../../../lib/useRascunho";
+import { fichaDoModo, modosDoSetor, sentinelaDoModo, tipoBaseDoForm } from "../../../lib/ficha-modos.mjs";
 import ExcluirEmUso from "../../../components/cadastro/ExcluirEmUso";
 import { nomeRepetido } from "../../../lib/nomes-unicos.mjs";
 import { fmtPct } from "../../../lib/valor-percentual.mjs";
@@ -49,7 +50,7 @@ import {
   CheckCircle2, CheckSquare2, ChevronLeft, ChevronRight, Copy, Download, Edit3,
   FileDown, FolderPlus, GripVertical, LayoutList, Loader2, Package, Plus, Printer, Save,
   Search, Sparkles, Trash2, UtensilsCrossed, Wine, X,
-  Clock, Thermometer, MoreVertical, MoreHorizontal, PieChart,
+  Clock, Layers, Thermometer, MoreVertical, MoreHorizontal, PieChart,
 } from "lucide-react";
 import { fmtBRL } from "../../../components/ui";
 import { logoSeldeestrelaSVG } from "../../../lib/marca";
@@ -873,6 +874,7 @@ function FichasRunner() {
   const modoUrl = searchParams.get("modo");
   useEffect(() => {
     if (modoUrl === "bases") { setModoFicha("preparos"); setTipoFiltro("Bases"); return; }
+    if (modoUrl === "porcoes" && deptUrl !== "bar") { setModoFicha("porcoes"); setTipoFiltro("Porções"); return; }
     setModoFicha("principais");
     setTipoFiltro("Pratos principais");
   }, [deptUrl, modoUrl]);
@@ -896,9 +898,7 @@ function FichasRunner() {
   // Base de tudo que a tela conta e categoriza. Produto comprado pronto fica de
   // fora aqui, senão as categorias e os contadores mostrariam número maior do
   // que a lista logo abaixo — e "Cervejas (12)" com 3 drinks na tela confunde.
-  const fichasDoModo = fichas.filter(ficha => modoFicha === "preparos"
-    ? !!ficha.eh_base
-    : (!ficha.eh_base && ficha.tipo_base !== "produto_pronto"));
+  const fichasDoModo = fichas.filter(ficha => fichaDoModo(ficha, modoFicha));
   const categoriasDisponiveis = [...new Set([
     ...categoriasBaseDept,
     ...categoriasAdicionais,
@@ -964,7 +964,7 @@ function FichasRunner() {
       adicionais: categoriasAdicionais.filter(item => item !== nome),
       excluidas: [...new Set([...categoriasExcluidas, nome])],
     });
-    if (ok && tipoFiltro === nome) setTipoFiltro(modoFicha === "preparos" ? "Bases" : "Pratos principais");
+    if (ok && tipoFiltro === nome) setTipoFiltro(sentinelaDoModo(modoFicha));
   };
 
   const organizarFichaNaCategoria = async (ficha, categoria) => {
@@ -1026,11 +1026,10 @@ function FichasRunner() {
     if (filtroStatus === "ativas" && statusDaFicha(f) === "inativa") return false;
     if (filtroStatus === "inativas" && statusDaFicha(f) !== "inativa") return false;
     if (apenasAcimaMeta && !ehAcimaDaMeta(f)) return false;
-    if (tipoFiltro === "Pratos principais") return !f.eh_base;
-    if (tipoFiltro === "Bases") return !!f.eh_base;
-    if (tipoFiltro === "Pratos") return !f.eh_base;
-    if (modoFicha === "preparos") return !!f.eh_base && (f.categoria || "") === tipoFiltro;
-    return !f.eh_base && (f.categoria || "") === tipoFiltro; // categoria específica
+    if (tipoFiltro === "Pratos principais" || tipoFiltro === "Pratos") return fichaDoModo(f, "principais");
+    if (tipoFiltro === "Bases") return fichaDoModo(f, "preparos");
+    if (tipoFiltro === "Porções") return fichaDoModo(f, "porcoes");
+    return fichaDoModo(f, modoFicha) && (f.categoria || "") === tipoFiltro; // categoria específica
   };
   const filtradas = fichas
     .filter(f => (normalizarNome(f.nome_receita).includes(normalizarNome(busca)) || casaBusca([f.nome_receita, f.codigo, f.categoria], busca)) && passaFiltro(f))
@@ -1074,7 +1073,7 @@ function FichasRunner() {
     const categoriaInicial = criandoPreparo
       ? (deptUrl === "bar" ? CATEGORIAS_PREPARO_BAR[0] : CATEGORIAS_PREPARO_COZINHA[0])
       : "";
-    setForm({ id: null, codigo: "", versao: "", responsavel: "", tempo_coccao: "", padrao_montagem: "", departamento: deptUrl, nome_receita: "", categoria: categoriaInicial, rendimento_porcoes: "1", modo_preparo: "", eh_base: criandoPreparo, produto_pronto: false, tipo_base: criandoPreparo ? "pre" : null, rendimento_unidade: unidadePadraoDepartamento(deptUrl), peso_porcao_g: "", imagem: "", tempo_preparo: "", validade_dias: "", observacoes: "", metodo_bar: "", preco_venda: "", cmv_meta: 30 });
+    setForm({ id: null, codigo: "", versao: "", responsavel: "", tempo_coccao: "", padrao_montagem: "", departamento: deptUrl, nome_receita: "", categoria: categoriaInicial, rendimento_porcoes: "1", modo_preparo: "", eh_base: criandoPreparo, produto_pronto: false, porcao: modoFicha === "porcoes", tipo_base: criandoPreparo ? "pre" : modoFicha === "porcoes" ? "porcao" : null, rendimento_unidade: unidadePadraoDepartamento(deptUrl), peso_porcao_g: "", imagem: "", tempo_preparo: "", validade_dias: "", observacoes: "", metodo_bar: "", preco_venda: "", cmv_meta: 30 });
     setIngFicha([]);
     setFichaEmbalagens([]);
     setNovaEmbalagem({ nome: "", custo: "" });
@@ -1100,7 +1099,7 @@ function FichasRunner() {
 
   const abrirOpcaoNovo = async () => {
     if (!(await dentroDoLimiteDeFichas())) return;
-    if (modoFicha === "preparos") return abrirNova();
+    if (modoFicha === "preparos" || modoFicha === "porcoes") return abrirNova();
     setModalEscolhaNovo(true);
   };
 
@@ -1183,6 +1182,7 @@ function FichasRunner() {
        eh_base: !!ficha.eh_base,
        tipo_base: ficha.tipo_base || "pre",
        produto_pronto: ficha.tipo_base === "produto_pronto",
+       porcao: ficha.tipo_base === "porcao",
        peso_porcao_g: ficha.peso_porcao_g || "",
        imagem: ficha.imagem || "",
        tempo_preparo: ficha.tempo_preparo != null ? String(ficha.tempo_preparo) : "",
@@ -1403,7 +1403,7 @@ function FichasRunner() {
   // Digitar é mais rápido do que rolar uma lista com centenas de opções.
   const opcoesIngrediente = useMemo(() => [
     ...insumosAtivos.map(i => ({ valor: `insumo:${i.id}`, nome: i.nome, detalhe: i.unidade_medida, tipo: "Insumo" })),
-    ...basesDisponiveis.map(b => ({ valor: `base:${b.id}`, nome: b.nome_receita, detalhe: b.rendimento_unidade, tipo: "Base" })),
+    ...basesDisponiveis.map(b => ({ valor: `base:${b.id}`, nome: b.nome_receita, detalhe: b.rendimento_unidade, tipo: "Receita" })),
     ...embalagensCat.map(i => ({ valor: `insumo:${i.id}`, nome: i.nome, detalhe: i.unidade_medida, tipo: "Embalagem" })),
   ], [insumosAtivos, basesDisponiveis, embalagensCat]);
 
@@ -1554,7 +1554,7 @@ function FichasRunner() {
             rendimento_porcoes: Number(form.rendimento_porcoes) || 1,
             modo_preparo: form.eh_base ? form.modo_preparo : "",
             eh_base: !!form.eh_base,
-            tipo_base: form.produto_pronto ? "produto_pronto" : (form.eh_base ? "pre" : null),
+            tipo_base: tipoBaseDoForm(form),
             cmv_meta: form.cmv_meta != null && form.cmv_meta !== "" ? Number(form.cmv_meta) : 30,
             preco_venda: precoVendaNum,
             rendimento_unidade: unidadeRendimento,
@@ -1663,7 +1663,7 @@ function FichasRunner() {
             rendimento_porcoes: Number(form.rendimento_porcoes),
             modo_preparo: form.eh_base ? form.modo_preparo : "",
             eh_base: !!form.eh_base,
-            tipo_base: form.produto_pronto ? "produto_pronto" : (form.eh_base ? "pre" : null),
+            tipo_base: tipoBaseDoForm(form),
             cmv_meta: form.cmv_meta != null && form.cmv_meta !== "" ? Number(form.cmv_meta) : 30,
             preco_venda: precoVendaNum,
             rendimento_unidade: unidadeRendimento,
@@ -2070,7 +2070,7 @@ function FichasRunner() {
        </style></head><body>
     `;
 
-    const ORDEM_SECOES = ['Empanamentos', 'Salmouras e Marinadas', 'Molhos', 'Xaropes', 'Espumas', 'Geleias', 'Mixes e Infusões', 'Bases', 'Preparos', 'Sobremesas', 'Sucos'];
+    const ORDEM_SECOES = ['Empanamentos', 'Salmouras e Marinadas', 'Molhos', 'Xaropes', 'Espumas', 'Geleias', 'Mixes e Infusões', 'Receitas', 'Preparos', 'Sobremesas', 'Sucos'];
     const secaoDe = (f) => {
       const nome = String(f.nome_receita || '').toLowerCase();
       const cat = String(f.categoria || '').toLowerCase();
@@ -2081,7 +2081,7 @@ function FichasRunner() {
       if (nome.includes('geleia') || nome.includes('geléia') || cat.includes('geleia')) return 'Geleias';
       if (cat.includes('mix') || cat.includes('infus') || nome.includes('infusão') || nome.includes('infusao')) return 'Mixes e Infusões';
       if (nome.includes('molho') || cat.includes('molho')) return 'Molhos';
-      if (f.eh_base) return 'Bases';
+      if (f.eh_base) return 'Receitas';
       if (cat === 'sobremesas') return 'Sobremesas';
       if (cat === 'sucos') return 'Sucos';
       return 'Preparos';
@@ -2735,10 +2735,10 @@ function FichasRunner() {
             <div className="erp-busca-fixa flex flex-row gap-2 sm:gap-3">
               <label className="flex min-w-0 items-center gap-2 rounded-2xl border-2 border-slate-300 bg-card px-3.5 shadow-sm transition-all focus-within:border-emerald-600 focus-within:ring-4 focus-within:ring-emerald-500/20 sm:w-[430px]">
                 <Search size={19} className="shrink-0 text-fg-soft" />
-                <input value={busca} onChange={e => setBusca(e.target.value)} placeholder={modoFicha === "preparos" ? "Buscar preparo por nome..." : deptUrl === "bar" ? "Buscar drink ou produto..." : "Buscar prato por nome..."} className="h-11 min-w-0 flex-1 bg-transparent text-sm font-bold text-fg outline-none placeholder:font-medium placeholder:text-subtle" />
+                <input value={busca} onChange={e => setBusca(e.target.value)} placeholder={modoFicha === "preparos" ? "Buscar receita por nome..." : modoFicha === "porcoes" ? "Buscar porção por nome..." : deptUrl === "bar" ? "Buscar drink ou produto..." : "Buscar prato por nome..."} className="h-11 min-w-0 flex-1 bg-transparent text-sm font-bold text-fg outline-none placeholder:font-medium placeholder:text-subtle" />
                 {busca && <button onClick={() => setBusca("")} className="text-subtle hover:text-fg-soft" title="Limpar busca"><X size={16} /></button>}
               </label>
-              {podeEditarFichas && <button onClick={abrirOpcaoNovo} className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-black text-accent-fg shadow-lg shadow-emerald-600/20 hover:bg-accent sm:px-5"><Plus size={18} /> {modoFicha === "preparos" ? "Criar receita" : deptUrl === "bar" ? "Criar drink" : "Criar prato"}</button>}
+              {podeEditarFichas && <button onClick={abrirOpcaoNovo} className="flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-sm font-black text-accent-fg shadow-lg shadow-emerald-600/20 hover:bg-accent sm:px-5"><Plus size={18} /> {modoFicha === "preparos" ? "Criar receita" : modoFicha === "porcoes" ? "Criar porção" : deptUrl === "bar" ? "Criar drink" : "Criar prato"}</button>}
             </div>
           </div>
           {/* Celular: só a busca e o Criar (dono, 27/11/2026). As ferramentas
@@ -2765,9 +2765,7 @@ function FichasRunner() {
       <main className="mx-auto max-w-[1480px] px-4 py-4 sm:px-5">
          {/* Kanban de indicadores: CMV médio, margem, custo, ticket */}
          {mostrarIndicadores && (() => {
-            const base = fichas.filter(f => modoFicha === "preparos"
-              ? !!f.eh_base
-              : (!f.eh_base && f.tipo_base !== "produto_pronto"));
+            const base = fichas.filter(f => fichaDoModo(f, modoFicha));
             if (!base.length) return null;
             if (modoFicha === "preparos") {
               const comCusto = base.filter(f => custoTotalDaFicha(f, fichas) > 0).length;
@@ -2776,7 +2774,7 @@ function FichasRunner() {
               const tempoMedio = tempos.length ? Math.round(tempos.reduce((a, b) => a + b, 0) / tempos.length) : 0;
               const cardsPreparo = [
                 { rot: "Preparos", val: base.length, sub: deptUrl === "bar" ? "bases do bar" : "bases da cozinha" },
-                { rot: "Bases", val: base.length, sub: "usadas em montagens" },
+                { rot: "Receitas", val: base.length, sub: "usadas em montagens" },
                 { rot: "Com custo", val: comCusto, sub: `${base.length - comCusto} sem custo` },
                 { rot: "Tempo médio", val: tempoMedio ? `${tempoMedio} min` : "—", sub: `${tempos.length} informados` },
                 { rot: "Sem instruções", val: semModo, sub: "modo de preparo", alerta: semModo > 0 },
@@ -2874,20 +2872,18 @@ function FichasRunner() {
             </div>
          )}
          {/* Bases / Pratos e Ativas numa linha só (dono, 24/11/2026: "como as marmitas") */}
-         <div className="mb-3 flex flex-nowrap items-center gap-2 lg:flex-wrap">
-           {[
-             { id: "Pratos principais", modo: "principais", titulo: deptUrl === "bar" ? "Drinks" : "Pratos", quantidade: fichas.filter(f => !f.eh_base).length },
-             { id: "Bases", modo: "preparos", titulo: "Bases", quantidade: fichas.filter(f => !!f.eh_base).length },
-           ].map(item => (
+         <div className="mb-3 flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 lg:flex-wrap">
+           {/* Receitas, Pratos/Drinks e Porções (dono, 01/12/2026) */}
+           {modosDoSetor(deptUrl).map(m => ({ id: m.sentinela, modo: m.id, titulo: m.titulo, quantidade: fichas.filter(f => fichaDoModo(f, m.id)).length })).map(item => (
              <button type="button" key={item.id} aria-pressed={modoFicha === item.modo}
                onClick={() => { setModoFicha(item.modo); setTipoFiltro(item.id); setCategoriasRecolhidas(false); }}
-               className={`min-h-[44px] rounded-full px-5 text-sm font-bold ${modoFicha === item.modo ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`}>
+               className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-bold ${modoFicha === item.modo ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`}>
                {item.titulo} <span className="opacity-70">({item.quantidade})</span>
              </button>
            ))}
            <select value={tipoFiltro} onChange={e => setTipoFiltro(e.target.value)} aria-label="Categoria"
              className="min-h-[44px] min-w-0 flex-1 rounded-full border border-hf-border bg-hf-surface px-3 text-sm font-semibold text-hf-text lg:hidden">
-             <option value={modoFicha === "preparos" ? "Bases" : "Pratos principais"}>Categoria: todas</option>
+             <option value={sentinelaDoModo(modoFicha)}>Categoria: todas</option>
              {categoriasDisponiveis.map(cat => <option key={cat} value={cat}>{cat}</option>)}
            </select>
            <select value={filtroStatus} onChange={e => setFiltroStatus(e.target.value)} aria-label="Mostrar fichas"
@@ -2900,10 +2896,7 @@ function FichasRunner() {
 
          {/* Categorias em pílulas só no computador; no celular é a caixa acima */}
          <div className="mb-3 hidden flex-wrap items-center gap-2 lg:flex">
-           {(modoFicha === "preparos"
-             ? [["Bases", "Todas", fichas.filter(f => !!f.eh_base).length]]
-             : [["Pratos principais", "Todos", fichas.filter(f => !f.eh_base && f.tipo_base !== "produto_pronto").length]]
-           ).concat(categoriasDisponiveis.map(cat => [cat, cat, fichasDoModo.filter(f => (f.categoria || "") === cat).length])).map(([t, label, n]) => (
+           {[[sentinelaDoModo(modoFicha), modoFicha === "preparos" || modoFicha === "porcoes" ? "Todas" : "Todos", fichas.filter(f => fichaDoModo(f, modoFicha)).length]].concat(categoriasDisponiveis.map(cat => [cat, cat, fichasDoModo.filter(f => (f.categoria || "") === cat).length])).map(([t, label, n]) => (
              <button key={t} type="button" onClick={() => setTipoFiltro(t)} aria-pressed={tipoFiltro === t}
                className={`min-h-[40px] shrink-0 rounded-full px-4 text-sm font-semibold ${tipoFiltro === t ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text-2"}`}>
                {label} <span className="opacity-60">({n})</span>
@@ -3001,7 +2994,7 @@ function FichasRunner() {
                             <span className="text-lg font-black tabular-nums leading-none">{fmtBRL(ehPrep ? resumo.custoPorcaoReceita : resumo.cmvValor)}</span>
                             {/* Venda e CMV ficam na Precificação (dono, 28/11/2026) */}
                           </>
-                        ) : <span className="mt-auto text-[11px] text-hf-muted">{ehPrep ? "Base" : tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : "Prato"}</span>}
+                        ) : <span className="mt-auto text-[11px] text-hf-muted">{ehPrep ? "Receita" : tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : f.tipo_base === "porcao" ? "Porção" : "Prato"}</span>}
                         {!resumo.semReceita && Number(f.rendimento_porcoes) > 0 && <span className="text-[11px] text-hf-text-2">Rende {textoRendimentoPadronizado(f)}</span>}
                         {/* Valor de 1 kg (dono, 28/11/2026) */}
                         {podeVerCustos && (() => { const p = infoPesoFicha(f, fichas); return p && Number.isFinite(p.custoKg) && p.custoKg > 0
@@ -3346,7 +3339,7 @@ function FichasRunner() {
                         <div className="min-w-0 flex-1">
                            <h2 className="truncate text-lg font-black text-fg sm:text-xl">{f.nome_receita}</h2>
                            <p className="text-2xs font-bold text-fg">
-                              {tipoNoBar(f) ? `${ROTULO_NO_BAR[tipoNoBar(f)]}${f.categoria ? ` · ${f.categoria}` : ""}` : (f.categoria || (f.eh_base ? "Base" : "Prato"))} · {setorTxt}
+                              {tipoNoBar(f) ? `${ROTULO_NO_BAR[tipoNoBar(f)]}${f.categoria ? ` · ${f.categoria}` : ""}` : (f.categoria || (f.eh_base ? "Receita" : f.tipo_base === "porcao" ? "Porção" : "Prato"))} · {setorTxt}
                               {statusDaFicha(f) === "inativa" && <span className="ml-1.5 rounded-full bg-slate-200 px-2 py-0.5 text-3xs font-bold uppercase">Inativa</span>}
                            </p>
                         </div>
@@ -3392,7 +3385,7 @@ function FichasRunner() {
                            let alerg = null;
                            try { alerg = dadosDaFicha(f, { todasFichas: fichas }).alergenicos || null; } catch { alerg = null; }
                            const ident = [
-                              ["Categoria", tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : (f.categoria || (f.eh_base ? "Base" : "Prato"))],
+                              ["Categoria", tipoNoBar(f) ? ROTULO_NO_BAR[tipoNoBar(f)] : (f.categoria || (f.eh_base ? "Receita" : f.tipo_base === "porcao" ? "Porção" : "Prato"))],
                               [tipoNoBar(f) === "produto" ? "Quantidade" : "Rendimento", rend ? rendTxt : "—"],
                               ...(pesoPorcaoG > 0 ? [["Porção", `${nf(pesoPorcaoG)} g`]] : []),
                               ["Setor", setorTxt],
@@ -3705,7 +3698,7 @@ function FichasRunner() {
                {/* HEADER DO MODAL */}
                <div className="flex justify-between items-center gap-3 p-4 sm:px-6 sm:py-5 border-b border-line-soft bg-card">
                   <div className="min-w-0">
-                     <p className={`text-3xs font-bold uppercase tracking-[.18em] ${form.eh_base ? "text-amber-700" : "text-accent"}`}>{form.eh_base ? "Base" : form.produto_pronto ? "Produto pronto" : deptUrl === "bar" ? (form.so_produto || ingFicha.length === 1 ? "Produto" : "Drink") : "Prato"}</p>
+                     <p className={`text-3xs font-bold uppercase tracking-[.18em] ${form.eh_base ? "text-amber-700" : "text-accent"}`}>{form.eh_base ? "Receita" : form.produto_pronto ? "Produto pronto" : form.porcao ? "Porção" : deptUrl === "bar" ? (form.so_produto || ingFicha.length === 1 ? "Produto" : "Drink") : "Prato"}</p>
                      <h2 className="font-black text-2xl sm:text-3xl text-slate-800">{form.id ? "Editar ficha técnica" : "Nova ficha técnica"}</h2>
                      <p className="text-sm font-bold text-fg mt-1">{ingFicha.length} ingrediente(s) · custo atual <span className="text-success font-black">{fmtBRL(custoTotalFormulario(ingFicha))}</span></p>
                   </div>
@@ -3751,17 +3744,25 @@ function FichasRunner() {
                      {/* Escolha principal, no mesmo padrão rápido do estoque */}
                      {!form.id ? <div>
                        <p className="mb-2 text-xs font-bold uppercase tracking-widest text-fg">O que você vai cadastrar?</p>
-                       <div className={`grid gap-3 ${deptUrl === "bar" ? "grid-cols-3" : "grid-cols-2"}`}>
-                         <button type="button" onClick={() => setForm({ ...form, so_produto: false, eh_base: true, produto_pronto: false, tipo_base: "pre", categoria: categoriasPreparoDisponiveis.includes(form.categoria) ? form.categoria : categoriasPreparoDisponiveis[0] || "" })}
+                       <div className="grid grid-cols-3 gap-3">
+                         <button type="button" onClick={() => setForm({ ...form, so_produto: false, eh_base: true, produto_pronto: false, porcao: false, tipo_base: "pre", categoria: categoriasPreparoDisponiveis.includes(form.categoria) ? form.categoria : categoriasPreparoDisponiveis[0] || "" })}
                            className={`min-h-[76px] rounded-2xl border-2 p-3 text-left transition-all sm:min-h-[94px] sm:p-4 ${form.eh_base ? "border-amber-600 bg-amber-50 text-amber-900 shadow-lg shadow-amber-600/10" : "border-line bg-card text-fg hover:border-amber-300"}`}>
                            <BookOpen size={24} className={form.eh_base ? "text-amber-700" : "text-subtle"} />
-                           <strong className="mt-2 block text-base">Base</strong><span className="block text-xs font-semibold">base usada em outras fichas</span>
+                           <strong className="mt-2 block text-base">Receita</strong><span className="block text-xs font-semibold">usada em outras fichas</span>
                          </button>
-                         <button type="button" onClick={() => setForm({ ...form, so_produto: false, eh_base: false, produto_pronto: false, tipo_base: null, categoria: categoriasPrincipaisDisponiveis.includes(form.categoria) ? form.categoria : "", modo_preparo: "" })}
-                           className={`min-h-[76px] rounded-2xl border-2 p-3 text-left transition-all sm:min-h-[94px] sm:p-4 ${!form.eh_base && !form.produto_pronto && !form.so_produto ? "border-emerald-600 bg-emerald-50 text-emerald-900 shadow-lg shadow-emerald-600/10" : "border-line bg-card text-fg hover:border-emerald-300"}`}>
-                           <UtensilsCrossed size={24} className={!form.eh_base && !form.produto_pronto && !form.so_produto ? "text-emerald-700" : "text-subtle"} />
+                         <button type="button" onClick={() => setForm({ ...form, so_produto: false, eh_base: false, produto_pronto: false, porcao: false, tipo_base: null, categoria: categoriasPrincipaisDisponiveis.includes(form.categoria) ? form.categoria : "", modo_preparo: "" })}
+                           className={`min-h-[76px] rounded-2xl border-2 p-3 text-left transition-all sm:min-h-[94px] sm:p-4 ${!form.eh_base && !form.produto_pronto && !form.so_produto && !form.porcao ? "border-emerald-600 bg-emerald-50 text-emerald-900 shadow-lg shadow-emerald-600/10" : "border-line bg-card text-fg hover:border-emerald-300"}`}>
+                           <UtensilsCrossed size={24} className={!form.eh_base && !form.produto_pronto && !form.so_produto && !form.porcao ? "text-emerald-700" : "text-subtle"} />
                            <strong className="mt-2 block text-base">{deptUrl === "bar" ? "Drink" : "Prato"}</strong><span className="block text-xs font-semibold">{deptUrl === "bar" ? "receita com 2 ou mais itens" : "item final do cardápio"}</span>
                          </button>
+                         {/* Porção (dono, 01/12/2026): vendida como o prato; não existe no bar. */}
+                         {deptUrl !== "bar" && (
+                           <button type="button" onClick={() => setForm({ ...form, so_produto: false, eh_base: false, produto_pronto: false, porcao: true, tipo_base: "porcao", modo_preparo: "" })}
+                             className={`min-h-[76px] rounded-2xl border-2 p-3 text-left transition-all sm:min-h-[94px] sm:p-4 ${form.porcao && !form.eh_base ? "border-emerald-600 bg-emerald-50 text-emerald-900 shadow-lg shadow-emerald-600/10" : "border-line bg-card text-fg hover:border-emerald-300"}`}>
+                             <Layers size={24} className={form.porcao && !form.eh_base ? "text-emerald-700" : "text-subtle"} />
+                             <strong className="mt-2 block text-base">Porção</strong><span className="block text-xs font-semibold">para dividir na mesa</span>
+                           </button>
+                         )}
                          {/* Bar: só o produto, 1 item (dono, 28/11/2026). */}
                          {deptUrl === "bar" && (
                            <button type="button" onClick={() => { setForm({ ...form, so_produto: true, eh_base: false, produto_pronto: false, tipo_base: null, categoria: categoriasPrincipaisDisponiveis.includes(form.categoria) ? form.categoria : "", modo_preparo: "" }); if (ingFicha.length > 1) setIngFicha(ingFicha.slice(0, 1)); }}
@@ -3907,7 +3908,7 @@ function FichasRunner() {
                                  <div className="flex-1 min-w-0">
                                     <p className="font-bold text-slate-800 text-sm truncate flex items-center gap-1.5">
                                        {ing.nome}
-                                       {ing.tipo === "base" && <span className="text-3xs font-bold uppercase tracking-widest bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">Base</span>}
+                                       {ing.tipo === "base" && <span className="text-3xs font-bold uppercase tracking-widest bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">Receita</span>}
                                     </p>
                                     <p className="text-3xs font-bold text-success uppercase tracking-widest mt-0.5">Custo: {fmtBRL(ing.custo_unitario * ing.quantidade * (1 + (Number(ing.fator) || 0) / 100))} <span className="text-subtle normal-case">· {fmtBRL(ing.custo_unitario * (1 + (Number(ing.fator) || 0) / 100))}/{String(ing.unidade).toUpperCase()}{Number(ing.fator) > 0 ? ` efetivo (compra ${fmtBRL(ing.custo_unitario)})` : ""}</span></p>
                                     {/* Perda vem do cadastro do ingrediente. Custo efetivo = compra ÷ rendimento; a qtd bruta = líquida × (1 + fator). */}
@@ -4565,7 +4566,7 @@ function FichasRunner() {
                      {insumosAtivos.filter(i => i.id !== substituirAlvo.chave).map(i => <option key={i.id} value={`insumo:${i.id}`}>{i.nome} ({i.unidade_medida})</option>)}
                   </optgroup>
                   {basesDisponiveis.filter(b => b.id !== substituirAlvo.chave).length > 0 && (
-                     <optgroup label="Bases / Bases">
+                     <optgroup label="Receitas">
                         {basesDisponiveis.filter(b => b.id !== substituirAlvo.chave).map(b => <option key={b.id} value={`base:${b.id}`}>{b.nome_receita} ({b.rendimento_unidade})</option>)}
                      </optgroup>
                   )}

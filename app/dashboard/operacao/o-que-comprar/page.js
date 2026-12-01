@@ -9,6 +9,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, Loader2, Plus, ShoppingCart, Trash2, Undo2, X } from "lucide-react";
 import { useERP } from "../../../context/ERPContext";
 import CabecalhoTela from "../../../components/ui/CabecalhoTela";
@@ -305,6 +306,10 @@ function Historico({ listas, hoje }) {
 
 function Conteudo() {
   const { unidades, unidadeAtiva, sessao } = useERP();
+  const params = useSearchParams();
+  // Cada setor compra separado (dono, 01/12/2026): cozinha, bar, delivery e eventos.
+  const setoresDisponiveis = useMemo(() => SETORES.filter((s) => unidadeDoSetor(s.id, unidades, unidadeAtiva)), [unidades, unidadeAtiva]);
+  const [setor, setSetor] = useState(params.get("setor") || "cozinha");
   const [aba, setAba] = useState("comprar");
   const [listas, setListas] = useState([]);
   const [insumos, setInsumos] = useState(new Map());
@@ -325,13 +330,23 @@ function Conteudo() {
   useEffect(() => { carregar(); }, [carregar]);
 
   const avisar = (t) => { setAviso(t); setTimeout(() => setAviso(""), 7000); };
-  const abertas = listas.filter((l) => l.status === "aberta");
+  const doSetor = listas.filter((l) => l.setor === setor);
+  const abertas = doSetor.filter((l) => l.status === "aberta");
+  const abertasPorSetor = (id) => listas.filter((l) => l.setor === id && l.status === "aberta").length;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-10 pt-2">
       <CabecalhoTela titulo="O que comprar" subtitulo="Marque o que comprou, com a quantidade e o valor" embutido>
-        <Link href="/dashboard/operacao/listas-de-compras" className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-hf-menu px-4 text-[14px] font-semibold text-white"><Plus size={17} /> Nova lista</Link>
+        <Link href={`/dashboard/operacao/listas-de-compras?setor=${setor}`} className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-hf-menu px-4 text-[14px] font-semibold text-white"><Plus size={17} /> Nova lista</Link>
       </CabecalhoTela>
+      <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+        {setoresDisponiveis.map((s) => (
+          <button key={s.id} type="button" onClick={() => setSetor(s.id)} aria-pressed={setor === s.id}
+            className={`min-h-[44px] shrink-0 rounded-full px-5 text-[15px] font-semibold ${setor === s.id ? "bg-hf-menu text-white" : "border border-hf-border bg-hf-surface text-hf-text"}`}>
+            {s.rotulo}{abertasPorSetor(s.id) ? ` (${abertasPorSetor(s.id)})` : ""}
+          </button>
+        ))}
+      </div>
       <div role="tablist" className="mb-4 grid grid-cols-2 gap-1 rounded-full bg-hf-elevated p-1">
         {[["comprar", `Para comprar${abertas.length ? ` (${abertas.length})` : ""}`], ["historico", "Histórico"]].map(([id, rot]) => (
           <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
@@ -342,11 +357,11 @@ function Conteudo() {
       {carregando ? (
         <p className="flex items-center gap-2 py-6 text-[15px] text-hf-muted"><Loader2 size={18} className="animate-spin" /> Carregando as listas…</p>
       ) : aba === "historico" ? (
-        <Historico listas={listas} hoje={hoje} />
+        <Historico listas={doSetor} hoje={hoje} />
       ) : !abertas.length ? (
         <div className="rounded-3xl border border-dashed border-hf-border p-8 text-center">
-          <p className="text-[17px] font-semibold text-hf-text">Nenhuma lista para comprar.</p>
-          <Link href="/dashboard/operacao/listas-de-compras" className="mt-3 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-hf-menu px-5 text-[15px] font-semibold text-white"><Plus size={17} /> Fazer a lista</Link>
+          <p className="text-[17px] font-semibold text-hf-text">Nenhuma lista de {rotuloSetor(setor).toLowerCase()} para comprar.</p>
+          <Link href={`/dashboard/operacao/listas-de-compras?setor=${setor}`} className="mt-3 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-hf-menu px-5 text-[15px] font-semibold text-white"><Plus size={17} /> Fazer a lista</Link>
         </div>
       ) : (
         <div className="space-y-4">

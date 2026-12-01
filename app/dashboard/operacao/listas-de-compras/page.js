@@ -107,7 +107,7 @@ function Conteudo() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-2">
       <CabecalhoTela titulo="Lista de compras" subtitulo="Escolha os produtos e quanto comprar" embutido>
-        <Link href="/dashboard/operacao/o-que-comprar" className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-hf-border bg-hf-surface px-4 text-[14px] font-semibold text-hf-text">
+        <Link href={`/dashboard/operacao/o-que-comprar?setor=${setor}`} className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-hf-border bg-hf-surface px-4 text-[14px] font-semibold text-hf-text">
           <ShoppingCart size={17} /> O que comprar
         </Link>
       </CabecalhoTela>
@@ -124,7 +124,7 @@ function Conteudo() {
       {salva && (
         <div className="mb-3 rounded-2xl border border-hf-success/40 bg-hf-success/10 p-4">
           <p className="flex items-center gap-2 text-[16px] font-semibold text-hf-text"><Check size={18} className="text-hf-success" /> Lista salva com {salva.itens?.length || 0} itens.</p>
-          <Link href="/dashboard/operacao/o-que-comprar" className="mt-2 inline-flex min-h-[44px] items-center rounded-full bg-hf-menu px-5 text-[15px] font-semibold text-white">Abrir O que comprar</Link>
+          <Link href={`/dashboard/operacao/o-que-comprar?setor=${setor}`} className="mt-2 inline-flex min-h-[44px] items-center rounded-full bg-hf-menu px-5 text-[15px] font-semibold text-white">Abrir O que comprar</Link>
         </div>
       )}
       {erro && <p role="alert" className="mb-3 rounded-2xl bg-hf-danger/10 px-4 py-3 text-[14px] text-hf-danger">{erro}</p>}

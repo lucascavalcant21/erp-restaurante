@@ -85,10 +85,14 @@ function BuscaFicha({ fichas, setor, onEscolher, onFechar }) {
   // cadastro único com o delivery (21/11/2026): bebida do delivery (categoria Bebidas) vale no bar
   const setorDe = (f) => (/bebida|refrigerante|refri|suco|agua|cerveja|drink/i.test(String(f.categoria || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")) ? "bar" : setorId(f.departamento));
   const doSetor = useMemo(() => (fichas || []).filter((f) => f.ativo !== false && (!setor || setorDe(f) === setor)), [fichas, setor]);
+  // Receitas, Pratos, Porções e Drinks (dono, 01/12/2026); no bar, Receitas e Drinks.
   const porTipo = useMemo(() => ({
-    prontos: doSetor.filter((f) => tipoFichaDe(f) !== "pre_preparo"),
+    prontos: doSetor.filter((f) => tipoFichaDe(f) !== "pre_preparo" && f.tipo_base !== "porcao"),
+    porcoes: doSetor.filter((f) => tipoFichaDe(f) !== "pre_preparo" && f.tipo_base === "porcao"),
     preparos: doSetor.filter((f) => tipoFichaDe(f) === "pre_preparo"),
   }), [doSetor]);
+  const abas = setor === "bar" ? [["preparos", "Receitas"], ["prontos", "Drinks"]]
+    : [["preparos", "Receitas"], ["prontos", setor ? "Pratos" : "Pratos e drinks"], ["porcoes", "Porções"]];
   const grupos = useMemo(() => {
     const t = semAcento(busca.trim());
     const m = new Map();
@@ -110,8 +114,8 @@ function BuscaFicha({ fichas, setor, onEscolher, onFechar }) {
   const total = grupos.reduce((t, [, l]) => t + l.length, 0);
   return (
     <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-      <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200" role="tablist" aria-label="Tipo de ficha">
-        {[["prontos", "Pratos prontos"], ["preparos", "Bases"]].map(([id, rot]) => (
+      <div className={`mb-2 grid ${abas.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200`} role="tablist" aria-label="Tipo de ficha">
+        {abas.map(([id, rot]) => (
           <button key={id} type="button" role="tab" aria-selected={tipo === id} onClick={() => { setTipo(id); setCategoria(""); }}
             className={`h-9 rounded-lg text-sm font-bold ${tipo === id ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900"}`}>
             {rot} <span className="text-xs font-semibold opacity-70">{porTipo[id].length}</span>
@@ -120,7 +124,7 @@ function BuscaFicha({ fichas, setor, onEscolher, onFechar }) {
       </div>
       <div className="relative">
         <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={`Buscar ${tipo === "preparos" ? "base" : "prato"} ou insumo (ex.: camarão)…`}
+        <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={`Buscar ${tipo === "preparos" ? "receita" : tipo === "porcoes" ? "porção" : setor === "bar" ? "drink" : "prato"} ou insumo (ex.: camarão)…`}
           className="h-11 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm font-semibold text-slate-900 outline-none focus:border-emerald-500" />
       </div>
       {categorias.length > 1 && (

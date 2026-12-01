@@ -10,6 +10,8 @@ import { Printer, ArrowLeft, Download, Clock3, Edit3 } from "lucide-react";
 import { fetchConvencaoAtiva } from "../../../../lib/trabalhista/convencoes-dados";
 import { regrasDaCompetencia } from "../../../../lib/trabalhista/regras-competencia.mjs";
 import ModalAjustePonto from "../../components/ModalAjustePonto";
+import { faltasPorDia } from "../../../../lib/ficha-funcionario.mjs";
+import { supabase as sbFaltas, isSupabaseReady as sbFaltasPronto } from "../../../../lib/supabase";
 
 export default function EspelhoDePonto() {
   const params = useParams();
@@ -45,6 +47,16 @@ export default function EspelhoDePonto() {
   // derruba a tela com o erro #310 ("rendered more hooks than during the
   // previous render"). Hook nenhum pode ficar abaixo daqueles returns.
   const [refazendo, setRefazendo] = useState(false);
+  // Faltas lançadas no ajuste do dia (dono, 01/12/2026): registro da ficha.
+  const [faltasMes, setFaltasMes] = useState(new Map());
+  const carregarFaltas = async () => {
+    if (!sbFaltasPronto() || !colabId) return;
+    const { data } = await sbFaltas.from("rh_registros_colab").select("id, tipo, data, titulo, anulado_em")
+      .eq("colaborador_id", colabId).in("tipo", ["falta_justificada", "falta_injustificada"])
+      .gte("data", `${mesParam}-01`).lte("data", `${mesParam}-31`);
+    setFaltasMes(faltasPorDia(data || []));
+  };
+  useEffect(() => { carregarFaltas(); }, [colabId, mesParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const recarregarPontos = async () => {
     const { data: pts } = await fetchPontosMes(colabId, mesParam);
@@ -369,7 +381,7 @@ export default function EspelhoDePonto() {
                      {["H. E. Diurna", "H. E. Noturna", "Adic.Noturno", "Faltas"].map((rot, i) => (
                         <tr key={rot}>
                            <td className={`px-1 whitespace-nowrap ${i < 3 ? "border-b border-slate-800" : ""}`}>{rot}</td>
-                           <td className={`border-l border-slate-800 ${i < 3 ? "border-b border-slate-800" : ""}`}></td>
+                           <td className={`border-l border-slate-800 text-center font-bold ${i < 3 ? "border-b border-slate-800" : ""}`}>{rot === "Faltas" && faltasMes.size ? (() => { const inj = [...faltasMes.values()].filter((f) => f.tipo === "falta_injustificada").length; return `${faltasMes.size}${inj !== faltasMes.size ? ` (${inj} s/ just.)` : ""}`; })() : ""}</td>
                            <td className={`border-l border-slate-800 ${i < 3 ? "border-b border-slate-800" : ""}`}></td>
                         </tr>
                      ))}
@@ -423,6 +435,22 @@ export default function EspelhoDePonto() {
 
                   // Verifica se há batidas reais gravadas no dia
                   const temBatida = Boolean(reg && (reg.hora_entrada || reg.hora_saida_intervalo || reg.hora_retorno_intervalo || reg.hora_saida));
+
+                  // Falta lançada no dia (e não bateu ponto).
+                  const falta = faltasMes.get(dataString);
+                  if (falta && !temBatida) {
+                      const just = falta.tipo === "falta_justificada";
+                      return (
+                         <tr key={dia} className={just ? "bg-amber-50" : "bg-rose-50"}>
+                            <td className="border border-slate-800 !py-0 !px-1 font-bold text-left">{rotuloDia(dia)}</td>
+                            <td colSpan={7} className="border border-slate-800 !py-0 !px-1 font-black tracking-[0.15em]">
+                                {just ? "FALTA JUSTIFICADA" : "FALTA"} — {String(falta.titulo || "").toUpperCase()}
+                            </td>
+                            <td className="border border-slate-800 !py-0 !px-1 font-bold tracking-[0.10em] text-3xs">{just ? "JUSTIFICADA" : "SEM JUSTIFICATIVA"}</td>
+                            <td className="border border-slate-800 !py-0 !px-1 print:hidden text-center"><button type="button" onClick={() => abrirAjusteDia(dataString)} className="p-0.5 hover:bg-slate-200 rounded text-slate-700" title="Ajustar ou anular a falta"><Edit3 size={11} className="inline" /></button></td>
+                         </tr>
+                      );
+                  }
 
                   // Se tem Atestado Médico no dia (e não bateu ponto)
                   if (atestado && !temBatida) {
@@ -603,7 +631,8 @@ export default function EspelhoDePonto() {
         ehFolgaDomingoAtual={folgasEsporadicas.some((f) => String(f.data_folga).slice(0, 10) === diaParaAjustar)}
         unidadeId={colaborador?.unidade_id || unidadeAtiva}
         sessao={sessao}
-        onSalvo={recarregarPontos}
+        faltaDoDia={diaParaAjustar ? faltasMes.get(diaParaAjustar) || null : null}
+        onSalvo={() => { recarregarPontos(); carregarFaltas(); }}
       />
 
     </div>

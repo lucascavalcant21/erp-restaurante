@@ -17,7 +17,20 @@ export const TIPOS = Object.freeze([
   { id: "reuniao", rotulo: "Reunião", curto: "Reunião", grupo: "documentos", assinatura: true },
   { id: "documento", rotulo: "Documento", curto: "Documento", grupo: "documentos", assinatura: true },
   { id: "elogio", rotulo: "Elogio", curto: "Elogio", grupo: "dia", assinatura: false },
+  // Falta (dono, 01/12/2026): lançada no ajuste do ponto; é registro e conta
+  // no espelho. Desconto em folha é decisão do contador, não deste módulo.
+  { id: "falta_injustificada", rotulo: "Falta sem justificativa", curto: "Falta", grupo: "faltas", assinatura: false },
+  { id: "falta_justificada", rotulo: "Falta justificada", curto: "Falta just.", grupo: "faltas", assinatura: false },
 ]);
+
+export const ehFalta = (r) => r && !r.anulado_em && (r.tipo === "falta_injustificada" || r.tipo === "falta_justificada");
+
+/** Faltas por dia (AAAA-MM-DD → registro) de uma lista de registros da ficha. */
+export function faltasPorDia(registros = []) {
+  const m = new Map();
+  for (const r of registros || []) if (ehFalta(r)) m.set(String(r.data).slice(0, 10), r);
+  return m;
+}
 
 export const tipoPorId = (id) => TIPOS.find((t) => t.id === id) || null;
 
@@ -27,6 +40,7 @@ export const FILTROS = Object.freeze([
   { id: "dia", rotulo: "Ocorrências" },
   { id: "entregas", rotulo: "Uniformes" },
   { id: "documentos", rotulo: "Reuniões e documentos" },
+  { id: "faltas", rotulo: "Faltas" },
 ]);
 
 export const GRAVIDADES = Object.freeze([
@@ -47,6 +61,8 @@ export const TITULOS_RAPIDOS = Object.freeze({
   reuniao: ["Reunião de equipe", "Reunião individual (feedback)", "Treinamento"],
   documento: ["Contrato de trabalho", "Regulamento interno", "Termo de confidencialidade", "Documento pessoal (RG/CPF)", "Exame admissional"],
   elogio: ["Elogio de cliente", "Ajudou um colega", "Superou a meta"],
+  falta_injustificada: ["Faltou sem avisar", "Avisou, mas sem motivo aceito", "Não compareceu ao turno"],
+  falta_justificada: ["Atestado médico", "Consulta ou exame", "Motivo familiar", "Abonada pela gerência"],
 });
 
 export const ITENS_UNIFORME = Object.freeze(["Dólmã", "Avental", "Calça", "Camiseta", "Touca", "Boné", "Bota antiderrapante", "Crachá"]);

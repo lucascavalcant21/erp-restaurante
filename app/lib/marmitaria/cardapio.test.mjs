@@ -23,8 +23,9 @@ test("mês fechado anterior, inclusive na virada do ano", () => {
 
 test("sem cadastro, as quatro plataformas aparecem sem taxa; balcão não tem comissão", () => {
   const padrao = canaisDoCardapio({ canais: [] });
-  assert.deepEqual(padrao.map((c) => c.nome), ["iFood", "99", "Keeta", "Balcão"]);
-  assert.equal(padrao.some(canalConfigurado), false);
+  assert.deepEqual(padrao.map((c) => c.nome), ["iFood", "99", "Keeta", "Balcão (Pix)", "Balcão (Dinheiro)"]);
+  assert.equal(padrao.slice(0, 4).some(canalConfigurado), false);
+  assert.equal(canalConfigurado(padrao[4]), true, "dinheiro não tem taxa nenhuma");
   assert.equal(padrao[3].comissao_pct, 0);
   assert.equal(canalConfigurado({ ...padrao[3], taxa_pagamento_pct: 3 }), true);
   const salvo = normalizarCanal({ id: "keeta", nome: "Keeta" });
@@ -135,4 +136,19 @@ test("equipe: parte fixa e extras/diárias, só a fração da marmitaria", async
 test("canais: desligado com taxa média entra como simulado", () => {
   const lista = canaisDoCardapio({ canais: [{ id: "99", nome: "99", ativo: true }, { id: "ifood", nome: "iFood", ativo: false, taxa_media_pct: 26 }, { id: "x", nome: "X", ativo: false }] });
   assert.deepEqual(lista.map((c) => [c.id, !!c.simulado]), [["99", false], ["ifood", true]]);
+});
+
+test("balcão: Pix paga imposto e a taxa do Pix; Dinheiro não paga nada", async () => {
+  const { resultadoPorCanal, precoSugerido, comBalcaoDinheiro } = await import("./nucleo.mjs");
+  const pix = normalizarCanal({ id: "balcao", nome: "Balcão", comissao_pct: 0, taxa_pagamento_pct: 1 });
+  const din = normalizarCanal({ id: "balcao_dinheiro", taxa_pagamento_pct: 5 });
+  assert.equal(pix.nome, "Balcão (Pix)");
+  const rp = resultadoPorCanal({ preco: 100, custoTecnico: 30, canal: pix, tributosPct: 9 });
+  assert.equal(rp.tributos, 9); assert.equal(rp.taxaPagamento, 1); assert.equal(rp.margemContribuicao, 60);
+  const rd = resultadoPorCanal({ preco: 100, custoTecnico: 30, canal: din, tributosPct: 9 });
+  assert.equal(rd.tributos, 0); assert.equal(rd.taxaPagamento, 0); assert.equal(rd.margemContribuicao, 70);
+  assert.equal(precoSugerido({ custoTecnico: 30, canal: din, tributosPct: 9, margemAlvoPct: 40 }).preco, 50);
+  const lista = comBalcaoDinheiro([pix, normalizarCanal({ id: "ifood" })]);
+  assert.deepEqual(lista.map((c) => c.id), ["balcao", "balcao_dinheiro", "ifood"]);
+  assert.equal(comBalcaoDinheiro(lista).length, 3);
 });

@@ -19,7 +19,7 @@ test("cada canal tem o seu lucro, e o de maior diferença vem primeiro", () => {
   const { itens, faltas } = lucroPorCanal(base);
   assert.deepEqual(faltas, []);
   assert.equal(itens[0].nome, "Carne");
-  assert.equal(itens[0].melhor.canal, "Balcão");
+  assert.equal(itens[0].melhor.canal, "Balcão (Pix)");
   assert.equal(itens[0].pior.canal, "iFood");
   assert.ok(itens[0].valores.balcao.lucro > itens[0].valores.ifood.lucro);
 });

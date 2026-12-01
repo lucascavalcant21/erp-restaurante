@@ -130,12 +130,26 @@ export const MODELOS_CANAL = [
   { id: "ifood", nome: "iFood", modalidade: "", comissao_base: "receita", pagamento_na_comissao: false },
   { id: "99food", nome: "99", modalidade: "", comissao_base: "receita", pagamento_na_comissao: false },
   { id: "keeta", nome: "Keeta", modalidade: "", comissao_base: "receita", pagamento_na_comissao: false },
-  { id: "balcao", nome: "Balcão", modalidade: "Retirada", comissao_base: "receita", pagamento_na_comissao: false, comissao_pct: 0 },
+  // Balcão em duas formas (dono, 01/12/2026): no Pix paga imposto e a taxa do
+  // Pix que o dono informar (às vezes 1%), sem maquininha; no Dinheiro não tem
+  // imposto nem taxa nenhuma, "é limpo".
+  { id: "balcao", nome: "Balcão (Pix)", modalidade: "Retirada", comissao_base: "receita", pagamento_na_comissao: false, comissao_pct: 0 },
+  { id: "balcao_dinheiro", nome: "Balcão (Dinheiro)", modalidade: "Retirada", comissao_base: "receita", pagamento_na_comissao: false, comissao_pct: 0, sem_tributos: true },
   { id: "whatsapp", nome: "WhatsApp", modalidade: "Entrega própria", comissao_base: "receita", pagamento_na_comissao: false },
 ];
 
 // As quatro formas de vender que o dono usa; o WhatsApp entra se ele quiser.
-export const PLATAFORMAS_PADRAO = ["ifood", "99food", "keeta", "balcao"];
+export const PLATAFORMAS_PADRAO = ["ifood", "99food", "keeta", "balcao", "balcao_dinheiro"];
+
+/** Quem já tem o Balcão ganha o Balcão (Dinheiro) ao lado, ligado igual. */
+export function comBalcaoDinheiro(canais = []) {
+  const lista = Array.isArray(canais) ? canais : [];
+  const balcao = lista.find((c) => c?.id === "balcao");
+  if (!balcao || lista.some((c) => c?.id === "balcao_dinheiro")) return lista;
+  const modelo = MODELOS_CANAL.find((m) => m.id === "balcao_dinheiro");
+  const i = lista.indexOf(balcao);
+  return [...lista.slice(0, i + 1), normalizarCanal({ ...modelo, ativo: balcao.ativo !== false }), ...lista.slice(i + 1)];
+}
 
 // taxa_media_pct (dono, 28/11/2026): "no 99 eles me cobram em média 25%, no
 // Keeta 20%, no iFood 26%, então tem que ter sempre uma média". Tudo o que o
@@ -185,6 +199,10 @@ export function normalizarCanal(c = {}) {
     const v = c[k];
     out[k] = v === "" || v === null || v === undefined ? null : Math.max(0, parseNumero(v));
   }
+  // Dinheiro no balcão: sem imposto e sem taxa, sempre.
+  out.sem_tributos = c.sem_tributos === true || id === "balcao_dinheiro";
+  if (id === "balcao_dinheiro") { out.comissao_pct = 0; out.taxa_pagamento_pct = 0; out.taxa_fixa_pedido = null; out.taxa_media_pct = null; }
+  if (id === "balcao" && out.nome === "Balcão") out.nome = "Balcão (Pix)";
   out.fatura_periodo = String(c.fatura_periodo || "").trim().slice(0, 60);
   out.fatura = taxaDaFatura({ ganhos: out.fatura_ganhos, ofertas: out.fatura_ofertas, taxas: out.fatura_taxas });
   // Só usa a taxa da fatura se o dono mandar e a fatura fechar a conta.
@@ -247,7 +265,7 @@ export function resultadoPorCanal({ preco, custoTecnico, canal = {}, tributosPct
   const avisos = [];
   if (!(P > 0)) return { valido: false, motivo: "Informe o preço de venda.", avisos };
   if (!canalConfigurado(c)) avisos.push(`Taxas do canal ${c.nome || ""} não configuradas: a margem considera taxa zero.`.replace("  ", " "));
-  if (tributosPct === null || tributosPct === undefined || tributosPct === "") avisos.push("Alíquota de tributos não configurada: a margem considera tributo zero.");
+  if (!c.sem_tributos && (tributosPct === null || tributosPct === undefined || tributosPct === "")) avisos.push("Alíquota de tributos não configurada: a margem considera tributo zero.");
   if (custo === null) avisos.push("Custo técnico indisponível.");
 
   // Taxa real da fatura (HIPÓTESE agregada): ofertas e taxas sobre o preço cheio.
@@ -257,7 +275,7 @@ export function resultadoPorCanal({ preco, custoTecnico, canal = {}, tributosPct
   const dl = Math.min(P, Math.max(0, parseNumero(descontoLoja)));
   const promocao = P * d + dl;
   const receita = P - promocao;
-  const tributos = receita * pct(tributosPct);
+  const tributos = c.sem_tributos ? 0 : receita * pct(tributosPct);
   const comissao = fat ? P * (fat.taxasPct / 100) : (c.comissao_base === "bruto" ? P : receita) * pct(c.comissao_pct);
   const taxaPagamento = fat || c.pagamento_na_comissao ? 0 : receita * pct(c.taxa_pagamento_pct);
   const taxaFixa = pos(c.taxa_fixa_pedido) / c.itens_por_pedido;
@@ -294,7 +312,7 @@ export function precoSugerido({ custoTecnico, canal = {}, tributosPct = null, ma
   const m = lucroReais > 0 ? 0 : parseNumero(margemAlvoPct) / 100;
   const fat = c.usar_fatura ? c.fatura : null;
   const d = fat ? fat.ofertasPct / 100 : pct(c.promocao_pct);
-  const t = pct(tributosPct);
+  const t = c.sem_tributos ? 0 : pct(tributosPct);
   const baseComissao = c.comissao_base === "bruto" ? 1 : (1 - d);
   const k = fat ? (1 - d) * t + fat.taxasPct / 100
     : (1 - d) * t + baseComissao * pct(c.comissao_pct) + (c.pagamento_na_comissao ? 0 : (1 - d) * pct(c.taxa_pagamento_pct));

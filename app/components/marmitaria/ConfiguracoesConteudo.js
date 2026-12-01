@@ -171,14 +171,18 @@ export default function ConfiguracoesConteudo({ parte = "tudo" }) {
                                 <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-[rgb(var(--hf-accent))]" checked={c.ativo !== false} onChange={(e) => mudarCanal(i, "ativo", e.target.checked)} />Ativo</label>
                 <button type="button" aria-label="Remover canal" onClick={() => setCfg({ ...cfg, canais: cfg.canais.filter((_, j) => j !== i) })} className="ml-auto flex h-11 w-11 items-center justify-center rounded-lg text-hf-muted hover:bg-hf-elevated"><Trash2 size={16} /></button>
               </div>
+              {c.id === "balcao_dinheiro" ? (
+                <p className="rounded-lg bg-hf-elevated px-3 py-2 text-sm text-hf-text-2">Venda em dinheiro no balcão: sem imposto, sem maquininha e sem taxa nenhuma.</p>
+              ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Campo rotulo="Comissão da plataforma"><CampoNumero sufixo="%" valor={c.comissao_pct} onChange={(v) => mudarCanal(i, "comissao_pct", v)} placeholder="não configurado" /></Campo>
-                <Campo rotulo="Taxa da maquininha / pagamento"><CampoNumero sufixo="%" valor={c.taxa_pagamento_pct} onChange={(v) => mudarCanal(i, "taxa_pagamento_pct", v)} placeholder="não configurado" disabled={c.pagamento_na_comissao} /></Campo>
+                <Campo rotulo={c.id === "balcao" ? "Taxa do Pix (você informa; 0 se não paga)" : "Taxa da maquininha / pagamento"}><CampoNumero sufixo="%" valor={c.taxa_pagamento_pct} onChange={(v) => mudarCanal(i, "taxa_pagamento_pct", v)} placeholder="não configurado" disabled={c.pagamento_na_comissao} /></Campo>
                 <Campo rotulo="Valor da entrega por pedido" dica="O que sai do seu bolso em cada entrega."><CampoNumero prefixo="R$" valor={c.entrega_subsidiada_pedido} onChange={(v) => mudarCanal(i, "entrega_subsidiada_pedido", v)} placeholder="0,00" /></Campo>
                 <Campo rotulo="Taxa fixa por pedido"><CampoNumero prefixo="R$" valor={c.taxa_fixa_pedido} onChange={(v) => mudarCanal(i, "taxa_fixa_pedido", v)} placeholder="0,00" /></Campo>
                 <Campo rotulo="Taxa de entrega do cliente" dica="O cliente paga ao motoboy: não entra no seu lucro."><CampoNumero prefixo="R$" valor={c.taxa_entrega_cliente} onChange={(v) => mudarCanal(i, "taxa_entrega_cliente", v)} placeholder="0,00" /></Campo>
                 <Campo rotulo="Desconto que você dá na entrega" dica="Essa parte da taxa sai de você em cada pedido."><CampoNumero sufixo="%" valor={c.desconto_entrega_pct} onChange={(v) => mudarCanal(i, "desconto_entrega_pct", v)} placeholder="0" /></Campo>
               </div>
+              )}
               <details className="mt-2">
                 <summary className="min-h-[36px] cursor-pointer py-2 text-xs font-bold text-hf-text-2">Mais opções</summary>
                 <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">

@@ -20,7 +20,7 @@ import { fetchContasPagar } from "../financeiro";
 import { fetchColaboradores, fetchRecibosPrestacaoUnidade, inserirColaborador, salvarReciboPrestacao } from "../rh";
 import { cadastroDoColaborador, reciboDeDiarias } from "./diarias.mjs";
 import { comFila } from "../offline/fila.mjs";
-import { normalizarCanal } from "./nucleo.mjs";
+import { normalizarCanal, comBalcaoDinheiro } from "./nucleo.mjs";
 import { fetchResultadoMensal } from "../parametros";
 import { parametrosDoResultado, configComResultado } from "../resultado-mes.mjs";
 
@@ -127,7 +127,7 @@ export function normalizarConfig(row) {
   const r = row || {};
   const n = (v) => (v === null || v === undefined || v === "" ? null : Number(v));
   return {
-    canais: (Array.isArray(r.canais) ? r.canais : []).map(normalizarCanal).filter((c) => c.id),
+    canais: comBalcaoDinheiro((Array.isArray(r.canais) ? r.canais : []).map(normalizarCanal).filter((c) => c.id)),
     tributos_pct: n(r.tributos_pct),
     margem_alvo_pct: row ? n(r.margem_lucro_alvo_pct) : null,
     encargos: r.encargos && typeof r.encargos === "object" ? r.encargos : {},

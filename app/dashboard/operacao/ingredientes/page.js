@@ -775,7 +775,7 @@ function IngredientesRunner() {
     const densidade = form.densidade_g_ml ? parseNumeroBR(form.densidade_g_ml) : null;
     if (!nome) return alert(ehEmb ? "Informe o nome da embalagem." : `Informe o nome original/oficial do ${rotuloItem}.`);
     if (!Number.isFinite(quantidade) || quantidade <= 0) return alert("A quantidade da embalagem deve ser maior que zero.");
-    if (!Number.isFinite(valor) || valor <= 0) return alert("O valor da embalagem deve ser maior que zero.");
+    if (!Number.isFinite(valor) || valor <= 0) return alert("O valor do produto deve ser maior que zero.");
     if (densidade !== null && (!Number.isFinite(densidade) || densidade <= 0)) {
       return alert("A densidade precisa ser maior que zero.");
     }
@@ -1340,7 +1340,7 @@ function IngredientesRunner() {
                     })()}
                   </label>
                   <label className="col-span-2">
-                    <span className="text-xs font-bold text-slate-900">Valor da embalagem *</span>
+                    <span className="text-xs font-bold text-slate-900">Valor do produto *</span>
                     <div className="mt-1.5 flex h-11 items-center rounded-xl border border-line bg-white px-3.5 focus-within:border-emerald-500">
                       <span className="mr-2 text-sm font-bold text-subtle">R$</span>
                       <CampoDecimal value={form.valor_embalagem} onChange={event => !event.target.value.startsWith("-") && setForm({ ...form, valor_embalagem: event.target.value })} placeholder="0,00" className="min-w-0 flex-1 bg-transparent font-black text-accent outline-none" />
@@ -1468,7 +1468,7 @@ function IngredientesRunner() {
                       unidadeG: parseNumeroBR(form.peso_peca_g),
                       porcaoG: parseNumeroBR(form.porcao_g),
                     });
-                    if (!c) return <p className="text-xs font-semibold text-fg">{porUnidade ? "Comprado por unidade: preencha o peso de 1 unidade (g) para a ficha técnica poder lançar em gramas." : "Preencha o tamanho e o valor da embalagem em gramas ou kg para ver o preço do kg, da unidade e da porção."}</p>;
+                    if (!c) return <p className="text-xs font-semibold text-fg">{porUnidade ? "Comprado por unidade: preencha o peso de 1 unidade (g) para a ficha técnica poder lançar em gramas." : "Preencha a quantidade e o valor do produto em gramas ou kg para ver o preço do kg, da unidade e da porção."}</p>;
                     return (
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">

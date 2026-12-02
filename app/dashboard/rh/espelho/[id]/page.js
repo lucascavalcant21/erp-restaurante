@@ -271,6 +271,11 @@ export default function EspelhoDePonto() {
                   {refazendo ? "Atualizando..." : "Refazer retrato do contrato"}
                </button>
             )}
+            {/* Todos os fixos num PDF só, para mandar ao RH (dono, 02/12/2026). */}
+            <a href={`/dashboard/rh/espelho/todos`} title="Os espelhos de todos os fixos num PDF só"
+               className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-card px-3 py-2.5 font-bold text-fg-soft sm:flex-none sm:px-4 sm:py-2">
+               <Download size={18}/> Todos do mês
+            </a>
             <button onClick={() => abrirAjusteDia(`${mesParam}-01`)} title="Ajustar ou lançar ponto deste colaborador em qualquer dia do mês"
                className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2.5 font-bold text-white shadow-lg shadow-emerald-600/20 transition-colors hover:bg-emerald-700 sm:flex-none sm:px-4 sm:py-2">
                <Clock3 size={18}/> Ajustar Ponto

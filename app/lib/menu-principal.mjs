@@ -182,6 +182,7 @@ export const MENU_PRINCIPAL = Object.freeze([
       { label: "Quadro de funcionários", href: "/dashboard/rh?aba=quadro" },
       { label: "Escala da semana", href: "/dashboard/rh?aba=escala" },
       { label: "Ponto e espelho", href: "/dashboard/rh/ponto" },
+      { label: "Espelhos do mês (enviar ao RH)", href: "/dashboard/rh/espelho/todos" },
       { label: "PIN do ponto", href: "/dashboard/rh/pins" },
       { label: "Corrigir ponto", href: "/dashboard/rh/ponto/corrigir" },
       { label: "Fechar folha", href: "/dashboard/rh/fechamento" },

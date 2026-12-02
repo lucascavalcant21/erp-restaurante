@@ -19,6 +19,10 @@ export const UNIDADES_INGREDIENTE_COZINHA = [
   { value: "g", label: "g" },
   { value: "l", label: "L" },
   { value: "ml", label: "ml" },
+  // Comprado por unidade (dono, 02/12/2026: "uma unidade de caranguejo custa
+  // R$ 9 e cada um pesa 120 g"). Sem isto, editar um ingrediente em "un" na
+  // cozinha trocava a unidade para kg ao abrir o formulário.
+  { value: "un", label: "unidade (un)" },
   { value: "pct", label: "pct" },
   { value: "maco", label: "maço" },
   { value: "caixa", label: "caixa" },

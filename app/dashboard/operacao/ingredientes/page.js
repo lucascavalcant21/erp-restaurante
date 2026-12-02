@@ -700,7 +700,9 @@ function IngredientesRunner() {
       densidade_g_ml: insumo.densidade_g_ml ? String(insumo.densidade_g_ml) : "",
       peso_bruto_g: insumo.peso_bruto_padrao != null ? String(insumo.peso_bruto_padrao) : "",
       perda_g: insumo.perda_g != null ? String(insumo.perda_g) : "",
-      peso_peca_g: insumo.peso_peca_g != null ? String(insumo.peso_peca_g) : "",
+      // Peso de 1 unidade: o cadastro antigo guardou só em peso_medio_g; sem
+      // isto o campo abria vazio e, ao salvar, apagava o peso (02/12/2026).
+      peso_peca_g: insumo.peso_peca_g != null ? String(insumo.peso_peca_g) : insumo.peso_medio_g != null ? String(insumo.peso_medio_g) : "",
       pecas_por_kg: insumo.pecas_por_kg != null ? String(insumo.pecas_por_kg) : "",
       // Unidades no pacote e porção: derivados do peso da unidade e da medida padrão.
       unidades_pacote: (() => { const g = gramasDoPacote(insumo.tamanho_embalagem, insumo.unidade_medida); const pu = Number(insumo.peso_peca_g || insumo.peso_medio_g); return g > 0 && pu > 0 ? String(Math.round(g / pu)) : ""; })(),
@@ -1444,14 +1446,17 @@ function IngredientesRunner() {
                   </div>
 
                   {(() => {
+                    // Comprado por unidade (caranguejo a R$ 10, 120 g cada): o
+                    // peso do "pacote" é a quantidade × o peso de 1 unidade.
+                    const porUnidade = String(form.unidade_medida || "").toLowerCase() === "un";
                     const c = contaDoPacote({
-                      pesoPacoteG: gramasDoPacote(parseNumeroBR(form.tamanho_embalagem), form.unidade_medida),
+                      pesoPacoteG: porUnidade ? (parseNumeroBR(form.tamanho_embalagem) || 0) * (parseNumeroBR(form.peso_peca_g) || 0) : gramasDoPacote(parseNumeroBR(form.tamanho_embalagem), form.unidade_medida),
                       precoPacote: parseNumeroBR(form.valor_embalagem),
-                      unidadesNoPacote: parseNumeroBR(form.unidades_pacote),
+                      unidadesNoPacote: porUnidade ? parseNumeroBR(form.tamanho_embalagem) : parseNumeroBR(form.unidades_pacote),
                       unidadeG: parseNumeroBR(form.peso_peca_g),
                       porcaoG: parseNumeroBR(form.porcao_g),
                     });
-                    if (!c) return <p className="text-xs font-semibold text-fg">Preencha o tamanho e o valor da embalagem em gramas ou kg para ver o preço do kg, da unidade e da porção.</p>;
+                    if (!c) return <p className="text-xs font-semibold text-fg">{porUnidade ? "Comprado por unidade: preencha o peso de 1 unidade (g) para a ficha técnica poder lançar em gramas." : "Preencha o tamanho e o valor da embalagem em gramas ou kg para ver o preço do kg, da unidade e da porção."}</p>;
                     return (
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">

@@ -29,3 +29,17 @@ test("marmita: 3 bolinhos (un) e 2 porções viram kg do cadastro", async () => 
   assert.equal(paraUnidadeDoCadastro(2, "porcao", "kg", pesos), 0.2);
   assert.equal(paraUnidadeDoCadastro(3, "un", "kg"), null);
 });
+
+test("comprado por unidade com peso médio: lança em g e grava em unidades", async () => {
+  const { modosDeLancamento, pesosDoInsumo, modoInicial } = await import("./ficha-calculos.mjs");
+  const caranguejo = { unidade_medida: "un", peso_medio_g: 120 };
+  const p = pesosDoInsumo(caranguejo);
+  assert.equal(p.unidadeG, 120);
+  const modos = modosDeLancamento({ unidade: "un", unidadeG: p.unidadeG });
+  assert.deepEqual(modos.map((m) => m.id), ["base", "g"]);
+  const g = modos.find((m) => m.id === "g");
+  // 240 g digitados → 2 unidades gravadas → R$ 20 a R$ 10 a unidade
+  assert.equal(240 / g.fator, 2);
+  assert.equal(modoInicial(1, modos), "base");
+  assert.deepEqual(modosDeLancamento({ unidade: "un" }).map((m) => m.id), ["base"]);
+});

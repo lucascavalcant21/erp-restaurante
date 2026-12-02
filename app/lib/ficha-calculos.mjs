@@ -700,6 +700,10 @@ export function modosDeLancamento({ unidade, unidadeG = null, porcaoG = null } =
   if (u === "l") modos.push({ id: "sub", rotulo: "ml", fator: 1000 });
   if (gpb && unidadeG > 0) modos.push({ id: "un", rotulo: "un", fator: gpb / unidadeG, detalhe: `1 un = ${unidadeG.toLocaleString("pt-BR")} g` });
   if (gpb && porcaoG > 0) modos.push({ id: "porcao", rotulo: "porção", fator: gpb / porcaoG, detalhe: `1 porção = ${porcaoG.toLocaleString("pt-BR")} g` });
+  // Comprado por unidade com peso médio (dono, 02/12/2026: caranguejo a R$ 10
+  // a unidade, cada um com 120 g): na ficha dá para lançar em gramas também.
+  // Grava em unidades (1 un = peso médio).
+  if ((u === "un" || u === "unidade") && unidadeG > 0) modos.push({ id: "g", rotulo: "g", fator: unidadeG, detalhe: `1 un = ${unidadeG.toLocaleString("pt-BR")} g` });
   return modos;
 }
 

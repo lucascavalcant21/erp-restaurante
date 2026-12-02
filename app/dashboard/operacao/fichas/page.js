@@ -4002,6 +4002,9 @@ function FichasRunner() {
                                           )}
                                        </div>
                                     )}
+                                    {modoAt && modoAt.id === "g" && ing.quantidade > 0 && (
+                                       <p className="text-3xs font-bold text-subtle mt-0.5">{modoAt.detalhe} · {(+(ing.quantidade * fator).toFixed(1)).toLocaleString("pt-BR")} g = {(+ing.quantidade.toFixed(3)).toLocaleString("pt-BR")} un</p>
+                                    )}
                                     {modoAt && ["un", "porcao"].includes(modoAt.id) && ing.quantidade > 0 && (
                                        <p className="text-3xs font-bold text-subtle mt-0.5">{modoAt.detalhe} · {(+(ing.quantidade * fator).toFixed(2)).toLocaleString("pt-BR")} {modoAt.rotulo === "un" ? "un" : "porção(ões)"} = {(+(ing.quantidade * (ing.unidade === "kg" || ing.unidade === "l" ? 1000 : 1)).toFixed(1)).toLocaleString("pt-BR")} {ing.unidade === "l" || ing.unidade === "ml" ? "ml" : "g"}</p>
                                     )}

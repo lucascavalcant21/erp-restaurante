@@ -1347,6 +1347,34 @@ function IngredientesRunner() {
                     </div>
                   </label>
                 </div>
+                {/* Peso de 1 unidade, logo abaixo do valor (dono, 02/12/2026: "uma
+                    unidade do produto pesa tantas gramas, que seria opcional").
+                    Com ele a ficha lança em unidade ou em gramas e o rendimento
+                    soma o peso. Mesmo campo do bloco "Unidade e porção". */}
+                {!ehEmb && (() => {
+                  const pesoUn = parseNumeroBR(form.peso_peca_g);
+                  const un = String(form.unidade_medida || "").toLowerCase();
+                  const tam = parseNumeroBR(form.tamanho_embalagem); const val = parseNumeroBR(form.valor_embalagem);
+                  let dica = "";
+                  if (pesoUn > 0 && tam > 0 && val > 0) {
+                    const precoUn = un === "un" ? val / tam : GRAMAS_POR_BASE_UI[un] ? (val / (tam * GRAMAS_POR_BASE_UI[un])) * pesoUn : null;
+                    if (precoUn) dica = `Cada unidade: ${pesoUn.toLocaleString("pt-BR")} g · custa ${fmtBRL(precoUn)}`;
+                  }
+                  return (
+                    <label className="mt-3 block">
+                      <span className="text-xs font-bold text-slate-900">Peso de 1 unidade ou fatia (g) <span className="font-semibold text-subtle">— opcional</span></span>
+                      <input inputMode="decimal" value={form.peso_peca_g} placeholder="Ex.: 120"
+                        onChange={e => {
+                          const val = e.target.value; const numG = parseNumeroBR(val);
+                          const pecas = Number.isFinite(numG) && numG > 0 ? (1000 / numG).toFixed(2).replace(".", ",") : "";
+                          const g = gramasDoPacote(parseNumeroBR(form.tamanho_embalagem), form.unidade_medida);
+                          setForm({ ...form, peso_peca_g: val, pecas_por_kg: pecas, unidades_pacote: numG > 0 && g > 0 ? String(Math.round(g / numG)) : form.unidades_pacote });
+                        }}
+                        className="mt-1.5 h-11 w-full rounded-xl border border-line bg-white px-3.5 font-bold outline-none focus:border-emerald-500" />
+                      <span className="mt-1 block text-3xs font-semibold text-fg">{dica || "Quanto pesa cada unidade (fatia de queijo, peça, caranguejo). Na ficha técnica você lança em unidades (ex.: 2 fatias) e o sistema faz a conta do peso e do custo."}</span>
+                    </label>
+                  );
+                })()}
                 {/* Cozinha: como vem? (pedido do dono, 28/10/2026: "na cozinha também por
                     pacote"). O estoque conta nessa embalagem; a granel segue na balança. */}
                 {(form.departamento === "cozinha" || (form.departamento === "ambos" && (form.departamento_principal || "cozinha") === "cozinha")) && ["kg", "g", "l", "ml"].includes(String(form.unidade_medida).toLowerCase()) && (() => {
@@ -1395,7 +1423,7 @@ function IngredientesRunner() {
                     Unidade e porção (opcional)
                   </h4>
                   <p className="text-xs font-semibold text-fg">Ex.: bolinho de carne em pacote de 12 unidades, 300 g por R$ 12: o kg sai R$ 40, cada unidade pesa 25 g e custa R$ 1,00. Na ficha técnica (restaurante, evento ou marmita) dá para lançar em kg, g, unidade ou porção.</p>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <label>
                       <span className="text-xs font-bold text-slate-900">Unidades no pacote</span>
                       <input inputMode="numeric" value={form.unidades_pacote} placeholder="Ex.: 12"
@@ -1406,22 +1434,6 @@ function IngredientesRunner() {
                           setForm({ ...form, unidades_pacote: val, ...(pu ? { peso_peca_g: String(pu).replace(".", ","), pecas_por_kg: (1000 / pu).toFixed(2).replace(".", ",") } : {}) });
                         }}
                         className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-bold outline-none focus:border-emerald-500 text-slate-800" />
-                    </label>
-                    <label>
-                      <span className="text-xs font-bold text-slate-900">Peso de 1 unidade (g)</span>
-                      <input
-                        inputMode="decimal"
-                        value={form.peso_peca_g}
-                        onChange={e => {
-                          const val = e.target.value;
-                          const numG = parseNumeroBR(val);
-                          const pecas = Number.isFinite(numG) && numG > 0 ? (1000 / numG).toFixed(2).replace('.', ',') : "";
-                          const g = gramasDoPacote(parseNumeroBR(form.tamanho_embalagem), form.unidade_medida);
-                          setForm({ ...form, peso_peca_g: val, pecas_por_kg: pecas, unidades_pacote: numG > 0 && g > 0 ? String(Math.round(g / numG)) : form.unidades_pacote });
-                        }}
-                        placeholder="Ex.: 25"
-                        className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-bold outline-none focus:border-emerald-500 text-slate-800"
-                      />
                     </label>
                     <label>
                       <span className="text-xs font-bold text-slate-900">Unidades por kg</span>

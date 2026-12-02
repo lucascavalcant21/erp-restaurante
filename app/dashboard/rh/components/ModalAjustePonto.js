@@ -9,6 +9,8 @@ import { salvarAjusteDiaCompleto } from "../../../lib/ponto";
 import { fetchPins } from "../../../lib/seguranca";
 import { montarRegistro, TITULOS_RAPIDOS } from "../../../lib/ficha-funcionario.mjs";
 import { registrarNaFicha, anularRegistro } from "../../../lib/ficha-funcionario-dados";
+import { salvarAtestado, anexarArquivoAtestado } from "../../../lib/rh";
+import { somarDias } from "../../../lib/rh-rapido.mjs";
 
 const DIAS_SEMANA = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 
@@ -44,7 +46,13 @@ export default function ModalAjustePonto({
   sessao,
   onSalvo,
   faltaDoDia = null, // registro de falta já lançado neste dia (ficha do funcionário)
+  atestadoDoDia = null, // atestado médico que cobre este dia (rh_atestados)
 }) {
+  // Atestado médico no mesmo lugar da falta (dono, 02/12/2026: "pôr a opção
+  // de pôr atestado médico"). Grava em rh_atestados, como as Ações rápidas.
+  const [atDias, setAtDias] = useState("1");
+  const [atParcial, setAtParcial] = useState(false);
+  const [atFoto, setAtFoto] = useState(null);
   // Marcar falta (dono, 01/12/2026): vira registro na ficha e aparece no
   // espelho. Não desconta nada sozinho: desconto é com o contador.
   const [faltaTipo, setFaltaTipo] = useState("falta_injustificada");
@@ -77,6 +85,7 @@ export default function ModalAjustePonto({
     setMotivo("");
     setFaltaMotivo("");
     setFaltaTipo("falta_injustificada");
+    setAtDias("1"); setAtParcial(false); setAtFoto(null);
 
     if (registroPonto) {
       const entH = extrairHHMM(registroPonto.hora_entrada);
@@ -183,6 +192,29 @@ export default function ModalAjustePonto({
     setSucesso("Falta lançada. Aparece no espelho e na ficha do funcionário.");
     setTimeout(() => { if (onSalvo) onSalvo(); onClose(); }, 700);
   };
+  const lancarAtestado = async () => {
+    setErro(""); setSucesso("");
+    if (!pinOk()) return;
+    const dias = Math.max(1, Math.min(60, parseInt(atDias, 10) || 1));
+    const temBatida = Boolean(registroPonto && (registroPonto.hora_entrada || registroPonto.hora_saida));
+    if (temBatida && !atParcial && !window.confirm("Este dia tem batidas de ponto. Lançar atestado do dia inteiro mesmo assim?")) return;
+    setSalvando(true);
+    let arquivo_url = null;
+    if (atFoto) {
+      const envio = await anexarArquivoAtestado(colaborador.id, atFoto);
+      if (envio.error) { setSalvando(false); setErro(`Não anexou a foto: ${envio.error}`); return; }
+      arquivo_url = envio.url;
+    }
+    const { error } = await salvarAtestado({
+      unidade_id: unidadeId || colaborador.unidade_id, colaborador_id: colaborador.id,
+      data_inicio: dataReferencia, data_fim: somarDias(dataReferencia, dias - 1), parcial: atParcial, arquivo_url,
+    });
+    setSalvando(false);
+    if (error) { setErro(`Atestado não lançado: ${error}`); return; }
+    setSucesso(`Atestado lançado: ${dias} dia(s). Não conta como falta.`);
+    setTimeout(() => { if (onSalvo) onSalvo(); onClose(); }, 700);
+  };
+
   const anularFalta = async () => {
     if (!faltaDoDia) return;
     setErro(""); setSucesso("");
@@ -454,7 +486,10 @@ export default function ModalAjustePonto({
 
           {/* Falta do dia */}
           <div className="rounded-2xl border border-rose-200 bg-rose-50/50 p-3 sm:p-4 space-y-2">
-            <span className="text-2xs font-black uppercase tracking-wider text-rose-700 block">Falta</span>
+            <span className="text-2xs font-black uppercase tracking-wider text-rose-700 block">Falta ou atestado</span>
+            {atestadoDoDia && (
+              <p className="rounded-xl bg-card px-3 py-2 text-xs font-bold text-slate-800">Atestado médico já lançado: {String(atestadoDoDia.data_inicio).slice(8, 10)}/{String(atestadoDoDia.data_inicio).slice(5, 7)}{atestadoDoDia.data_fim && atestadoDoDia.data_fim !== atestadoDoDia.data_inicio ? ` a ${String(atestadoDoDia.data_fim).slice(8, 10)}/${String(atestadoDoDia.data_fim).slice(5, 7)}` : ""}{atestadoDoDia.parcial ? " (meio período)" : ""}. Para mudar, use Equipe → Ações rápidas.</p>
+            )}
             {faltaDoDia ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-slate-800">{faltaDoDia.tipo === "falta_justificada" ? "Falta justificada" : "Falta sem justificativa"} lançada: {faltaDoDia.titulo}</p>
@@ -462,12 +497,34 @@ export default function ModalAjustePonto({
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-2">
-                  {[["falta_injustificada", "Sem justificativa"], ["falta_justificada", "Justificada"]].map(([id, rot]) => (
+                <div className="grid grid-cols-3 gap-2">
+                  {[["falta_injustificada", "Sem justificativa"], ["falta_justificada", "Justificada"], ["atestado", "Atestado médico"]].map(([id, rot]) => (
                     <button key={id} type="button" onClick={() => { setFaltaTipo(id); setFaltaMotivo(""); }} aria-pressed={faltaTipo === id}
                       className={`min-h-[40px] rounded-xl border px-2 text-xs font-bold ${faltaTipo === id ? "border-rose-600 bg-rose-600 text-white" : "border-line bg-card text-slate-700"}`}>{rot}</button>
                   ))}
                 </div>
+                {faltaTipo === "atestado" ? (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className="text-3xs font-bold text-subtle">Quantos dias (a partir deste)</span>
+                        <input value={atDias} inputMode="numeric" onChange={(e) => setAtDias(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                          className="mt-1 h-11 w-full rounded-xl border border-line bg-card px-3 text-sm font-bold text-slate-800 outline-none focus:border-rose-500" />
+                      </label>
+                      <label className="flex items-end gap-2 pb-2.5 text-xs font-bold text-slate-700">
+                        <input type="checkbox" checked={atParcial} onChange={(e) => setAtParcial(e.target.checked)} className="h-5 w-5" /> Só meio período
+                      </label>
+                    </div>
+                    <label className="block">
+                      <span className="text-3xs font-bold text-subtle">Foto do atestado (opcional)</span>
+                      <input type="file" accept="image/*,application/pdf" onChange={(e) => setAtFoto(e.target.files?.[0] || null)}
+                        className="mt-1 block w-full text-xs text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-bold" />
+                    </label>
+                    <button type="button" onClick={lancarAtestado} disabled={salvando}
+                      className="min-h-[44px] w-full rounded-xl bg-rose-600 text-sm font-black text-white disabled:opacity-50">Lançar atestado médico</button>
+                    <p className="text-3xs text-subtle">O dia sai no espelho como &quot;Atestado médico — ausência abonada&quot; e não conta como falta.</p>
+                  </div>
+                ) : (<>
                 <div className="flex flex-wrap gap-1.5">
                   {(TITULOS_RAPIDOS[faltaTipo] || []).map((m) => (
                     <button key={m} type="button" onClick={() => setFaltaMotivo(m)}
@@ -479,6 +536,7 @@ export default function ModalAjustePonto({
                 <button type="button" onClick={marcarFalta} disabled={salvando}
                   className="min-h-[44px] w-full rounded-xl bg-rose-600 text-sm font-black text-white disabled:opacity-50">Marcar falta neste dia</button>
                 <p className="text-3xs text-subtle">Fica na ficha do funcionário e no espelho. Não desconta do salário sozinho: o desconto é com o contador.</p>
+                </>)}
               </>
             )}
           </div>

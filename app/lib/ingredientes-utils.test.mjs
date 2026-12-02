@@ -78,10 +78,10 @@ test("conversão entre peso e volume exige densidade", () => {
   );
 });
 
-test("cozinha oferece somente as sete unidades solicitadas", () => {
+test("cozinha oferece as unidades solicitadas, com unidade (dono, 02/12/2026)", () => {
   assert.deepEqual(
     unidadesIngredientePorDepartamento("cozinha").map(item => item.value),
-    ["kg", "g", "l", "ml", "pct", "maco", "caixa"],
+    ["kg", "g", "l", "ml", "un", "pct", "maco", "caixa"],
   );
 });
 

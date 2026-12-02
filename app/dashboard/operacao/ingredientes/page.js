@@ -834,10 +834,12 @@ function IngredientesRunner() {
       peso_bruto_padrao: Number.isFinite(pesoBruto) ? pesoBruto : null,
       perda_g: Number.isFinite(perdaG) ? perdaG : null,
       perda_pct: perdaPct != null ? Number(perdaPct.toFixed(3)) : null,
-      // Unidades no pacote vence: o peso da unidade é o do pacote ÷ unidades.
+      // O peso de 1 unidade digitado vence (o campo "unidades no pacote" saiu da
+      // tela em 02/12/2026; arredondar unidades mudaria o peso: 500 g ÷ 4 = 125).
       ...(() => {
         const n = parseNumeroBR(form.unidades_pacote); const g = gramasDoPacote(parseNumeroBR(form.tamanho_embalagem), form.unidade_medida);
-        const pu = n > 0 && g > 0 ? Math.round((g / n) * 10) / 10 : (form.peso_peca_g ? parseNumeroBR(form.peso_peca_g) : null);
+        const digitado = form.peso_peca_g ? parseNumeroBR(form.peso_peca_g) : null;
+        const pu = digitado > 0 ? digitado : n > 0 && g > 0 ? Math.round((g / n) * 10) / 10 : null;
         return { peso_peca_g: pu, pecas_por_kg: pu > 0 ? Math.round((1000 / pu) * 100) / 100 : (form.pecas_por_kg ? parseNumeroBR(form.pecas_por_kg) : null), peso_medio_g: pu };
       })(),
       // A ficha técnica lê o peso da unidade em peso_medio_g e a porção em medida_padrao (na unidade-base).
@@ -1416,79 +1418,14 @@ function IngredientesRunner() {
                   </div>
                 )}
 
-                {/* Porcionamento & Custo por Peça (Ex: R$ 90/kg, 150g/peça -> R$ 13,50/un) */}
-                {!ehEmb && <div className="mt-4 border-t border-line-soft pt-3 space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-fg flex items-center gap-1.5">
-                    <Calculator size={14} className="text-success" />
-                    Unidade e porção (opcional)
-                  </h4>
-                  <p className="text-xs font-semibold text-fg">Ex.: bolinho de carne em pacote de 12 unidades, 300 g por R$ 12: o kg sai R$ 40, cada unidade pesa 25 g e custa R$ 1,00. Na ficha técnica (restaurante, evento ou marmita) dá para lançar em kg, g, unidade ou porção.</p>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <label>
-                      <span className="text-xs font-bold text-slate-900">Unidades no pacote</span>
-                      <input inputMode="numeric" value={form.unidades_pacote} placeholder="Ex.: 12"
-                        onChange={e => {
-                          const val = e.target.value; const n = parseNumeroBR(val);
-                          const g = gramasDoPacote(parseNumeroBR(form.tamanho_embalagem), form.unidade_medida);
-                          const pu = n > 0 && g > 0 ? Math.round((g / n) * 10) / 10 : null;
-                          setForm({ ...form, unidades_pacote: val, ...(pu ? { peso_peca_g: String(pu).replace(".", ","), pecas_por_kg: (1000 / pu).toFixed(2).replace(".", ",") } : {}) });
-                        }}
-                        className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-bold outline-none focus:border-emerald-500 text-slate-800" />
-                    </label>
-                    <label>
-                      <span className="text-xs font-bold text-slate-900">Unidades por kg</span>
-                      <input
-                        inputMode="decimal"
-                        value={form.pecas_por_kg}
-                        onChange={e => {
-                          const val = e.target.value;
-                          const numPec = parseNumeroBR(val);
-                          const peso = Number.isFinite(numPec) && numPec > 0 ? (1000 / numPec).toFixed(1).replace('.', ',') : "";
-                          setForm({ ...form, pecas_por_kg: val, peso_peca_g: peso });
-                        }}
-                        placeholder="Ex.: 40"
-                        className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-bold outline-none focus:border-emerald-500 text-slate-800"
-                      />
-                    </label>
-                    <label>
-                      <span className="text-xs font-bold text-slate-900">Porção (g)</span>
-                      <input inputMode="decimal" value={form.porcao_g} onChange={e => setForm({ ...form, porcao_g: e.target.value })} placeholder="Ex.: 100"
-                        className="mt-1 h-10 w-full rounded-xl border border-line bg-white px-3 text-xs font-bold outline-none focus:border-emerald-500 text-slate-800" />
-                    </label>
-                  </div>
-
-                  {(() => {
-                    // Comprado por unidade (caranguejo a R$ 10, 120 g cada): o
-                    // peso do "pacote" é a quantidade × o peso de 1 unidade.
-                    const porUnidade = String(form.unidade_medida || "").toLowerCase() === "un";
-                    const c = contaDoPacote({
-                      pesoPacoteG: porUnidade ? (parseNumeroBR(form.tamanho_embalagem) || 0) * (parseNumeroBR(form.peso_peca_g) || 0) : gramasDoPacote(parseNumeroBR(form.tamanho_embalagem), form.unidade_medida),
-                      precoPacote: parseNumeroBR(form.valor_embalagem),
-                      unidadesNoPacote: porUnidade ? parseNumeroBR(form.tamanho_embalagem) : parseNumeroBR(form.unidades_pacote),
-                      unidadeG: parseNumeroBR(form.peso_peca_g),
-                      porcaoG: parseNumeroBR(form.porcao_g),
-                    });
-                    if (!c) return <p className="text-xs font-semibold text-fg">{porUnidade ? "Comprado por unidade: preencha o peso de 1 unidade (g) para a ficha técnica poder lançar em gramas." : "Preencha a quantidade e o valor do produto em gramas ou kg para ver o preço do kg, da unidade e da porção."}</p>;
-                    return (
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                          <p className="text-3xs font-black uppercase tracking-wider text-emerald-800">1 kg</p>
-                          <p className="text-lg font-black text-accent">{fmtBRL(c.precoKg)}</p>
-                        </div>
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                          <p className="text-3xs font-black uppercase tracking-wider text-emerald-800">1 unidade</p>
-                          {c.unidade ? <><p className="text-lg font-black text-accent">{fmtBRL(c.unidade.preco)}</p><p className="text-xs font-semibold text-emerald-900">{c.unidade.pesoG.toLocaleString("pt-BR")} g · {c.unidade.porPacote.toLocaleString("pt-BR")} no pacote</p></> : <p className="text-xs font-semibold text-emerald-900">Informe unidades no pacote ou o peso de 1 unidade.</p>}
-                        </div>
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                          <p className="text-3xs font-black uppercase tracking-wider text-emerald-800">1 porção</p>
-                          {c.porcao ? <><p className="text-lg font-black text-accent">{fmtBRL(c.porcao.preco)}</p><p className="text-xs font-semibold text-emerald-900">{c.porcao.pesoG.toLocaleString("pt-BR")} g · {c.porcao.porPacote.toLocaleString("pt-BR")} por pacote</p></> : <p className="text-xs font-semibold text-emerald-900">Informe o peso da porção.</p>}
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>}
+                {/* "Unidade e porção" saiu da tela (dono, 02/12/2026: "tire essas coisas").
+                    O peso de 1 unidade fica logo abaixo do valor do produto. */}
               </section>
 
+              {/* Perda, empanado e fornecedores ficam fechados (dono, 02/12/2026). */}
+              <details className="group rounded-2xl border border-line">
+                <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between px-4 text-sm font-bold text-slate-900">Mais detalhes (opcional) <span className="text-xs font-semibold text-subtle group-open:hidden">perda, empanado e fornecedores</span></summary>
+                <div className="space-y-6 border-t border-line px-4 pb-4 pt-4">
               {!ehBar && !ehEmb && (
                 <section>
                   <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-subtle">Perda e rendimento</h3>
@@ -1587,6 +1524,8 @@ function IngredientesRunner() {
                   </div>
                 )}
               </section>
+                </div>
+              </details>
             </div>
 
             <div className="flex gap-3 border-t border-line-soft bg-white px-5 py-4 sm:px-7">

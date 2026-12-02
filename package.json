@@ -35,6 +35,8 @@
     "date-fns": "^4.4.0",
     "express": "^4.21.2",
     "firebase-admin": "^14.1.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.383.0",
     "morgan": "^1.10.0",

@@ -13,6 +13,8 @@ test("mês anterior, fixos, nome do arquivo e encaixe na A4", () => {
     { id: 4, nome: "Cid", tipo_contrato: "Fixo", status: "inativo" },
   ]);
   assert.deepEqual(f.map((c) => c.nome), ["Ana", "Zé"]);
+  // tirados pelo dono não entram
+  assert.deepEqual(fixosParaEspelho([{ id: 1, nome: "Zé", tipo_contrato: "Fixo" }, { id: 2, nome: "Ana", tipo_contrato: "Fixo" }], ["1"]).map((c) => c.nome), ["Ana"]);
   assert.equal(nomeDoArquivoLote("2026-11", "Seldeestrela"), "Espelhos de ponto - Seldeestrela - 11-2026.pdf");
   const e = encaixarNaFolha(800, 1200);
   assert.ok(e.altura <= 287 && e.largura <= 200); assert.equal(e.y, 5);

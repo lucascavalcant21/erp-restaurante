@@ -637,7 +637,8 @@ export default function EspelhoDePonto() {
         unidadeId={colaborador?.unidade_id || unidadeAtiva}
         sessao={sessao}
         faltaDoDia={diaParaAjustar ? faltasMes.get(diaParaAjustar) || null : null}
-        onSalvo={() => { recarregarPontos(); carregarFaltas(); }}
+        atestadoDoDia={diaParaAjustar ? atestadosMes.find((a) => String(a.data_inicio).slice(0, 10) <= diaParaAjustar && diaParaAjustar <= String(a.data_fim || a.data_inicio).slice(0, 10)) || null : null}
+        onSalvo={async () => { recarregarPontos(); carregarFaltas(); const r = await fetchAtestados(colabId); setAtestadosMes(r.data || []); }}
       />
 
     </div>

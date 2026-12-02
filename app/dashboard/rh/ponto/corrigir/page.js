@@ -11,13 +11,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft, Check, Loader2, ShieldCheck, Clock3, Sun, Sparkles,
-  Trash2, UserCheck, UserX, AlertTriangle, Calendar, Layers
+  Trash2, UserCheck, UserX, AlertTriangle, Calendar, Layers, Stethoscope
 } from "lucide-react";
 import { useERP } from "../../../../context/ERPContext";
 import { fetchColaboradores, fetchFolgasEsporadicas, inserirFolgaEsporadica, removerFolgaEsporadica } from "../../../../lib/rh";
 import { fetchPontosMes, corrigirBatida, salvarAjusteDiaCompleto, CAMPO_POR_TIPO } from "../../../../lib/ponto";
 import { fetchPins } from "../../../../lib/seguranca";
 import CabecalhoTela from "../../../../components/ui/CabecalhoTela";
+import FaltaOuAtestado from "../../components/FaltaOuAtestado";
 
 const TIPOS = [
   ["entrada", "Entrada"],
@@ -335,7 +336,7 @@ export default function CorrigirPontoPage() {
     );
   };
 
-  const campo = "mt-1.5 h-12 w-full rounded-xl border border-line bg-card px-3.5 font-bold text-slate-800 outline-none focus:border-emerald-500";
+  const campo = "mt-1.5 h-12 w-full min-w-0 max-w-full appearance-none rounded-xl border border-line bg-card px-3.5 font-bold text-slate-800 outline-none focus:border-emerald-500";
   const rotulo = "text-2xs font-black uppercase tracking-wider text-fg";
 
   return (
@@ -489,7 +490,7 @@ export default function CorrigirPontoPage() {
         </section>
 
         {/* 2. MODO DE EDIÇÃO: DIA COMPLETO OU BATIDA INDIVIDUAL */}
-        <div className="flex items-center gap-2 bg-slate-200/80 p-1 rounded-2xl">
+        <div className="grid grid-cols-1 gap-1 bg-slate-200/80 p-1 rounded-2xl sm:grid-cols-3">
           <button
             type="button"
             onClick={() => setModo("completo")}
@@ -515,10 +516,38 @@ export default function CorrigirPontoPage() {
             <Layers size={16} className={modo === "individual" ? "text-emerald-600" : ""} />
             Corrigir Batida Individual
           </button>
+
+          {/* Falta ou atestado médico (dono, 02/12/2026: "cadê a opção do atestado médico"). */}
+          <button
+            type="button"
+            onClick={() => setModo("ausencia")}
+            className={`flex-1 py-2.5 rounded-xl font-black text-xs transition-all flex items-center justify-center gap-2 ${
+              modo === "ausencia"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Stethoscope size={16} className={modo === "ausencia" ? "text-rose-600" : ""} />
+            Falta ou Atestado
+          </button>
         </div>
 
         {/* 3. FORMULÁRIO DE CORREÇÃO */}
-        {modo === "completo" ? (
+        {modo === "ausencia" ? (
+          <FaltaOuAtestado
+            colaborador={colaboradores.find((c) => String(c.id) === String(colabId)) || null}
+            dataReferencia={data}
+            unidadeId={unidadeAtiva}
+            registroPonto={diaDoMes}
+            autor={sessao?.nome || sessao?.user?.email || "Gerência"}
+            autorizar={() => {
+              const temSessao = Boolean(sessao?.user || sessao?.email || sessao?.nome);
+              if (!temSessao && pinGerente && pinDigitado !== pinGerente) return "PIN do gerente incorreto. Digite o PIN de 4 dígitos para autorizar.";
+              if (temSessao && pinDigitado && pinDigitado !== pinGerente) return "PIN do gerente incorreto.";
+              return null;
+            }}
+          />
+        ) : modo === "completo" ? (
           <section className="rounded-2xl border-2 border-emerald-300 bg-card p-4 shadow-sm sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -543,7 +572,7 @@ export default function CorrigirPontoPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 [&>label]:min-w-0">
               <label>
                 <span className={rotulo}>1. Entrada</span>
                 <input
@@ -633,7 +662,7 @@ export default function CorrigirPontoPage() {
         )}
 
         {/* 4. MOTIVO E JUSTIFICATIVA */}
-        <section className="rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-6 space-y-3">
+        {modo !== "ausencia" && <section className="rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-6 space-y-3">
           <span className={rotulo}>Motivo do Ajuste *</span>
           <div className="flex flex-wrap gap-1.5">
             {MOTIVOS_RAPIDOS.map((m) => (
@@ -659,7 +688,7 @@ export default function CorrigirPontoPage() {
             placeholder="Ex.: Funcionário esqueceu de bater saída no fechamento"
             className={`${campo} h-auto py-2.5 font-semibold text-xs`}
           />
-        </section>
+        </section>}
 
         {/* 5. AUTORIZAÇÃO PIN */}
         <section className="rounded-2xl border border-line bg-card p-4 shadow-sm sm:p-6 flex flex-wrap items-center justify-between gap-4">
@@ -694,14 +723,14 @@ export default function CorrigirPontoPage() {
         )}
 
         {/* BOTÃO PRINCIPAL */}
-        <button
+        {modo !== "ausencia" && <button
           onClick={() => (modo === "completo" ? salvarCompleto(false) : salvarIndividual())}
           disabled={salvando}
           className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-accent px-6 text-base font-black text-accent-fg shadow-lg shadow-emerald-200 hover:bg-accent-strong disabled:opacity-60 transition-all cursor-pointer"
         >
           {salvando ? <Loader2 className="animate-spin" size={20} /> : <Check size={20} />}
           {modo === "completo" ? "Salvar Ajuste do Dia" : "Registrar Correção Individual"}
-        </button>
+        </button>}
       </main>
     </div>
   );

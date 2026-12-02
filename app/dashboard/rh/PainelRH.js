@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   UserPlus, ClipboardList, Printer, Clock, CalendarDays, FileText, Users, Award,
-  AlertTriangle, CheckCircle2, ChevronRight, CalendarHeart, Network, UtensilsCrossed,
+  AlertTriangle, CheckCircle2, ChevronRight, CalendarHeart, Network, UtensilsCrossed, Send,
 } from "lucide-react";
 import { fmtBRL } from "../../components/ui";
 import { horarioDoDia, fetchRecibosPrestacaoUnidade } from "../../lib/rh";
@@ -193,6 +193,10 @@ export default function PainelRH({
         </button>
         <button type="button" onClick={() => router.push("/dashboard/rh/fechamento")} className="flex min-h-11 items-center gap-2 rounded-full border border-hf-border bg-hf-surface px-5 text-sm font-semibold text-hf-text shadow-none hover:bg-hf-elevated">
           <ClipboardList size={16} /> Fechar folha
+        </button>
+        {/* Espelhos de todos os fixos num PDF, para mandar ao RH (dono, 02/12/2026). */}
+        <button type="button" onClick={() => router.push("/dashboard/rh/espelho/todos")} className="flex min-h-11 items-center gap-2 rounded-full border border-hf-border bg-hf-surface px-5 text-sm font-semibold text-hf-text shadow-none hover:bg-hf-elevated">
+          <Send size={16} /> Espelhos do mês
         </button>
       </div>
       <div className="flex flex-wrap gap-2">

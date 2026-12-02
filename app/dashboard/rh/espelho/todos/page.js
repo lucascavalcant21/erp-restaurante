@@ -14,6 +14,7 @@ import Link from "next/link";
 import { Download, FileText, Loader2, Send } from "lucide-react";
 import { useERP } from "../../../../context/ERPContext";
 import { fetchColaboradores } from "../../../../lib/rh";
+import { fetchParams, salvarParams } from "../../../../lib/parametros";
 import CabecalhoTela from "../../../../components/ui/CabecalhoTela";
 import { mesAnterior, fixosParaEspelho, nomeDoArquivoLote, encaixarNaFolha } from "../../../../lib/espelhos-lote.mjs";
 
@@ -58,6 +59,10 @@ export default function EspelhosDoMesPage() {
   const { unidadeAtiva, unidades } = useERP();
   const [mes, setMes] = useState(() => mesAnterior());
   const [fixos, setFixos] = useState([]);
+  // Quem não vai no envio (dono, 02/12/2026: "tira Selma, Sarah e Lucas").
+  // Fica salvo para os próximos meses em params.espelhos_fora.
+  const [todosFixos, setTodosFixos] = useState([]);
+  const [fora, setFora] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [progresso, setProgresso] = useState(null); // { feito, total, nome }
   const [arquivo, setArquivo] = useState(null); // File
@@ -70,7 +75,13 @@ export default function EspelhosDoMesPage() {
   useEffect(() => {
     if (!unidadeAtiva || unidadeAtiva === "todas") { setCarregando(false); return; }
     setCarregando(true);
-    fetchColaboradores(unidadeAtiva).then((r) => { setFixos(fixosParaEspelho(r.data || [])); setCarregando(false); });
+    Promise.all([fetchColaboradores(unidadeAtiva), fetchParams(unidadeAtiva)]).then(([r, p]) => {
+      const tirados = Array.isArray(p?.data?.espelhos_fora) ? p.data.espelhos_fora.map(String) : [];
+      const todos = fixosParaEspelho(r.data || []);
+      setTodosFixos(todos); setFora(tirados);
+      setFixos(fixosParaEspelho(r.data || [], tirados));
+      setCarregando(false);
+    });
   }, [unidadeAtiva]);
 
   const gerar = async (mesEscolhido = mes, lista = fixos) => {
@@ -117,6 +128,14 @@ export default function EspelhosDoMesPage() {
 
   // Escolheu o mês: já monta (dono: "eu escolho o mês e já envio").
   useEffect(() => { if (!carregando && fixos.length) gerar(mes, fixos); }, [mes, carregando, fixos]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const alternarFora = async (id) => {
+    const novo = fora.includes(String(id)) ? fora.filter((x) => x !== String(id)) : [...fora, String(id)];
+    setFora(novo);
+    setFixos(todosFixos.filter((c) => !novo.includes(String(c.id))));
+    const r = await salvarParams(unidadeAtiva, { espelhos_fora: novo });
+    if (r?.error) setErro(`Não salvou quem fica de fora: ${r.error}`);
+  };
 
   const podeCompartilhar = typeof navigator !== "undefined" && !!arquivo && navigator.canShare?.({ files: [arquivo] });
   const [ano, m] = mes.split("-");
@@ -174,17 +193,25 @@ export default function EspelhosDoMesPage() {
         {erro && <p role="alert" className="mt-3 rounded-xl bg-hf-elevated px-3 py-2 text-xs font-semibold text-hf-danger">{erro}</p>}
       </section>
 
-      {fixos.length > 0 && (
+      {todosFixos.length > 0 && (
         <details className="rounded-2xl border border-hf-border bg-hf-surface">
-          <summary className="flex min-h-[48px] cursor-pointer list-none items-center px-4 text-sm font-semibold text-hf-text">Quem entra ({fixos.length} fixos)</summary>
+          <summary className="flex min-h-[48px] cursor-pointer list-none items-center px-4 text-sm font-semibold text-hf-text">Quem entra ({fixos.length} de {todosFixos.length} fixos)</summary>
           <ul className="divide-y divide-hf-border border-t border-hf-border">
-            {fixos.map((c) => (
-              <li key={c.id} className="flex min-h-[44px] items-center justify-between gap-2 px-4 text-sm">
-                <span className="truncate text-hf-text">{c.nome}</span>
-                <Link href={`/dashboard/rh/espelho/${c.id}?mes=${mes}`} className="shrink-0 text-xs font-semibold text-hf-text-2 underline">Ver espelho</Link>
-              </li>
-            ))}
+            {todosFixos.map((c) => {
+              const tirado = fora.includes(String(c.id));
+              return (
+                <li key={c.id} className="flex min-h-[52px] items-center justify-between gap-2 px-4 text-sm">
+                  <span className={`min-w-0 truncate ${tirado ? "text-hf-muted line-through" : "text-hf-text"}`}>{c.nome}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {!tirado && <Link href={`/dashboard/rh/espelho/${c.id}?mes=${mes}`} className="text-xs font-semibold text-hf-text-2 underline">Ver</Link>}
+                    <button type="button" onClick={() => alternarFora(c.id)} disabled={!!progresso}
+                      className={`min-h-[36px] rounded-full px-3 text-xs font-bold ${tirado ? "border border-hf-border bg-hf-bg text-hf-text" : "bg-hf-elevated text-hf-text-2"}`}>{tirado ? "Pôr de volta" : "Tirar"}</button>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
+          <p className="border-t border-hf-border px-4 py-2 text-xs text-hf-muted">Quem você tira fica de fora nos próximos meses também.</p>
         </details>
       )}
 

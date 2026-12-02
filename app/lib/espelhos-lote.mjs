@@ -10,10 +10,11 @@ export function mesAnterior(hoje = new Date()) {
   return d.toISOString().slice(0, 7);
 }
 
-/** Fixos ativos em ordem de nome: quem entra no envio. */
-export function fixosParaEspelho(colaboradores = []) {
+/** Fixos ativos em ordem de nome. `fora`: ids que o dono tirou do envio. */
+export function fixosParaEspelho(colaboradores = [], fora = []) {
+  const tirados = new Set((fora || []).map(String));
   return (colaboradores || [])
-    .filter((c) => c && c.id && ehFixo(c) && c.ativo !== false && !["inativo", "desligado"].includes(String(c.status || "").toLowerCase()))
+    .filter((c) => c && c.id && !tirados.has(String(c.id)) && ehFixo(c) && c.ativo !== false && !["inativo", "desligado"].includes(String(c.status || "").toLowerCase()))
     .sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR"));
 }
 

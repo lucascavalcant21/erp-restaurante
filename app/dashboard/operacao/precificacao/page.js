@@ -264,13 +264,13 @@ function LinhaReceitaPeso({ base, params, fichas, podeEditar, pesosEquipe, onSal
         <div className="mt-2 grid grid-cols-2 gap-2">
           <label className="block">
             <span className="text-[11px] font-semibold text-hf-muted">Quantidade ({rotUn})</span>
-            <input value={qtd} inputMode="decimal" onChange={(e) => setQtd(e.target.value.replace(/[^0-9.,]/g, ""))}
+            <input value={qtd} inputMode="decimal" onFocus={selecionarTudo} onChange={(e) => setQtd(e.target.value.replace(/[^0-9.,]/g, ""))}
               className="h-11 w-full rounded-xl border border-hf-border bg-hf-bg px-2 text-right text-[16px] font-black tabular-nums outline-none focus:border-hf-accent" />
             <span className="text-xs font-bold text-hf-text-2">{q > 0 ? textoPeso(q, un) : "—"}</span>
           </label>
           <label className="block">
             <span className="text-[11px] font-semibold text-hf-muted">Preço dessa quantidade (R$)</span>
-            <input value={valor} disabled={!podeEditar} inputMode="decimal" onChange={(e) => setValor(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="0,00"
+            <input value={valor} disabled={!podeEditar} inputMode="decimal" onFocus={selecionarTudo} onChange={(e) => setValor(e.target.value.replace(/[^0-9.,]/g, ""))} placeholder="0,00"
               className="h-11 w-full rounded-xl border border-hf-border bg-hf-bg px-2 text-right text-[16px] font-black tabular-nums outline-none focus:border-hf-accent" />
           </label>
         </div>
@@ -345,7 +345,7 @@ function LinhaPreco({ ficha, r: rSalvo, podeEditar, unidadeId, onSalvo, params, 
             : tipoNoBar(ficha) && <span className="ml-1.5 align-middle rounded-full bg-hf-surface px-2 py-0.5 text-[10px] font-bold uppercase text-hf-text-2">{ROTULO_NO_BAR[tipoNoBar(ficha)]}</span>}</button>
         <div className="flex shrink-0 items-center gap-1.5">
           <span className="text-sm font-bold text-hf-muted">R$</span>
-          <input value={valor} disabled={!podeEditar || salvando} inputMode="decimal" aria-label={`Preço de ${ficha.nome_receita}`}
+          <input value={valor} disabled={!podeEditar || salvando} inputMode="decimal" onFocus={selecionarTudo} aria-label={`Preço de ${ficha.nome_receita}`}
             onChange={(e) => setValor(e.target.value.replace(/[^0-9.,]/g, ""))}
             onKeyDown={(e) => { if (e.key === "Enter" && mudou) salvar(); }}
             placeholder="0,00" className="h-11 w-24 rounded-xl border border-hf-border bg-hf-bg px-2 text-right text-[16px] font-black tabular-nums text-hf-text outline-none focus:border-hf-accent" />
@@ -530,7 +530,7 @@ function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, on
                   <span className="text-hf-text-2">{Number(fixos[c.id]) > 0 ? "Preço fixo aqui" : "Mesmo preço do salão"}</span>
                   {podeEditar && (editando[c.id] !== undefined ? (
                     <>
-                      <input autoFocus value={editando[c.id]} inputMode="decimal" onChange={(e) => setEditando((x) => ({ ...x, [c.id]: e.target.value.replace(/[^0-9.,]/g, "") }))}
+                      <input autoFocus value={editando[c.id]} inputMode="decimal" onFocus={selecionarTudo} onChange={(e) => setEditando((x) => ({ ...x, [c.id]: e.target.value.replace(/[^0-9.,]/g, "") }))}
                         placeholder="0,00" aria-label={`Preço no ${nome}`} className="h-9 w-20 rounded-lg border border-hf-border bg-hf-bg px-2 text-right text-[16px] font-bold tabular-nums text-hf-text outline-none" />
                       <button type="button" disabled={salvandoCanal === c.id} onClick={() => gravarPreco(c.id, num(editando[c.id]))} className="h-9 rounded-lg bg-hf-menu px-3 font-bold text-white">{salvandoCanal === c.id ? "…" : "Salvar"}</button>
                       {Number(fixos[c.id]) > 0 && <button type="button" onClick={() => gravarPreco(c.id, null)} className="h-9 px-1 font-semibold text-hf-text-2 underline">usar o do salão</button>}
@@ -579,7 +579,7 @@ function ComparacaoCanais({ r, params, apps, precoAtual, fichaId, podeEditar, on
       </ul>
       <label className="flex items-center justify-between gap-2 text-xs font-semibold text-hf-text-2">
         Quero que sobre (% da venda)
-        <input value={margem} onChange={(e) => setMargem(e.target.value.replace(/[^0-9.,]/g, ""))} inputMode="decimal" placeholder="ex.: 30"
+        <input value={margem} onChange={(e) => setMargem(e.target.value.replace(/[^0-9.,]/g, ""))} inputMode="decimal" onFocus={selecionarTudo} placeholder="ex.: 30"
           className="h-10 w-20 rounded-lg border border-hf-border bg-hf-surface px-2 text-right text-[16px] font-bold text-hf-text outline-none" />
       </label>
       <p className="text-[11px] text-hf-muted">
@@ -627,7 +627,7 @@ function TaxasDaCasa({ params, aberto, setAberto, podeEditar, unidadeId, onSalvo
             {campos.map(([k, rot]) => (
               <label key={k} className="block">
                 <span className="text-xs font-semibold text-hf-text-2">{rot}</span>
-                <input value={form[k] ?? ""} disabled={!podeEditar} inputMode="decimal" onChange={(e) => setForm({ ...form, [k]: e.target.value.replace(/[^0-9.,]/g, "") })}
+                <input value={form[k] ?? ""} disabled={!podeEditar} inputMode="decimal" onFocus={selecionarTudo} onChange={(e) => setForm({ ...form, [k]: e.target.value.replace(/[^0-9.,]/g, "") })}
                   className="mt-1 h-11 w-full rounded-xl border border-hf-border bg-hf-bg px-2 text-[16px] font-bold text-hf-text outline-none focus:border-hf-accent" />
               </label>
             ))}
@@ -644,6 +644,10 @@ function TaxasDaCasa({ params, aberto, setAberto, podeEditar, unidadeId, onSalvo
     </section>
   );
 }
+
+// Ao tocar num campo de valor, seleciona tudo: o que se digita substitui o
+// valor antigo (dono, 02/12/2026: "fica esse 00 sobrando").
+const selecionarTudo = (e) => { const el = e.target; setTimeout(() => { try { el.select(); } catch {} }, 0); };
 
 export default function PaginaPrecificacao() {
   return <Suspense fallback={null}><Precificacao /></Suspense>;
